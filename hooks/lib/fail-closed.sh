@@ -5,6 +5,7 @@
 #   guard_need_jq <guard>     exits 2 when jq is not installed (the guards read the hook input with it)
 #   guard_bad_input <guard>   exits 2: the hook input could not be parsed
 #   guard_broken_tool <guard> <tool>   exits 2: a tool the guard needs to read the command (awk) failed
+#   guard_unrecognised_input <guard>   exits 2: a shell tool call in Copilot's format with no command to read (hooks/lib/input.sh)
 # Tests: tests/fail-closed.sh
 
 guard_need_jq() {
@@ -20,5 +21,10 @@ guard_broken_tool() { # $1 guard, $2 tool
 
 guard_bad_input() {
   echo "$1: cannot read the hook input (not JSON), so this guard blocks the call (it fails closed)." >&2
+  exit 2
+}
+
+guard_unrecognised_input() { # $1 guard (hooks/lib/input.sh): a shell tool call whose command cannot be found
+  echo "$1: unrecognised hook input (a shell tool call without a command the guard can read), so this guard blocks the call (it fails closed)." >&2
   exit 2
 }

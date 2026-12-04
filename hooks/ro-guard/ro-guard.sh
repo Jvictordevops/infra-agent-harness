@@ -11,6 +11,8 @@ set -uo pipefail
 . "$(dirname "$0")/../lib/log-decision.sh"
 # shellcheck source=hooks/lib/fail-closed.sh
 . "$(dirname "$0")/../lib/fail-closed.sh"
+# shellcheck source=hooks/lib/input.sh
+. "$(dirname "$0")/../lib/input.sh"
 # shellcheck source=hooks/lib/cmdparse.sh
 . "$(dirname "$0")/../lib/cmdparse.sh"
 # shellcheck source=hooks/lib/protected.sh
@@ -19,7 +21,8 @@ set -uo pipefail
 MODE="${RO_MODE_FILE:-$HOME/.config/infra-agent-harness/ro-mode}"
 INPUT="$(cat)"   # always read stdin: the caller may fail writing to a closed pipe
 guard_need_jq ro-guard
-CMD="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null)" || guard_bad_input ro-guard
+guard_read_input ro-guard   # Claude Code and Copilot CLI formats (hooks/lib/input.sh)
+CMD="$IN_CMD"
 
 # Always, whatever the mode: the security profile belongs to the user (bin/security-profile, packs/README.md).
 # Blocks 'security-profile set', any command that names the profile file and its override variable.
@@ -32,7 +35,7 @@ fi
 # Always, whatever the mode: agents do not WRITE the user's Claude Code settings, the harness configuration or the
 # installed copy of the plugin (hooks/lib/protected.sh). By action: reading or naming them is fine. A script written on
 # the fly is not inspected.
-CWD="$(printf '%s' "$INPUT" | jq -r '.cwd // ""' 2>/dev/null)" || guard_bad_input ro-guard
+CWD="$IN_CWD"
 out="$(printf '%s\n' "$CMD" | CMDP_PROT="$(protected_list)" CMDP_HOME="$HOME" CMDP_CWD="$CWD" cmdparse_run "$(dirname "$0")/write-sink.awk" 2>/dev/null)" || guard_broken_tool ro-guard awk
 case "$out" in
   '') ;;

@@ -82,7 +82,7 @@ All three read the command line before it runs (all with the common parser). The
 
 - **The guards are files the agent can edit.** Nothing stops an agent from changing a hook script, a pack or `~/.claude/settings.json`, except the sandbox of `strict` (writes only under the session folder) and Claude Code asking you before an edit outside the project. The profile file and the mode file are the only ones with a rule of their own. If you load the plugin from a clone for development, do not open sessions in that clone for other work.
 - **Other tools of the agent:** MCP servers, web fetches and sub-agents with their own tools are not inspected. A sub-agent of the same session does go through the hooks.
-- **Other agent tools:** the hooks are registered for Claude Code only. Copilot CLI gets the skills and the instructions, not the guards.
+- **Other agent tools:** the hooks are registered for Claude Code only. Copilot CLI gets the skills and the instructions, not the guards. The guards do read the input format of Copilot CLI (`hooks/lib/input.sh`), but Copilot lets a call through when a hook times out (Claude Code blocks it), so a guard registered there must have a generous timeout and a slow guard fails open.
 - **Secrets in the environment:** a token exported in the shell that starts the agent is readable with `env`. Start the agent from a clean shell; `bin/doctor` warns about GitHub tokens in the environment.
 - **Data in the transcript:** whatever the agent reads goes to the model provider under your plan's terms. The guards keep credentials and secret values out of it; they do not classify the rest.
 - **Windows without WSL**, and any shell that is not bash or zsh.
