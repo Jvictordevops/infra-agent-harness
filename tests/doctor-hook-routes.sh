@@ -15,6 +15,11 @@ ko() { echo "FAIL: $1"; fail=1; }
 export GIT_CONFIG_NOSYSTEM=1 IAH_NO_FETCH=1 IAH_PLUGIN=0 IAH_STABLE_LINK="$TMP/share/current" IAH_HOOK_LOG="$TMP/hook.log"
 
 H="$TMP/home"; R="$TMP/repo"
+# PATH without a claude command, for the Copilot-only cases
+mkdir -p "$TMP/nobin"; NOCLAUDE_PATH="$TMP/nobin"
+for t in git jq gitleaks gh bash sed awk grep cat mkdir rm mv ln readlink dirname basename tr cut sort head tail wc paste date uname find printf env mktemp cp chmod ls stat touch tee id hostname xargs sh; do
+  p="$(command -v "$t" 2>/dev/null)" && [ -n "$p" ] && [ "${p#/}" != "$p" ] && ln -sf "$p" "$TMP/nobin/$t"
+done
 GUARD_JSON='{ "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "/opt/h/hooks/ro-guard/ro-guard.sh" } ] } ] } }'
 OTHER_JSON='{ "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "/opt/x/lint.sh" } ] } ] } }'
 
@@ -71,6 +76,14 @@ reset; b_on; c_on; out="$(doc)"; want b+c "$out" "~/.claude/settings.json; Copil
 reset; mkdir -p "$H/.copilot"; echo '{}' > "$H/.copilot/config.json"; want copilot-dir "$(doc)" "nowhere\$" 0 0 1
 reset; mkdir -p "$H/.copilot"; echo '{}' > "$H/.copilot/config.json"; b_on; want copilot-dir+b "$(doc)" "~/.claude/settings.json\$" 0 0 1
 reset; mkdir -p "$H/.copilot/installed-plugins"; want copilot-plugins-dir "$(doc)" "nowhere\$" 0 0 1
+# Copilot CLI only (no claude command, no ~/.claude/settings.json): no FAIL for the Claude Code hooks
+reset; rm -rf "$H/.claude"; c_on; out="$(PATH="$NOCLAUDE_PATH" doc)"
+want copilot-only "$out" "Copilot CLI plugin\$" 0 0 0
+grep -q '^OK    Claude Code not found' <<<"$out" || ko "copilot-only: no 'Claude Code not found' line"
+grep -q '^FAIL  hook ' <<<"$out" && ko "copilot-only: FAIL for a Claude Code hook"
+# Same machine with ~/.claude/settings.json but no hooks: Claude Code is there, its checks FAIL
+reset; echo '{}' > "$H/.claude/settings.json"; c_on; out="$(PATH="$NOCLAUDE_PATH" doc)"
+grep -q '^FAIL  hook ro-guard.sh not registered' <<<"$out" || ko "claude-settings-no-hooks: no FAIL for the Claude Code hooks"
 # ~/.copilot with only the skills link-harness writes: no Copilot CLI, no warning
 reset; mkdir -p "$H/.copilot/skills"; want copilot-skills-only "$(doc)" "nowhere\$" 0 0 0
 reset; mkdir -p "$H/.copilot"; c_on; want copilot-dir+c "$(doc)" "Copilot CLI plugin\$" 0 0 0

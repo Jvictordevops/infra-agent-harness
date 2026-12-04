@@ -172,11 +172,13 @@ For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CL
 copilot plugin install Jvictordevops/infra-agent-harness
 ```
 
-Copilot keeps installed plugins under `~/.copilot/installed-plugins/`. Check, from a terminal in any repo:
+Copilot keeps installed plugins under `~/.copilot/installed-plugins/<source>/<name>/`. Check, from a terminal in any repo (the plugin's own `doctor`):
 
 ```bash
-bin/doctor
+~/.copilot/installed-plugins/*/infra-agent-harness/bin/doctor
 ```
+
+Without Claude Code on the machine, `doctor` skips the Claude Code hook checks and says so.
 
 Look for `OK    guard hooks registered by: Copilot CLI plugin` and no `FAIL`. Copilot installed but no guards: `WARN  Copilot CLI runs without the guards`.
 

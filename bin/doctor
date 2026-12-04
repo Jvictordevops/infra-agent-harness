@@ -140,7 +140,10 @@ else warn "link-harness would change $(printf '%s\n' "$lh_would" | wc -l | tr -d
 $(printf '%s\n' "$lh_would" | sed 's/^/        /')"; fi
 cs="$HOME/.claude/settings.json"
 ph="$HARNESS/hooks/hooks.json"
-for h in ro-guard.sh block-destructive-platform.sh credential-guard.sh; do
+# Claude Code on this machine: its command or its settings. Without it (Copilot CLI only) its hook checks do not apply.
+if command -v claude >/dev/null 2>&1 || [ -f "$cs" ] || plugin_mode; then cc_hooks="ro-guard.sh block-destructive-platform.sh credential-guard.sh"
+else cc_hooks=""; ok "Claude Code not found (no claude command, no ~/.claude/settings.json): its hook checks skipped"; fi
+for h in $cc_hooks; do
   in_settings="$(jq -r --arg h "$h" '[.hooks.PreToolUse[]?.hooks[]?.command | select(endswith("/" + $h))] | .[0] // empty' "$cs" 2>/dev/null)"
   if plugin_mode; then
     if jq -e --arg h "$h" '[.hooks.PreToolUse[]?.hooks[]?.command | select(contains("${CLAUDE_PLUGIN_ROOT}") and endswith($h + "\""))] | length > 0' "$ph" >/dev/null 2>&1; then
