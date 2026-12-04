@@ -200,27 +200,27 @@ passes() { # $1 hook, $2 label; input on stdin
   { [ "$rc" = 0 ] && [ ! -s "$TMP/dout" ] && [ ! -s "$TMP/derr" ]; } || ko "$2: should pass in silence, got $rc ($(cat "$TMP/dout" "$TMP/derr"))"
 }
 for f in $FORMATS; do
-  mk "$f" "kubectl delete pod x" | denies "$BDP" "block-destructive-platform $f"
-  mk "$f" "kubectl get pods"     | passes "$BDP" "block-destructive-platform $f pass"
-  mk "$f" "security-profile set strict" | denies "$RO" "ro-guard $f profile"
-  mk "$f" "cat ~/.aws/credentials" | denies "$CG" "credential-guard $f credential"
-  mk "$f" "gh auth token"         | denies "$CG" "credential-guard $f secret command"
-  mk "$f" "ls -l"                 | passes "$CG" "credential-guard $f pass"
+  denies "$BDP" "block-destructive-platform $f" < <(mk "$f" "kubectl delete pod x")
+  passes "$BDP" "block-destructive-platform $f pass" < <(mk "$f" "kubectl get pods"    )
+  denies "$RO" "ro-guard $f profile" < <(mk "$f" "security-profile set strict")
+  denies "$CG" "credential-guard $f credential" < <(mk "$f" "cat ~/.aws/credentials")
+  denies "$CG" "credential-guard $f secret command" < <(mk "$f" "gh auth token"        )
+  passes "$CG" "credential-guard $f pass" < <(mk "$f" "ls -l"                )
 done
-mk claude "echo x > $HOME/.config/infra-agent-harness/f" | denies "$RO" "ro-guard protected path"
+denies "$RO" "ro-guard protected path" < <(mk claude "echo x > $HOME/.config/infra-agent-harness/f")
 : > "$RO_MODE_FILE"; echo "test" > "$RO_MODE_FILE"
-mk camel-string "kubectl get pods" | denies "$RO" "ro-guard read-only mode"
-mk camel-string "ro mode off"      | denies "$RO" "ro-guard mode off"
-mk camel-string "ls -l"            | passes "$RO" "ro-guard mode on, plain command"
+denies "$RO" "ro-guard read-only mode" < <(mk camel-string "kubectl get pods")
+denies "$RO" "ro-guard mode off" < <(mk camel-string "ro mode off"     )
+passes "$RO" "ro-guard mode on, plain command" < <(mk camel-string "ls -l"           )
 rm -f "$RO_MODE_FILE"
-tool_in claude-read "$CRED"   | denies "$CG" "credential-guard Read tool"
-tool_in view-string "$TMP/link-to-cred" | denies "$CG" "credential-guard link"
-tool_in view-string "$TMP/notes.md" | passes "$CG" "credential-guard plain Read"
+denies "$CG" "credential-guard Read tool" < <(tool_in claude-read "$CRED"  )
+denies "$CG" "credential-guard link" < <(tool_in view-string "$TMP/link-to-cred")
+passes "$CG" "credential-guard plain Read" < <(tool_in view-string "$TMP/notes.md")
 for g in "$RO" "$BDP" "$CG"; do
   n="$(basename "$g" .sh)"
-  printf '%s' 'not json {' | denies "$g" "$n not JSON"
-  printf '%s' '{"toolName":"bash","toolArgs":"nope"}' | denies "$g" "$n unrecognised input"
-  printf '%s' '{"toolName":"bash","toolArgs":{}}' | denies "$g" "$n unrecognised input (no command)"
+  denies "$g" "$n not JSON" < <(printf '%s' 'not json {')
+  denies "$g" "$n unrecognised input" < <(printf '%s' '{"toolName":"bash","toolArgs":"nope"}')
+  denies "$g" "$n unrecognised input (no command)" < <(printf '%s' '{"toolName":"bash","toolArgs":{}}')
 done
 
 # --- The guards work in the cwd of the input: Copilot runs a plugin hook in the plugin folder
@@ -259,5 +259,9 @@ done
 [ "$rc" = 2 ] || ko "credential-guard started by a relative path should block, got $rc"
 (cd "$ROOT" && jq -nc --arg d "$TMP" '{tool_name:"Bash", tool_input:{command:"security-profile set x"}, cwd:$d}' | hooks/ro-guard/ro-guard.sh >/dev/null 2>&1); rc=$?
 [ "$rc" = 2 ] || ko "ro-guard started by a relative path should block, got $rc"
+for g in ro-guard block-destructive-platform credential-guard; do   # ... and still let a plain call through
+  (cd "$ROOT" && jq -nc --arg d "$TMP" '{tool_name:"Bash", tool_input:{command:"ls -l"}, cwd:$d}' | "hooks/$g/$g.sh" >"$TMP/dout" 2>"$TMP/derr"); rc=$?
+  { [ "$rc" = 0 ] && [ ! -s "$TMP/dout" ]; } || ko "$g started by a relative path should pass 'ls -l', got $rc ($(cat "$TMP/dout" "$TMP/derr"))"
+done
 
 if [ "$fail" = 0 ]; then echo "input: all tests passed"; else echo "input: tests FAILED"; exit 1; fi
