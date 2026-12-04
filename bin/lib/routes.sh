@@ -6,6 +6,8 @@
 #   Copilot CLI reads: (c) the Copilot plugin, (d1) the repo's .claude/settings.json, (d2) the repo's .github/hooks/*.json
 # Each route answers yes, no or unknown (a file that is not the JSON we expect): unknown never makes a FAIL.
 
+# The "~" in the route names is text for the report, not a path.
+# shellcheck disable=SC2088
 ROUTE_GUARDS='(ro-guard|block-destructive-platform|credential-guard)\.sh'
 
 # route_file_has_guards <file>: yes | no | unknown. A guard script name anywhere in a string of the file counts.
