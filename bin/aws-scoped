@@ -56,12 +56,6 @@ fi
 policy="$(jq -c . "$policy_file" 2>/dev/null)" || die "the policy is not valid JSON: $policy_file"
 [ "${#policy}" -le 2048 ] || die "the policy is ${#policy} characters; STS accepts at most 2048 (minified): $policy_file"
 
-# The operation is new: an old CLI does not know it. 'help' on a real operation works offline.
-if ! aws sts get-scoped-credentials help >/dev/null 2>&1; then
-  ver="$(aws --version 2>&1 | head -n 1 || true)"
-  die "this AWS CLI does not have 'sts get-scoped-credentials' (${ver:-version unknown}). Install a newer AWS CLI v2 (the operation was announced on 2026-11-19; aws-cli 2.39.2 does not have it) and run 'aws --version'"
-fi
-
 args=(sts get-scoped-credentials --profile "$profile" --region "$region" --policy "$policy"
       --scoped-session-description "$DESCRIPTION" --output json)
 [ -z "$duration" ] || args+=(--duration-seconds "$duration")
@@ -71,6 +65,12 @@ trap 'rm -f "$err"' EXIT
 rc=0
 resp="$(aws "${args[@]}" 2>"$err")" || rc=$?
 if [ "$rc" != 0 ]; then
+  # Only on failure: is it an old CLI that does not know the operation? ('help' works offline.) The happy path
+  # starts the AWS CLI once, because credential_process runs on every aws command of the agent.
+  if ! aws sts get-scoped-credentials help >/dev/null 2>&1; then
+    ver="$(aws --version 2>&1 | head -n 1 || true)"
+    die "this AWS CLI does not have 'sts get-scoped-credentials' (${ver:-version unknown}). Install a newer AWS CLI v2 (the operation was announced on 2026-11-19; aws-cli 2.39.2 does not have it) and run 'aws --version'"
+  fi
   # The message of STS (expired login, a user without temporary credentials, access denied) has no secrets.
   echo "aws-scoped: STS refused the request (exit $rc):" >&2
   sed 's/^/  /' "$err" >&2

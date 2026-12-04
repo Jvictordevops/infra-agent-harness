@@ -28,9 +28,8 @@ good='{"Credentials":{"AccessKeyId":"FAKEKEYID-MARKER-0001","SecretAccessKey":"F
 case "$1 $2" in
   "configure get") [ -n "${FAKE_PROFILE_REGION-}" ] && { echo "$FAKE_PROFILE_REGION"; exit 0; }; exit 1 ;;
   "sts get-scoped-credentials")
-    case " $* " in *" help "*)
-      [ "${FAKE_MODE-}" = noop ] && { echo "argument operation: Invalid choice, valid choices are: get-caller-identity" >&2; exit 252; }
-      exit 0 ;; esac
+    [ "${FAKE_MODE-}" = noop ] && { echo "argument operation: Invalid choice, valid choices are: get-caller-identity" >&2; exit 252; }
+    case " $* " in *" help "*) exit 0 ;; esac
     case "${FAKE_MODE-}" in
       stserr) echo "$good"   # a bad fake that also prints values: they must not reach stderr or stdout of the helper
               echo "An error occurred (ValidationError) when calling the GetScopedCredentials operation: the session of an IAM user cannot be scoped" >&2; exit 254 ;;
@@ -67,6 +66,8 @@ jq -e --arg k "$M_KEY" --arg s "$M_SECRET" --arg t "$M_TOKEN" --arg e "$M_EXP" \
   <<<"$OUT" >/dev/null || ko "ok: stdout is not the credential_process JSON (Version 1 and the 4 fields, nothing else)"
 [ "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" = 1 ] || ko "ok: stdout is more than one line"
 [ -z "$ERR" ] || ko "ok: stderr is not empty"
+# credential_process runs on every aws command of the agent: a good run starts the AWS CLI once
+[ "$(wc -l < "$FAKE_AWS_LOG" | tr -d ' ')" = 1 ] || ko "ok: the aws CLI was started $(wc -l < "$FAKE_AWS_LOG" | tr -d ' ') times, expected 1 (region given)"
 
 # --- 2. what reaches STS
 [ "$(arg_after --profile)" = dev ] || ko "args: --profile is not the source profile"
@@ -110,7 +111,7 @@ AWS_REGION=eu-west-3 run --source-profile dev --region eu-south-2
 FAKE_MODE=noop run --source-profile dev --region eu-west-1
 [ "$RC" != 0 ] || ko "old CLI: exit 0"
 has "old CLI" "get-scoped-credentials" "$ERR"; has "old CLI" "aws-cli/2.39.2" "$ERR"; has "old CLI" "newer AWS CLI" "$ERR"
-[ -z "$OUT" ] || ko "old CLI: stdout not empty"; no_real_call "old CLI"
+[ -z "$OUT" ] || ko "old CLI: stdout not empty"
 
 # --- 6. STS refuses: exit code and message come through, no value does
 FAKE_MODE=stserr run --source-profile dev --region eu-west-1
@@ -136,6 +137,10 @@ for a in secretsmanager:GetSecretValue secretsmanager:BatchGetSecretValue 'ssm:G
          sts:GetFederationToken 'sts:AssumeRole*' sso:GetRoleCredentials lambda:GetFunction iam:GetCredentialReport; do
   jq -e --arg a "$a" 'any(.Statement[]; .Effect == "Deny" and (.Action | index($a)))' "$POLICY" >/dev/null || ko "policy: Deny lacks $a"
 done
+for r in 'arn:aws:apigateway:*::/apikeys' 'arn:aws:apigateway:*::/apikeys/*' 'arn:aws:apigateway:*::/usageplans/*/keys' 'arn:aws:apigateway:*::/usageplans/*/keys/*'; do
+  jq -e --arg r "$r" 'any(.Statement[]; .Effect == "Deny" and .Action == "apigateway:GET" and (.Resource | index($r)))' "$POLICY" >/dev/null || ko "policy: apigateway:GET not denied on $r"
+done
+jq -e 'any(.Statement[]; .Effect == "Deny" and (.Action | tostring | test("apigateway:\\*|apigateway:Get")))' "$POLICY" >/dev/null && ko "policy: the rest of apigateway reads must stay allowed"
 jq -e 'any(.Statement[]; .Effect == "Deny" and (.Action | index("sts:GetCallerIdentity")))' "$POLICY" >/dev/null && ko "policy: sts:GetCallerIdentity must stay allowed"
 # the helper refuses a policy that is too long, not JSON, or missing
 { printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["'; i=0; while [ "$i" -lt 150 ]; do printf 'ec2:DescribeInstances%03d","' "$i"; i=$((i + 1)); done; printf 'ec2:DescribeVpcs"],"Resource":"*"}]}\n'; } > "$TMP/long.json"
