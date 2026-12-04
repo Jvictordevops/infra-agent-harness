@@ -5,7 +5,7 @@
 #
 #   security_checks [--no-network]
 #
-# Overrides for the tests: RO_MODE_FILE (mode file), IAH_RO_BIN (the 'ro' to call), IAH_SECURITY_SETTINGS (settings.json
+# Overrides for the tests: AWS_CONFIG_FILE (AWS config, only read), RO_MODE_FILE (mode file), IAH_RO_BIN (the 'ro' to call), IAH_SECURITY_SETTINGS (settings.json
 # of the user). The role of the cloud is only SHOWN (ro sts get-caller-identity, already allowed): whether it can write
 # is not checked, because that would need a new operation in 'ro'. Kubernetes: ro kubectl auth can-i --list.
 # Bash 3.2 compatible.
@@ -21,6 +21,17 @@ _sec_bypass_in() {
     (if .skipDangerousModePermissionPrompt == true then "skipDangerousModePermissionPrompt=true" else empty end),
     (if ((.permissions.allow // []) | map(select(. == "Bash" or . == "Bash(*)")) | length) > 0 then "permissions.allow has Bash(*)" else empty end)
   ' "$1" 2>/dev/null
+}
+
+# 0 if the profile $1 has a credential_process that runs aws-scoped in the AWS config $2 (a plain read of that file;
+# never a credentials file). Only the lines of that profile count: [profile NAME], or [default].
+_sec_scoped_profile() {
+  [ -f "$2" ] || return 1
+  awk -v want="$1" '
+    /^[ \t]*\[/ { n = $0; sub(/^[ \t]*\[[ \t]*/, "", n); sub(/[ \t]*\].*$/, "", n); sub(/^profile[ \t]+/, "", n); insec = (n == want); next }
+    insec && /^[ \t]*credential_process[ \t]*=/ && /aws-scoped/ { found = 1 }
+    END { exit !found }
+  ' "$2"
 }
 
 security_checks() {
@@ -75,7 +86,16 @@ security_checks() {
   if [ -z "$names" ]; then ok "no credential variables in the environment"
   else warn "credential variables in the environment:$names. The agent inherits them: take them out of your shell start and use a profile (--profile) or 'ro'"; fi
 
-  # 5. Role the agent uses (shown, not judged)
+  # 5. Is the AWS session of the agent cut down? (reads ~/.aws/config only: no network, no credentials file)
+  local cfg="${AWS_CONFIG_FILE:-$HOME/.aws/config}" sp
+  if [ -n "${RO_PROFILES-}" ]; then
+    for sp in $(printf '%s' "$RO_PROFILES" | tr ',' ' '); do
+      if _sec_scoped_profile "$sp" "$cfg"; then ok "scoped: read-only policy for profile '$sp' (credential_process with aws-scoped)"
+      else warn "not scoped: profile '$sp' does not use aws-scoped. With a role that can write, make a read-only session for the agent: docs/guide.md, 'A read-only AWS session for the agent'"; fi
+    done
+  fi
+
+  # 6. Role the agent uses (shown, not judged)
   if [ "$nonet" = 1 ]; then
     ok "cloud role and cluster permissions: not looked at (--no-network)"
     return 0
