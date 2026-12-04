@@ -37,6 +37,7 @@ ro_no aws ssm get-parameter --name fileb:///etc/hostname --profile P
 ro_no aws eks get-token --cluster-name X --profile P
 ro_no aws ecr get-login-password --profile P
 ro_no aws sts assume-role --profile P
+ro_no aws sts get-scoped-credentials --policy x --profile P
 ro_no aws --profile P eks describe-cluster
 RO_PROFILES=A,B ro_no aws eks list-clusters --profile P
 RO_PROFILES=A,P ro_ok aws eks list-clusters --profile P
@@ -101,6 +102,12 @@ credblk "aws ssm get-parameters --names /x --with-d"
 credok "aws ssm get-parameter --name /x --profile p"
 credblk "aws sts assume-role --role-arn arn:aws:iam::1:role/r --role-session-name s"
 credblk "aws sts assume-role-with-web-identity --role-arn r --web-identity-token t"
+credblk "aws sts get-scoped-credentials --profile p --region eu-west-1 --policy file://p.json"
+credblk "aws sts get-scoped-credentials --profile p --region eu-west-1 --policy file://p.json | jq -r .Credentials.SecretAccessKey"
+credblk "aws-scoped --source-profile dev --region eu-west-1"
+credblk "~/.local/share/infra-agent-harness/current/bin/aws-scoped --source-profile dev --region eu-west-1"
+credblk "bin/aws-scoped --source-profile dev --region eu-west-1 | base64"
+credok 'export X=$(aws-scoped --source-profile dev --region eu-west-1)'
 credblk "aws sso get-role-credentials --role-name r --account-id 1 --access-token t"
 credblk "aws eks get-token --cluster-name c"
 credblk "aws rds generate-db-auth-token --hostname h --port 5432 --username u"

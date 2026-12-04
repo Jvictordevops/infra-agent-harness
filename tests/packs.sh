@@ -22,7 +22,7 @@ for d in "$ROOT"/packs/*/; do
   d="${d%/}"; p="${d##*/}"; n=$((n + 1))
   [[ "$p" =~ ^[a-z0-9-]+$ ]] || ko "$p: pack name must be [a-z0-9-]"
   for f in "$d"/*; do
-    case "${f##*/}" in ro.sh|guard-tools|destructive.rules|permissions.json|tests.sh|domains|credential-files|credential-readers|secret-commands|README.md) ;;
+    case "${f##*/}" in ro.sh|guard-tools|destructive.rules|permissions.json|tests.sh|domains|credential-files|credential-readers|secret-commands|scoped-readonly.json|README.md) ;;
       *) ko "$p: unknown file ${f##*/} (packs/README.md)" ;; esac
   done
   if [ -f "$d/permissions.json" ]; then

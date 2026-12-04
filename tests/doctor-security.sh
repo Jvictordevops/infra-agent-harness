@@ -82,6 +82,42 @@ printf 'Resources  Verbs\npods  [get list delete]\n' > "$FAKE_K8S"; run; has "k8
 printf 'Resources  Verbs\n*.*  [*]\n' > "$FAKE_K8S"; run; has "k8s wildcard" "the role can change things"
 rm -f "$FAKE_K8S"; run; has "k8s no answer" "Kubernetes context 'c1': permissions could not be checked"
 
+# --- 5b. the AWS session of the agent: scoped with aws-scoped or not (reads the AWS config only)
+export AWS_CONFIG_FILE="$TMP/aws-config"
+reset; export RO_PROFILES="dev,prod"; run --no-network
+has "no config" "not scoped: profile 'dev'"; has "no config" "not scoped: profile 'prod'"; has "no config" "docs/guide.md"; [ "$RC" = 0 ] || ko "no config: exit $RC"
+cat > "$AWS_CONFIG_FILE" <<'EOF'
+[profile dev]
+region = eu-west-1
+
+[profile dev-agent]
+credential_process = ~/.local/share/infra-agent-harness/current/bin/aws-scoped --source-profile dev --region eu-west-1
+region = eu-west-1
+
+[profile prod]
+credential_process = /usr/local/bin/other-helper --x
+
+[profile prod-agent]
+# credential_process = bin/aws-scoped --source-profile prod
+region = eu-west-1
+EOF
+reset; export RO_PROFILES="dev,dev-agent,prod,prod-agent"; run --no-network
+has "scoped profile" "scoped: read-only policy for profile 'dev-agent'"
+has "plain profile" "not scoped: profile 'dev'"; has "other helper" "not scoped: profile 'prod'"; has "commented line" "not scoped: profile 'prod-agent'"
+hasnt "scoped profile not warned" "not scoped: profile 'dev-agent'"
+has "scoped, mode off" "scoped profile 'dev-agent', but read-only mode is off: the agent can still use the source profile"
+echo "2026-11-13" > "$RO_MODE_FILE"; run --no-network
+has "scoped, mode on" "scoped: read-only policy for profile 'dev-agent'"; hasnt "scoped, mode on" "but read-only mode is off"
+rm -f "$RO_MODE_FILE"
+# the profile of another section does not count; [default] works
+printf '[profile dev]\nregion = x\n[default]\ncredential_process = aws-scoped --source-profile dev\n' > "$AWS_CONFIG_FILE"
+reset; export RO_PROFILES="dev,default"; run --no-network
+has "other section" "not scoped: profile 'dev'"; has "default section" "scoped: read-only policy for profile 'default'"
+hasnt "no values" "source-profile"
+# no network, no ro call for it
+[ ! -f "$FAKE_RO_LOG" ] || ko "scoped check called ro"
+rm -f "$AWS_CONFIG_FILE"; unset AWS_CONFIG_FILE
+
 # --- doctor itself: flags, and nothing written
 reset; OUT="$(bash "$ROOT/bin/doctor" --no-network 2>&1)"; [ $? = 2 ] || ko "--no-network alone must be refused"
 OUT="$(bash "$ROOT/bin/doctor" --security --tests 2>&1)"; [ $? = 2 ] || ko "--security --tests must be refused"

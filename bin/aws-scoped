@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# credential_process helper: a read-only AWS session for the agent, cut from your own session.
+# It calls the STS operation get-scoped-credentials with your source profile and the policy of the aws pack
+# (packs/aws/scoped-readonly.json), and prints the JSON that credential_process expects on stdout. The session has
+# the same identity as the source one and the permissions that BOTH allow (it never adds any); it cannot outlive it.
+#
+# In ~/.aws/config (you write it; link-harness does not touch that file):
+#   [profile dev-agent]
+#   credential_process = ~/.local/share/infra-agent-harness/current/bin/aws-scoped --source-profile dev --region eu-west-1
+#   region = eu-west-1
+#
+# Usage: aws-scoped --source-profile <profile> [--region <region>] [--policy <file>] [--duration <seconds>]
+#   --source-profile  your profile with the wide role (required)
+#   --region          STS regional endpoint (required; else AWS_REGION, AWS_DEFAULT_REGION or the region of the
+#                     source profile). The global endpoint does not offer the operation.
+#   --policy          inline session policy, JSON, at most 2048 characters once minified (default: the pack policy)
+#   --duration        seconds, 1-129600 (default: what is left of the source session)
+#
+# No cache: every call asks STS for a new session, and nothing is written to disk. Credentials only go through the
+# pipe to stdout: never into a file, an argument or stderr. Needs the AWS CLI v2 with the operation, and jq.
+# Overrides for the tests: none; the tests put a fake 'aws' first in the PATH.
+# Bash 3.2 compatible.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/.." && pwd)"
+DESCRIPTION="infra-agent-harness"
+
+die() { echo "aws-scoped: $*" >&2; exit 1; }
+
+profile="" region="" policy_file="$ROOT/packs/aws/scoped-readonly.json" duration=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --source-profile) [ $# -ge 2 ] || die "--source-profile needs a value"; profile="$2"; shift 2 ;;
+    --region) [ $# -ge 2 ] || die "--region needs a value"; region="$2"; shift 2 ;;
+    --policy) [ $# -ge 2 ] || die "--policy needs a value"; policy_file="$2"; shift 2 ;;
+    --duration) [ $# -ge 2 ] || die "--duration needs a value"; duration="$2"; shift 2 ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument '$1' (usage: aws-scoped --source-profile <profile> [--region <r>] [--policy <file>] [--duration <s>])" ;;
+  esac
+done
+
+[ -n "$profile" ] || die "--source-profile is required: the profile with your own role, for example --source-profile dev"
+command -v jq >/dev/null 2>&1 || die "jq is not installed"
+command -v aws >/dev/null 2>&1 || die "the AWS CLI is not installed"
+
+if [ -z "$region" ]; then region="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"; fi
+if [ -z "$region" ]; then region="$(aws configure get region --profile "$profile" 2>/dev/null || true)"; fi
+[ -n "$region" ] || die "no region: give --region, set AWS_REGION, or set a region in the profile '$profile'. The global STS endpoint does not offer get-scoped-credentials"
+
+if [ -n "$duration" ]; then
+  case "$duration" in *[!0-9]*) die "--duration must be a number of seconds (1-129600)" ;; esac
+  if [ "$duration" -lt 1 ] || [ "$duration" -gt 129600 ]; then die "--duration must be between 1 and 129600 seconds"; fi
+fi
+
+[ -f "$policy_file" ] || die "policy file not found: $policy_file"
+policy="$(jq -c . "$policy_file" 2>/dev/null)" || die "the policy is not valid JSON: $policy_file"
+[ "${#policy}" -le 2048 ] || die "the policy is ${#policy} characters; STS accepts at most 2048 (minified): $policy_file"
+
+args=(sts get-scoped-credentials --profile "$profile" --region "$region" --policy "$policy"
+      --scoped-session-description "$DESCRIPTION" --output json)
+[ -z "$duration" ] || args+=(--duration-seconds "$duration")
+
+err="$(mktemp)"
+trap 'rm -f "$err"' EXIT
+rc=0
+resp="$(aws "${args[@]}" 2>"$err")" || rc=$?
+if [ "$rc" != 0 ]; then
+  # Only on failure: is it an old CLI that does not know the operation? ('help' works offline.) The happy path
+  # starts the AWS CLI once, because credential_process runs on every aws command of the agent.
+  if ! aws sts get-scoped-credentials help >/dev/null 2>&1; then
+    ver="$(aws --version 2>&1 | head -n 1 || true)"
+    die "this AWS CLI does not have 'sts get-scoped-credentials' (${ver:-version unknown}). Install a newer AWS CLI v2 (the operation was announced on 2026-11-19; aws-cli 2.39.2 does not have it) and run 'aws --version'"
+  fi
+  # The message of STS (expired login, a user without temporary credentials, access denied) has no secrets.
+  echo "aws-scoped: STS refused the request (exit $rc):" >&2
+  sed 's/^/  /' "$err" >&2
+  exit "$rc"
+fi
+
+# The response goes through the pipe only: the values never become an argument or a variable of jq.
+out="$(printf '%s' "$resp" | jq -ce '
+  .Credentials as $c
+  | select(($c.AccessKeyId // "") != "" and ($c.SecretAccessKey // "") != "" and ($c.SessionToken // "") != "" and ($c.Expiration // "") != "")
+  | {Version: 1, AccessKeyId: $c.AccessKeyId, SecretAccessKey: $c.SecretAccessKey, SessionToken: $c.SessionToken, Expiration: $c.Expiration}
+' 2>/dev/null)" || die "the answer of STS has no complete Credentials (AccessKeyId, SecretAccessKey, SessionToken, Expiration)"
+printf '%s\n' "$out"

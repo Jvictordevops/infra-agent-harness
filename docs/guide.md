@@ -119,6 +119,32 @@ ro kubectl get pods -A --context dev
 - Only you switch it off, from a terminal: `ro mode off`. The agent is blocked from doing it.
 - `ro` is an allow-list of read verbs, not an IAM policy: read "The read-only executor" in the [threat model](threat-model.md#5-the-read-only-executor-binro).
 
+### A read-only AWS session for the agent
+
+If your AWS role can write and you cannot ask IT for a read-only one, you can cut a read-only session out of your own with `bin/aws-scoped`. It asks STS for a copy of your session limited by the policy of the aws pack ([`packs/aws/scoped-readonly.json`](../packs/aws/scoped-readonly.json): describe, list and get calls; no secret values, no object contents, no tokens, no `AssumeRole`). The copy has the same identity and can never do more than you can. It needs an AWS CLI v2 that has `aws sts get-scoped-credentials` (new in November 2026: `aws --version`, update it if the operation is missing) and a region.
+
+1. Add a profile for the agent to `~/.aws/config`. You write it; the harness never touches that file. Replace `dev` with your own profile:
+
+```ini
+[profile dev-agent]
+credential_process = ~/.local/share/infra-agent-harness/current/bin/aws-scoped --source-profile dev --region eu-west-1
+region = eu-west-1
+```
+
+2. Check that it works (you should see the ARN of your role, and `ro` lets the agent use it):
+
+```bash
+aws sts get-caller-identity --profile dev-agent
+```
+
+3. Give the agent only that profile, in the shell that starts the session: `export RO_PROFILES=dev-agent`. `bin/doctor --security` then says `scoped: read-only policy for profile 'dev-agent'`, or warns if the profile does not use `aws-scoped`.
+
+- **Keep read-only mode on.** Your source profile (`dev`) is in the same `~/.aws/config` and its login works, so without the mode the agent can call `aws --profile dev` and the scoped session protects nothing. With `ro mode on` (step 7) and `RO_PROFILES` listing only the `-agent` profile, every cloud call goes through `ro` with the scoped profile, and a write that the verb list of `ro` misses is still refused by AWS. To rely on the scoped session alone, the agent would have to run where the source profile is not available (a container or another user: not provided yet). `bin/doctor --security` warns when the profile is scoped but the mode is off.
+- Nothing is cached: each `aws` call of the agent asks STS for a new session (a little latency, and no credentials file on disk). You keep one `aws sso login`.
+- It is an allow-list of read verbs: a new `Get*` call that AWS adds is allowed. Read the policy now and then.
+- **Kubernetes is not covered.** EKS sees the same role ARN for the cut session, so in the cluster the agent is still as powerful as you. Keep `ro` and the guards for `kubectl`.
+- `ro` and the guards stay as the second line: the helper and `aws sts get-scoped-credentials` are on the list of commands that print credentials, so `credential-guard` blocks them on the screen.
+
 ## 8. Choose a security profile
 
 ```bash
