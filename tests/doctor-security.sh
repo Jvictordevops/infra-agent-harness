@@ -105,6 +105,10 @@ reset; export RO_PROFILES="dev,dev-agent,prod,prod-agent"; run --no-network
 has "scoped profile" "scoped: read-only policy for profile 'dev-agent'"
 has "plain profile" "not scoped: profile 'dev'"; has "other helper" "not scoped: profile 'prod'"; has "commented line" "not scoped: profile 'prod-agent'"
 hasnt "scoped profile not warned" "not scoped: profile 'dev-agent'"
+has "scoped, mode off" "scoped profile 'dev-agent', but read-only mode is off: the agent can still use the source profile"
+echo "2026-11-13" > "$RO_MODE_FILE"; run --no-network
+has "scoped, mode on" "scoped: read-only policy for profile 'dev-agent'"; hasnt "scoped, mode on" "but read-only mode is off"
+rm -f "$RO_MODE_FILE"
 # the profile of another section does not count; [default] works
 printf '[profile dev]\nregion = x\n[default]\ncredential_process = aws-scoped --source-profile dev\n' > "$AWS_CONFIG_FILE"
 reset; export RO_PROFILES="dev,default"; run --no-network

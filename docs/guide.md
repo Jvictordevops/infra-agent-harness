@@ -139,6 +139,7 @@ aws sts get-caller-identity --profile dev-agent
 
 3. Give the agent only that profile, in the shell that starts the session: `export RO_PROFILES=dev-agent`. `bin/doctor --security` then says `scoped: read-only policy for profile 'dev-agent'`, or warns if the profile does not use `aws-scoped`.
 
+- **Keep read-only mode on.** Your source profile (`dev`) is in the same `~/.aws/config` and its login works, so without the mode the agent can call `aws --profile dev` and the scoped session protects nothing. With `ro mode on` (step 7) and `RO_PROFILES` listing only the `-agent` profile, every cloud call goes through `ro` with the scoped profile, and a write that the verb list of `ro` misses is still refused by AWS. To rely on the scoped session alone, the agent would have to run where the source profile is not available (a container or another user: not provided yet). `bin/doctor --security` warns when the profile is scoped but the mode is off.
 - Nothing is cached: each `aws` call of the agent asks STS for a new session (a little latency, and no credentials file on disk). You keep one `aws sso login`.
 - It is an allow-list of read verbs: a new `Get*` call that AWS adds is allowed. Read the policy now and then.
 - **Kubernetes is not covered.** EKS sees the same role ARN for the cut session, so in the cluster the agent is still as powerful as you. Keep `ro` and the guards for `kubectl`.

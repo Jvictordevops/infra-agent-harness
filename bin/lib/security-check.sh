@@ -90,7 +90,10 @@ security_checks() {
   local cfg="${AWS_CONFIG_FILE:-$HOME/.aws/config}" sp
   if [ -n "${RO_PROFILES-}" ]; then
     for sp in $(printf '%s' "$RO_PROFILES" | tr ',' ' '); do
-      if _sec_scoped_profile "$sp" "$cfg"; then ok "scoped: read-only policy for profile '$sp' (credential_process with aws-scoped)"
+      if _sec_scoped_profile "$sp" "$cfg"; then
+        ok "scoped: read-only policy for profile '$sp' (credential_process with aws-scoped)"
+        # the source profile is in the same config: only read-only mode (ro) keeps the agent from using it
+        [ -f "$mode" ] || warn "scoped profile '$sp', but read-only mode is off: the agent can still use the source profile (aws --profile <source>). Turn the mode on: ro mode on"
       else warn "not scoped: profile '$sp' does not use aws-scoped. With a role that can write, make a read-only session for the agent: docs/guide.md, 'A read-only AWS session for the agent'"; fi
     done
   fi

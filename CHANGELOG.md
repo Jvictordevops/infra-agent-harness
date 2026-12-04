@@ -8,8 +8,8 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Added
 
-- `bin/aws-scoped`: a `credential_process` helper that gives the agent a read-only AWS session cut out of your own, with the STS operation `get-scoped-credentials` and the policy `packs/aws/scoped-readonly.json` (describe, list and get calls; no secret values, object contents, tokens or `AssumeRole`). The region is required, nothing is cached or written to disk, and an AWS CLI without the operation gets a clear error. `link-harness` does not write `~/.aws/config`: the guide shows the three lines to copy. Kubernetes is not covered (EKS sees the same role ARN). Tested with a fake `aws`; the real service is not tested yet.
-- `bin/doctor --security` says, for each profile of `RO_PROFILES`, whether `~/.aws/config` runs `aws-scoped` for it (`scoped: read-only policy`) or warns (`not scoped`). It only reads that file.
+- `bin/aws-scoped`: a `credential_process` helper that gives the agent a read-only AWS session cut out of your own, with the STS operation `get-scoped-credentials` and the policy `packs/aws/scoped-readonly.json` (describe, list and get calls; no secret values, API Gateway key values, object contents, tokens or `AssumeRole`). The region is required, nothing is cached or written to disk, and an AWS CLI without the operation gets a clear error. `link-harness` does not write `~/.aws/config`: the guide shows the three lines to copy. Keep read-only mode on: with it off the agent can still use the source profile. Kubernetes is not covered (EKS sees the same role ARN). Tested with a fake `aws`; the real service is not tested yet.
+- `bin/doctor --security` says, for each profile of `RO_PROFILES`, whether `~/.aws/config` runs `aws-scoped` for it (`scoped: read-only policy`, plus a warning if read-only mode is off) or warns (`not scoped`). It only reads that file.
 - `packs/aws/secret-commands`: `aws sts get-scoped-credentials` and `aws-scoped` print credentials, so `credential-guard` blocks them on the screen.
 
 ### Fixed
