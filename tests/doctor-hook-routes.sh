@@ -68,8 +68,11 @@ reset; c_on; d2_on; want c+d2 "$(doc)" "Copilot CLI plugin; repo .github/hooks\$
 reset; b_on; c_on; out="$(doc)"; want b+c "$out" "~/.claude/settings.json; Copilot CLI plugin\$" 0 0 0
 ! grep -q '^FAIL  .*runs the guards' <<<"$out" || ko "b+c: FAIL for two different tools"
 # Copilot installed: warning only when nothing registers the guards for it
-reset; mkdir -p "$H/.copilot"; want copilot-dir "$(doc)" "nowhere\$" 0 0 1
-reset; mkdir -p "$H/.copilot"; b_on; want copilot-dir+b "$(doc)" "~/.claude/settings.json\$" 0 0 1
+reset; mkdir -p "$H/.copilot"; echo '{}' > "$H/.copilot/config.json"; want copilot-dir "$(doc)" "nowhere\$" 0 0 1
+reset; mkdir -p "$H/.copilot"; echo '{}' > "$H/.copilot/config.json"; b_on; want copilot-dir+b "$(doc)" "~/.claude/settings.json\$" 0 0 1
+reset; mkdir -p "$H/.copilot/installed-plugins"; want copilot-plugins-dir "$(doc)" "nowhere\$" 0 0 1
+# ~/.copilot with only the skills link-harness writes: no Copilot CLI, no warning
+reset; mkdir -p "$H/.copilot/skills"; want copilot-skills-only "$(doc)" "nowhere\$" 0 0 0
 reset; mkdir -p "$H/.copilot"; c_on; want copilot-dir+c "$(doc)" "Copilot CLI plugin\$" 0 0 0
 reset; mkdir -p "$H/.copilot"; d2_on; want copilot-dir+d2 "$(doc)" "repo .github/hooks\$" 0 0 0
 reset; mkdir -p "$H/.copilot"; d1_on; want copilot-dir+d1 "$(doc)" "repo .claude/settings.json\$" 0 0 0

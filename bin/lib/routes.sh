@@ -86,7 +86,8 @@ hook_routes_check() {
     fail "Copilot CLI runs the guards twice (Copilot plugin and $lst): keep one source (docs/guide.md, Copilot CLI)"
   fi
 
-  if [ -d "$HOME/.copilot" ] && [ "$rc" = no ] && [ "$rd1" = no ] && [ "$rd2" = no ]; then
+  # Copilot CLI in use: its config or plugin folder. A bare ~/.copilot (link-harness writes skills/ there) is not enough.
+  if { [ -f "$HOME/.copilot/config.json" ] || [ -d "$HOME/.copilot/installed-plugins" ]; } && [ "$rc" = no ] && [ "$rd1" = no ] && [ "$rd2" = no ]; then
     warn "Copilot CLI runs without the guards: copilot plugin install Jvictordevops/infra-agent-harness"
   fi
   return 0
