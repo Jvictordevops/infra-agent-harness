@@ -10,10 +10,10 @@
 # Credential paths: hooks/credential-guard/credential-files + packs/*/credential-files. Readers:
 # hooks/credential-guard/readers + packs/*/credential-readers. The same paths are Read(…) deny rules
 # (bin/link-harness), the second lock. Guards against mistakes, not against an adversary (hooks/lib/credentials.sh).
-# Exit 2 = block (the reason goes to the agent on stderr). Without jq, or with an input it cannot parse, it
+# Exit 2 = block (the reason goes to the agent on stderr, and as JSON on stdout for Copilot CLI: hooks/lib/fail-closed.sh). Without jq, or with an input it cannot parse, it
 # blocks too (hooks/lib/fail-closed.sh). Tests: tests/credential-guard.sh, tests/floor.sh, tests/fail-closed.sh
 set -uo pipefail
-HERE="$(dirname "$0")"
+HERE="$(cd "$(dirname "$0")" && pwd)"   # absolute: guard_read_input changes directory
 # shellcheck source=hooks/lib/log-decision.sh
 . "$HERE/../lib/log-decision.sh"
 # shellcheck source=hooks/lib/credentials.sh
@@ -32,8 +32,7 @@ cred_load "$HERE/../.."
 
 block() { # $1 what the agent tried, $2 why
   log_decision credential-guard "$1" "credential $CRED_HIT: $2"
-  echo "credential-guard: $CRED_HIT is a credential file ($2). Agents use credentials (ssh -i, --kubeconfig, source .env) but never read, copy or send them. If you need something from it, ask the user to look." >&2
-  exit 2
+  guard_deny credential-guard "$CRED_HIT is a credential file ($2). Agents use credentials (ssh -i, --kubeconfig, source .env) but never read, copy or send them. If you need something from it, ask the user to look."
 }
 
 case "$TOOL" in
@@ -51,7 +50,6 @@ CMD="$IN_CMD"
 cred_check_line "$CMD" || block "$CMD" "$CRED_WHAT"
 if ! sec_check_line "$CMD"; then
   log_decision credential-guard "$CMD" "secret command '$CRED_HIT': $CRED_WHAT"
-  echo "credential-guard: '$CRED_HIT' prints a secret, and here it would be $CRED_WHAT. Agents use secrets (piped into the tool that needs them, '… | docker login --password-stdin', or kept in a variable, 'TOKEN=\$(…)') but never show them. If you need its value, ask the user to look." >&2
-  exit 2
+  guard_deny credential-guard "'$CRED_HIT' prints a secret, and here it would be $CRED_WHAT. Agents use secrets (piped into the tool that needs them, '… | docker login --password-stdin', or kept in a variable, 'TOKEN=\$(…)') but never show them. If you need its value, ask the user to look."
 fi
 exit 0

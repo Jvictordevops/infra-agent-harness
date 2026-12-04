@@ -48,7 +48,7 @@ every "$BDP" 0 "kubectl get pods"
 every "$BDP" 0 "ls -l"
 mk camel-string "kubectl delete pod x" | "$BDP" >"$TMP/stdout" 2>"$TMP/stderr"; rc=$?
 [ "$rc" = 2 ] || ko "block-destructive-platform: exit $rc, not 2"
-[ ! -s "$TMP/stdout" ] || ko "block-destructive-platform wrote on stdout: $(cat "$TMP/stdout")"
+grep -q '"permissionDecision":"deny"' "$TMP/stdout" || ko "block-destructive-platform: no deny JSON on stdout: $(cat "$TMP/stdout")"
 grep -q 'block-destructive-platform: blocked destructive platform command' "$TMP/stderr" || ko "block-destructive-platform: no reason on stderr"
 
 # --- ro-guard
@@ -178,5 +178,86 @@ marker="$TMP/should-not-exist"
 mk camel-string "ls '; touch $marker; echo '" | "$BDP" >/dev/null 2>&1
 mk camel-string "ls \$(touch $marker)" | "$CG" >/dev/null 2>&1
 [ ! -e "$marker" ] || ko "a command in the hook input was run"
+
+# --- Every block says why in the two places (hooks/lib/fail-closed.sh, guard_deny): the reason on stderr, and the same
+# reason as {"permissionDecision":"deny","permissionDecisionReason":"<guard>: …"} on stdout (Copilot CLI shows that one),
+# exit 2. A call that passes writes nothing on stdout.
+denies() { # $1 hook, $2 label; input on stdin
+  local n reason
+  n="$(basename "$1" .sh)"
+  "$1" >"$TMP/dout" 2>"$TMP/derr"; local rc=$?
+  [ "$rc" = 2 ] || { ko "$2: expected exit 2, got $rc ($(cat "$TMP/dout" "$TMP/derr"))"; return; }
+  [ "$(wc -l < "$TMP/dout" | tr -d ' ')" = 1 ] || ko "$2: stdout should be one JSON line: $(cat "$TMP/dout")"
+  jq -e '.permissionDecision == "deny" and (.permissionDecisionReason | type) == "string" and (keys | length) == 2' "$TMP/dout" >/dev/null 2>&1 ||
+    { ko "$2: stdout is not the deny JSON: $(cat "$TMP/dout")"; return; }
+  reason="$(jq -r .permissionDecisionReason "$TMP/dout")"
+  [ -n "$reason" ] || ko "$2: empty reason"
+  [ "$reason" = "$(cat "$TMP/derr")" ] || ko "$2: stderr differs from the reason in the JSON: [$(cat "$TMP/derr")] vs [$reason]"
+  case "$reason" in "$n: "*) ;; *) ko "$2: the reason does not start with '$n: ': $reason" ;; esac
+}
+passes() { # $1 hook, $2 label; input on stdin
+  "$1" >"$TMP/dout" 2>"$TMP/derr"; local rc=$?
+  { [ "$rc" = 0 ] && [ ! -s "$TMP/dout" ] && [ ! -s "$TMP/derr" ]; } || ko "$2: should pass in silence, got $rc ($(cat "$TMP/dout" "$TMP/derr"))"
+}
+for f in $FORMATS; do
+  mk "$f" "kubectl delete pod x" | denies "$BDP" "block-destructive-platform $f"
+  mk "$f" "kubectl get pods"     | passes "$BDP" "block-destructive-platform $f pass"
+  mk "$f" "security-profile set strict" | denies "$RO" "ro-guard $f profile"
+  mk "$f" "cat ~/.aws/credentials" | denies "$CG" "credential-guard $f credential"
+  mk "$f" "gh auth token"         | denies "$CG" "credential-guard $f secret command"
+  mk "$f" "ls -l"                 | passes "$CG" "credential-guard $f pass"
+done
+mk claude "echo x > $HOME/.config/infra-agent-harness/f" | denies "$RO" "ro-guard protected path"
+: > "$RO_MODE_FILE"; echo "test" > "$RO_MODE_FILE"
+mk camel-string "kubectl get pods" | denies "$RO" "ro-guard read-only mode"
+mk camel-string "ro mode off"      | denies "$RO" "ro-guard mode off"
+mk camel-string "ls -l"            | passes "$RO" "ro-guard mode on, plain command"
+rm -f "$RO_MODE_FILE"
+tool_in claude-read "$CRED"   | denies "$CG" "credential-guard Read tool"
+tool_in view-string "$TMP/link-to-cred" | denies "$CG" "credential-guard link"
+tool_in view-string "$TMP/notes.md" | passes "$CG" "credential-guard plain Read"
+for g in "$RO" "$BDP" "$CG"; do
+  n="$(basename "$g" .sh)"
+  printf '%s' 'not json {' | denies "$g" "$n not JSON"
+  printf '%s' '{"toolName":"bash","toolArgs":"nope"}' | denies "$g" "$n unrecognised input"
+  printf '%s' '{"toolName":"bash","toolArgs":{}}' | denies "$g" "$n unrecognised input (no command)"
+done
+
+# --- The guards work in the cwd of the input: Copilot runs a plugin hook in the plugin folder
+AGENT="$TMP/agent"; mkdir -p "$AGENT/sub" "$TMP/elsewhere"
+: > "$AGENT/.env"; : > "$AGENT/sub/.env"; ln -s .env "$AGENT/link"
+rel() { # $1 path, $2 cwd, $3 tool
+  jq -nc --arg p "$1" --arg d "$2" --arg t "$3" '{tool_name:$t, tool_input:{file_path:$p}, cwd:$d}'
+}
+for p in .env sub/.env link; do
+  : > "$IAH_HOOK_LOG"
+  (cd "$TMP/elsewhere" && rel "$p" "$AGENT" Read | "$CG" >"$TMP/dout" 2>"$TMP/derr"); rc=$?
+  [ "$rc" = 2 ] || ko "credential-guard: relative '$p' with the cwd of the agent should block, got $rc ($(cat "$TMP/dout" "$TMP/derr"))"
+  [ "$(jq -r .cwd "$IAH_HOOK_LOG" | tail -n1)" = "$AGENT" ] || ko "credential-guard: the log should hold the cwd of the input for '$p', got: $(cat "$IAH_HOOK_LOG")"
+done
+# a link that only resolves in the cwd of the agent (the guard runs somewhere else) is a link to a credential
+(cd "$TMP/elsewhere" && rel notes.md "$AGENT" Read | "$CG" >/dev/null 2>&1); rc=$?
+[ "$rc" = 0 ] || ko "credential-guard: a plain relative path should pass, got $rc"
+# the same with Bash and the log of ro-guard (relative write in a protected folder, from another directory)
+: > "$IAH_HOOK_LOG"
+(cd "$TMP/elsewhere" && jq -nc --arg d "$HOME/.config/infra-agent-harness" '{tool_name:"Bash", tool_input:{command:"echo x > f"}, cwd:$d}' | "$RO" >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || ko "ro-guard: relative write with the cwd of the input should block, got $rc"
+[ "$(jq -r .cwd "$IAH_HOOK_LOG" | tail -n1)" = "$HOME/.config/infra-agent-harness" ] || ko "ro-guard: the log should hold the cwd of the input: $(cat "$IAH_HOOK_LOG")"
+# a cwd that does not exist or is a file: the guard stays where it is, still decides, and does not fail on it
+for bad in "$TMP/no-such-dir" "$AGENT/.env"; do
+  (cd "$TMP/elsewhere" && jq -nc --arg d "$bad" '{tool_name:"Bash", tool_input:{command:"kubectl delete pod x"}, cwd:$d}' | "$BDP" >"$TMP/dout" 2>"$TMP/derr"); rc=$?
+  { [ "$rc" = 2 ] && grep -q deny "$TMP/dout"; } || ko "block-destructive-platform: with cwd '$bad' it should still block (rc=$rc)"
+  (cd "$TMP/elsewhere" && jq -nc --arg d "$bad" '{tool_name:"Bash", tool_input:{command:"ls"}, cwd:$d}' | "$BDP" >"$TMP/dout" 2>"$TMP/derr"); rc=$?
+  { [ "$rc" = 0 ] && [ ! -s "$TMP/dout" ]; } || ko "block-destructive-platform: with cwd '$bad' a plain command should pass (rc=$rc)"
+  (cd "$TMP/elsewhere" && jq -nc --arg d "$bad" '{tool_name:"Read", tool_input:{file_path:"/etc/hostname"}, cwd:$d}' | "$CG" >/dev/null 2>&1); rc=$?
+  [ "$rc" = 0 ] || ko "credential-guard: with cwd '$bad' a plain path should pass (rc=$rc)"
+done
+# the guards are found when started by a relative path (they change directory afterwards)
+(cd "$ROOT" && jq -nc --arg d "$TMP" '{tool_name:"Bash", tool_input:{command:"kubectl delete pod x"}, cwd:$d}' | hooks/block-destructive-platform/block-destructive-platform.sh >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || ko "block-destructive-platform started by a relative path should block, got $rc"
+(cd "$ROOT" && jq -nc --arg d "$TMP" '{tool_name:"Bash", tool_input:{command:"cat ~/.aws/credentials"}, cwd:$d}' | hooks/credential-guard/credential-guard.sh >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || ko "credential-guard started by a relative path should block, got $rc"
+(cd "$ROOT" && jq -nc --arg d "$TMP" '{tool_name:"Bash", tool_input:{command:"security-profile set x"}, cwd:$d}' | hooks/ro-guard/ro-guard.sh >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || ko "ro-guard started by a relative path should block, got $rc"
 
 if [ "$fail" = 0 ]; then echo "input: all tests passed"; else echo "input: tests FAILED"; exit 1; fi
