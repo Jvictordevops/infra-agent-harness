@@ -186,7 +186,7 @@ else warn "ro is not linked in ~/.local/bin: 'ro mode on|off' typed in a termina
 command -v jq >/dev/null && ok "guards can read commands (jq)" || fail "jq missing: the guards block every command until it is installed (they fail closed)"
 if [ "$RUN_TESTS" = 1 ]; then
   tlog="$(mktemp)"
-  for t in tests/block-destructive.sh tests/commit-msg.sh tests/credential-guard.sh tests/fail-closed.sh tests/floor.sh tests/packs.sh tests/profile.sh tests/ro.sh "$HARNESS"/packs/*/tests.sh; do
+  for t in tests/block-destructive.sh tests/commit-msg.sh tests/credential-guard.sh tests/fail-closed.sh tests/floor.sh tests/input.sh tests/packs.sh tests/profile.sh tests/ro.sh "$HARNESS"/packs/*/tests.sh; do
     t="${t#"$HARNESS"/}"
     [ -f "$HARNESS/$t" ] || continue
     IAH_HOOK_LOG="$tlog" bash "$HARNESS/$t" >/dev/null 2>&1 && ok "$t green" || fail "$t failing: run it to see which case"

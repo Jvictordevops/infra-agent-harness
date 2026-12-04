@@ -6,8 +6,13 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Changed
+
+- `block-destructive-platform` blocks with exit 2 and the reason on stderr, like the other guards, instead of `{"decision": "block", …}` on stdout with exit 0. Claude Code shows the reason to the agent the same way; Copilot CLI documents exit 2 as deny and does not document the JSON. Anything that parsed that JSON from the guard has to read the exit code instead.
+
 ### Fixed
 
+- Security: the three guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) read only the input format of Claude Code (`tool_name`, `tool_input`). In the format of Copilot CLI (`toolName: "bash"`, `toolArgs` as a JSON string or an object, `toolInput`) the command came out empty and the guard let everything through without a word. They now read both formats with one call to `jq` (`hooks/lib/input.sh`; Copilot's `bash`, `view` and `grep` are `Bash`, `Read` and `Grep`), and a shell tool call in Copilot's format whose command cannot be found (`toolArgs` that is not JSON, or has no command) is blocked with "unrecognised hook input". A call in Claude Code's format with an empty command still passes, as before. Registering the guards in Copilot CLI is not part of this change.
 - `tests/doctor-security.sh` compared the output of `wc -l` as text; the `wc` of macOS pads it with spaces, so the macOS job failed on the `v0.2.0` tag. Only the test changes; the plugin is the same as in 0.2.0.
 
 ## [0.2.0] - 2026-11-16

@@ -20,11 +20,14 @@ HERE="$(dirname "$0")"
 . "$HERE/../lib/credentials.sh"
 # shellcheck source=hooks/lib/fail-closed.sh
 . "$HERE/../lib/fail-closed.sh"
+# shellcheck source=hooks/lib/input.sh
+. "$HERE/../lib/input.sh"
 shopt -u patsub_replacement 2>/dev/null || true
 
 INPUT="$(cat)"   # always read stdin: the caller may fail writing to a closed pipe
 guard_need_jq credential-guard
-TOOL="$(printf '%s' "$INPUT" | jq -r '.tool_name // "Bash"' 2>/dev/null)" || guard_bad_input credential-guard
+guard_read_input credential-guard   # Claude Code and Copilot CLI formats (hooks/lib/input.sh)
+TOOL="$IN_TOOL"
 cred_load "$HERE/../.."
 
 block() { # $1 what the agent tried, $2 why
@@ -35,7 +38,7 @@ block() { # $1 what the agent tried, $2 why
 
 case "$TOOL" in
   Read|Grep)
-    P="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // ""' 2>/dev/null)"
+    P="$IN_PATH"
     [ -n "$P" ] || exit 0
     cred_match "$P" && block "$TOOL $P" "$TOOL tool"
     R="$(realpath "$P" 2>/dev/null || true)"
@@ -43,7 +46,7 @@ case "$TOOL" in
     exit 0 ;;
 esac
 
-CMD="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null)"
+CMD="$IN_CMD"
 [ -n "$CMD" ] || exit 0
 cred_check_line "$CMD" || block "$CMD" "$CRED_WHAT"
 if ! sec_check_line "$CMD"; then

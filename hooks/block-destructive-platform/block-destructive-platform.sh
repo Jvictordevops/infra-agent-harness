@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # block-destructive-platform.sh — PreToolUse(Bash): blocks destructive platform commands.
-# Same API as block-git-write: JSON on stdin, JSON decision on stdout, exit 0.
+# JSON on stdin (Claude Code or Copilot CLI format, hooks/lib/input.sh); blocks with exit 2 and the reason on stderr.
 # Reads the command line with the common parser (hooks/lib/cmdparse.awk) and matches the rules of the packs
 # against each command it runs (also inside ssh '…', bash -c "…", $(…), a heredoc to a shell), allowing any
 # tokens between the tool and the verb (-n prod, --profile pro, -chdir=x). Text that only names a command (a
@@ -12,12 +12,15 @@ set -euo pipefail
 . "$(dirname "$0")/../lib/log-decision.sh"
 # shellcheck source=hooks/lib/fail-closed.sh
 . "$(dirname "$0")/../lib/fail-closed.sh"
+# shellcheck source=hooks/lib/input.sh
+. "$(dirname "$0")/../lib/input.sh"
 # shellcheck source=hooks/lib/cmdparse.sh
 . "$(dirname "$0")/../lib/cmdparse.sh"
 
 INPUT=$(cat)   # always read stdin: the caller may fail writing to a closed pipe
 guard_need_jq block-destructive-platform
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null) || guard_bad_input block-destructive-platform
+guard_read_input block-destructive-platform   # Claude Code and Copilot CLI formats (hooks/lib/input.sh)
+CMD="$IN_CMD"
 
 US=$'\037'                          # field separator of the parser: it joins a command and its arguments
 P='(^|[^[:alnum:]_-])'           # start of the tool name (allows /usr/bin/, quotes, $( )
@@ -45,7 +48,7 @@ case "$out" in
   '') ;;
   B*)
     log_decision block-destructive-platform "$CMD" "${out#B?}"
-    echo '{"decision": "block", "reason": "Blocked destructive platform command. Propose the command and let the user execute it manually (or via ! in chat)."}'
-    exit 0 ;;
+    echo "block-destructive-platform: blocked destructive platform command. Propose the command and let the user execute it manually (or via ! in chat)." >&2
+    exit 2 ;;
   *) guard_broken_tool block-destructive-platform awk ;;
 esac

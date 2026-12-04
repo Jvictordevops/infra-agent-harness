@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Sourced by the guards (PreToolUse hooks), after hooks/lib/fail-closed.sh. Reads the hook input in the two formats
+# the harness meets, with one call to jq:
+#   Claude Code    {"tool_name":"Bash","tool_input":{"command":"…"},"cwd":"…"}
+#   Copilot CLI    {"toolName":"bash","toolArgs":"{\"command\":\"…\"}","cwd":"…"}   (toolArgs: a JSON string or an object)
+#                  also toolInput (object) and, in the PascalCase flavour, tool_name/tool_input as in Claude Code
+#   guard_read_input <guard>   reads $INPUT (the guard has read its stdin and run guard_need_jq) and sets:
+#     IN_TOOL     Bash, Read, Grep… (Copilot's bash→Bash, view→Read, grep→Grep); "Bash" when the input names none
+#     IN_CMD      the command line of a shell tool call ("" when there is none)
+#     IN_PATH     file_path, or else path, of the arguments ("" when there is none)
+#     IN_CWD      the working directory ("" when there is none)
+#     IN_COPILOT  1 when the input is in Copilot's own format (no tool_input, but toolName/toolArgs/toolInput), else 0
+# Fails closed (exit 2): an input that is not JSON or has arguments of an unexpected type; and a shell tool call in
+# Copilot's format without a command (toolArgs that is not JSON, or has no command): guard_unrecognised_input. A call
+# in Claude's format with an empty command is not blocked, as before: there is nothing to look at.
+# Tests: tests/input.sh, tests/fail-closed.sh
+
+# shellcheck disable=SC2034  # each guard reads the ones it needs
+IN_TOOL=Bash IN_CMD='' IN_PATH='' IN_CWD='' IN_COPILOT=0   # set by guard_read_input (also keeps set -u quiet)
+
+# shellcheck disable=SC2016  # a jq program, not shell: nothing to expand
+_IN_PROG='
+def tool: if . == "bash" then "Bash" elif . == "view" then "Read" elif . == "grep" then "Grep" else . end;
+(if .tool_input != null then .tool_input
+ elif .toolInput != null then .toolInput
+ elif (.toolArgs | type) == "string" then (.toolArgs | try fromjson catch null)
+ else .toolArgs end) as $a
+| ($a // {}) as $o
+| [ "IN_TOOL="    + ((.tool_name // .toolName // "Bash") | tool | @sh),
+    "IN_CMD="     + (($o.command // "") | @sh),
+    "IN_PATH="    + (($o.file_path // $o.path // "") | @sh),
+    "IN_CWD="     + ((.cwd // "") | @sh),
+    "IN_COPILOT=" + ((.tool_input == null and (.toolName != null or .toolArgs != null or .toolInput != null)) | if . then "1" else "0" end)
+  ] | join("\n")'
+
+guard_read_input() { # $1 guard; the hook input is in $INPUT
+  local _in_out
+  _in_out="$(printf '%s' "$INPUT" | jq -r "$_IN_PROG" 2>/dev/null)" || guard_bad_input "$1"
+  eval "$_in_out"   # assignments built by jq's @sh: every value is single-quoted
+  if [ "$IN_COPILOT" = 1 ] && [ "$IN_TOOL" = Bash ] && [ -z "$IN_CMD" ]; then guard_unrecognised_input "$1"; fi
+  return 0
+}
