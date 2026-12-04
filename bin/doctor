@@ -34,6 +34,8 @@ HARNESS="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/
 . "$HARNESS/bin/lib/packs.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/profile.sh
 . "$HARNESS/bin/lib/profile.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/routes.sh
+. "$HARNESS/bin/lib/routes.sh"
 # shellcheck source-path=SCRIPTDIR source=../hooks/lib/protected.sh
 . "$HARNESS/hooks/lib/protected.sh"
 REPO="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
@@ -151,6 +153,7 @@ for h in ro-guard.sh block-destructive-platform.sh credential-guard.sh; do
     ok "hook $h registered in ~/.claude/settings.json"
   else fail "hook $h not registered in ~/.claude/settings.json (bin/link-harness)"; fi
 done
+hook_routes_check
 packs="$(packs_names "$HARNESS" | paste -sd, -)"
 pprof="$(profile_name)"
 pperms="$(packs_profile_permissions "$HARNESS" "$pprof" 2>/dev/null || echo null)"
