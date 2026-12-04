@@ -56,7 +56,7 @@ Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is
 
 | Layer | Stops | Does not stop | You do |
 |---|---|---|---|
-| Read-only credential | Every cloud write, whatever runs | Reads of data the role can read | Give the agent a read-only role |
+| Read-only credential | Every cloud write, whatever runs | Reads of data the role can read; Kubernetes, if the AWS session is cut with `aws-scoped` (EKS sees the same role) | Give the agent a read-only role; in AWS with an admin role, cut one with `bin/aws-scoped` ([guide](docs/guide.md#a-read-only-aws-session-for-the-agent)) |
 | `strict` profile (sandbox) | Writes outside the session folder, unlisted domains, credential files, also from a script | `ro`; a session opened in your home | Optional, for unattended runs: `security-profile set strict` |
 | Read-only mode (`ro`, `ro-guard`) | `aws s3 ls` typed outside `bin/ro` while the mode is on | A tool not on its list (`psql`); a script that calls the tool | With an admin role: `ro mode on`, once |
 | `block-destructive-platform` | `kubectl delete pod x`, `terraform destroy`, anywhere in the line | A destructive command not on the list; the same call from a script or SDK | Nothing |
