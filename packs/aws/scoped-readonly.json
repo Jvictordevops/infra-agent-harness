@@ -1,0 +1,45 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "*:Describe*",
+        "*:List*",
+        "*:Get*",
+        "*:BatchGet*",
+        "*:Lookup*",
+        "*:Search*",
+        "logs:FilterLogEvents"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NoSecretsOrCredentials",
+      "Effect": "Deny",
+      "Action": [
+        "secretsmanager:GetSecretValue",
+        "secretsmanager:BatchGetSecretValue",
+        "ssm:GetParameter*",
+        "s3:GetObject*",
+        "kms:Decrypt",
+        "ecr:GetAuthorizationToken",
+        "ecr-public:GetAuthorizationToken",
+        "codeartifact:GetAuthorizationToken",
+        "sts:GetSessionToken",
+        "sts:GetFederationToken",
+        "sts:GetWebIdentityToken",
+        "sts:AssumeRole*",
+        "sso:GetRoleCredentials",
+        "cognito-identity:GetCredentialsForIdentity",
+        "cognito-identity:GetOpenIdToken*",
+        "redshift:GetClusterCredentials*",
+        "lambda:GetFunction",
+        "ec2:GetPasswordData",
+        "iam:GetCredentialReport"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
