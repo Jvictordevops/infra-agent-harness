@@ -6,6 +6,11 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- Copilot CLI support documented and checked: `copilot plugin install Jvictordevops/infra-agent-harness` gives Copilot the three guards from `hooks/hooks.json` (tested with Copilot CLI 1.0.119). README, `docs/guide.md` (new "Copilot CLI" section) and `docs/threat-model.md` say what Copilot has and lacks: no permission rules, no `strict` sandbox, no session-start notices, no `confidence-nudge`.
+- `bin/doctor` looks, offline, for the guards in each route (Claude Code plugin, `~/.claude/settings.json`, Copilot plugin, the repo's `.claude/settings.json` and `.github/hooks/*.json`) and prints the routes it found. It **fails** when one tool would run the guards twice (Claude Code: two of plugin, user settings, repo settings; Copilot: the plugin plus repo hooks). A file in an unexpected format is reported as unknown, never as a failure. It warns when `~/.copilot` exists and nothing registers the guards for Copilot.
+
 ### Changed
 
 - `block-destructive-platform` blocks with exit 2 and the reason on stderr, like the other guards, instead of `{"decision": "block", …}` on stdout with exit 0. Claude Code shows the reason to the agent the same way; Copilot CLI documents exit 2 as deny and does not document the JSON. Anything that parsed that JSON from the guard has to read the exit code instead.

@@ -35,7 +35,7 @@ ls ~/.local/share/infra-agent-harness/current/bin
 
 You should see `check-work`, `doctor`, `link-harness`, `new-work`, `ro`, `security-profile` and a few more. From this moment the three guards are active in every session.
 
-If you do not use the plugin (Copilot-only machine, or you prefer a clone), follow "Manual install" in the [README](../README.md#manual-install) and replace `~/.local/share/infra-agent-harness/current` with your clone in the steps below.
+If you use Copilot CLI only, see [Copilot CLI](#copilot-cli) below. If you prefer a clone, follow "Manual install" in the [README](../README.md#manual-install) and replace `~/.local/share/infra-agent-harness/current` with your clone in the steps below.
 
 ## 3. Create your work repo
 
@@ -164,7 +164,45 @@ The method in two pages: [method.md](method.md).
 3. If the command only mentions a blocked one in the arguments of a tool the parser does not know as text (`gh pr create --body "…"`), ask the agent to write the text with its file tools instead of the shell. This is a known limit (a commit message, a `grep` pattern or `echo` are not blocked).
 4. If a rule gets in the way every day, change the data, not the guard: the lists are in `packs/<name>/` and `hooks/credential-guard/` ([packs/README.md](../packs/README.md)). Tell us in an issue.
 
+## Copilot CLI
+
+For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CLI 1.0.119.
+
+```bash
+copilot plugin install Jvictordevops/infra-agent-harness
+```
+
+Copilot keeps installed plugins under `~/.copilot/installed-plugins/`. Check, from a terminal in any repo:
+
+```bash
+bin/doctor
+```
+
+Look for `OK    guard hooks registered by: Copilot CLI plugin` and no `FAIL`. Copilot installed but no guards: `WARN  Copilot CLI runs without the guards`.
+
+What works:
+
+- The three guards, `ro-guard`, `block-destructive-platform` and `credential-guard`, as plugin hooks: Copilot reads `hooks/hooks.json` and sends the guards its own tool names (`bash`, `view`, `grep`); they understand them.
+- `ro` (read-only executor), the decision log and the skills, if your Copilot version loads plugin skills.
+
+What does not exist in Copilot:
+
+- The permission rules (`deny` / `ask`) of Claude Code, and so `link-harness` has no rules to merge there (layer 3 of the threat model).
+- The `strict` sandbox (layer 2).
+- The session-start notices (`install-check`, the stable link) and `confidence-nudge`.
+- A hook that times out lets the call through (Claude Code blocks it). The guards are quick, but a slow machine can make one fail open.
+- Copilot does not run the hooks of your user `~/.claude/settings.json` (a manual Claude Code install); it does run the hooks of a repo's `.claude/settings.json` and `.github/hooks/*.json`.
+
+One hook source per tool. A tool that finds the guards in two places runs them twice:
+
+- Claude Code: use one of the plugin, `~/.claude/settings.json` (manual install) or the repo's `.claude/settings.json`.
+- Copilot CLI: use the Copilot plugin, or hooks in the repo (`.claude/settings.json`, `.github/hooks/*.json`), not both.
+- Claude Code and Copilot on the same machine is fine: the Claude Code plugin or manual install plus the Copilot plugin run the guards once in each tool.
+
+`bin/doctor` checks this offline and prints one line with the places it found. It is a `FAIL` when one tool has two sources; a file it cannot read is reported as unknown and never a `FAIL`.
+
 ## Update and uninstall
 
 - Update: `claude plugin update infra-agent-harness@infra-agent-harness`, open a new session, then run `link-harness` again from your work repo.
+- Copilot CLI: `copilot plugin update infra-agent-harness` and `copilot plugin uninstall infra-agent-harness`.
 - Uninstall: `claude plugin uninstall infra-agent-harness@infra-agent-harness`. Then remove by hand what `link-harness` added: the rules in `~/.claude/settings.json` (or restore a `settings.json.bak-<date>` copy), the links in `~/.local/bin` and `~/.claude/CLAUDE.md`, the `core.hooksPath` of your work repo (`git config --unset core.hooksPath`) and `~/.config/infra-agent-harness/`.
