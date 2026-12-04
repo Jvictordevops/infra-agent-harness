@@ -2,6 +2,7 @@
 # Tests for the "one hook source per tool" check of bin/doctor (bin/lib/routes.sh): the guards registered in
 # two places of the same tool are a FAIL; Claude Code and Copilot CLI each on their own; a file in an unexpected
 # format is "unknown", never a FAIL. Throwaway HOME and repo; touches nothing real.
+# shellcheck disable=SC2088  # the "~" in the expected lines is literal text printed by doctor
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
