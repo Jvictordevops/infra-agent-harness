@@ -8,7 +8,7 @@
 #     IN_TOOL     Bash, Read, Grep… (Copilot's bash→Bash, view→Read, grep→Grep); "Bash" when the input names none
 #     IN_CMD      the command line of a shell tool call ("" when there is none)
 #     IN_PATH     file_path, or else path, of the arguments ("" when there is none)
-#     IN_CWD      the working directory ("" when there is none)
+#     IN_CWD      the working directory ("" when there is none); the guard moves into it when it exists (cd)
 #     IN_ARGS_BAD 1 when toolArgs (the arguments in use) is a string that is not valid JSON
 #     IN_COPILOT  1 when the input is in Copilot's own format (no tool_input, but toolName/toolArgs/toolInput), else 0
 # Fails closed (exit 2): an input that is not JSON or has arguments of an unexpected type; and, in Copilot's format
@@ -42,6 +42,9 @@ guard_read_input() { # $1 guard; the hook input is in $INPUT
   local _in_out
   _in_out="$(printf '%s' "$INPUT" | jq -r "$_IN_PROG" 2>/dev/null)" || guard_bad_input "$1"
   eval "$_in_out"   # assignments built by jq's @sh: every value is single-quoted
+  # Work in the directory of the agent: Copilot runs a plugin hook in the plugin folder, and the guards resolve relative paths
+  # (realpath, protected folders) and log $PWD. A cwd that does not exist: stay where we are. Callers use absolute paths.
+  if [ -n "$IN_CWD" ] && [ -d "$IN_CWD" ]; then cd "$IN_CWD" 2>/dev/null || true; fi
   if [ "$IN_ARGS_BAD" = 1 ]; then guard_unrecognised_input "$1"; fi
   if [ "$IN_COPILOT" = 1 ] && [ "$IN_TOOL" = Bash ] && [ -z "$IN_CMD" ]; then guard_unrecognised_input "$1"; fi
   if [ "$IN_COPILOT" = 1 ] && [ "$IN_TOOL" = Read ] && [ -z "$IN_PATH" ]; then guard_unrecognised_input "$1"; fi
