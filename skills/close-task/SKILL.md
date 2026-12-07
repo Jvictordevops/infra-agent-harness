@@ -22,6 +22,7 @@ Look through the current session for signals:
 | Something that worked and can be repeated | `pattern` |
 | Relevant finding inside a work (verified fact, cause, measure) | `finding` |
 | "I like it this way", "I prefer…", "don't do…" | `feedback` |
+| A trap hit while working: "watch out", "next time…", a workaround | `trap` |
 | Progress on an open work | `progress` |
 
 No signals → reply "Nothing to persist; session closed cleanly."
@@ -34,6 +35,7 @@ A work is a folder `work/<context>/<id>/` with a `README.md`. Record skeletons c
 - `incident` → create `contexts/<context>/POSTMORTEM-YYYY-MM-DD-<slug>.md`.
 - `pattern` → append to `contexts/<context>/patterns.md`.
 - `feedback` → the memory of the agent tool you run in. Never in the repository.
+- `trap` → append to the work's `LESSONS.md` under a dated `## YYYY-MM-DD — <topic>` heading (append-only). If it applies to the open tasks, also one bullet in README `## Traps` (5 at most, each naming its LESSONS section; replace one that no longer applies). Without a work → `contexts/<context>/lessons.md`.
 - `finding` → one new record per finding in the work's `RECORD/`: `YYYY-MM-DD.<slug>.done.md` (or `.WIP.md` if still open), from `render-template record TITLE="<title that states something>"`. Keep the `**<Task>:**` line only if it belongs to a ROADMAP task; facts only if verified, linked to `evidence/`; `## <Open>` is mandatory.
 - `progress` → in the work `README.md`, update `Status`, `In progress` and `Next steps` (the next 3-5 open items of the current `ROADMAP/` revision, as `- **<id>** <short name>`) and the frontmatter `updated:`. In the current ROADMAP, strike what is done, without `[~]` (`- ~~**1.3.4** …~~ → [record]`), and remove it from `In progress`; unfinished tasks keep `[~]` after their id and stay in `In progress`. New tasks get the next id of their objective (never reuse or renumber). Never `#id`: in prose, id + short name at the first mention.
 

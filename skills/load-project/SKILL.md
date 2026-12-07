@@ -10,8 +10,8 @@ Find the work: glob `work/*/*<name>*/README.md`.
 If several match, list them and ask which one. If none and no name was given, list `work/*/*/` (names + `status:`) and ask. If none matches the name, offer to create it with `new-project`.
 
 Read in order (skip what does not exist):
-1. `README.md` — main context (required).
-2. `LESSONS.md` — read it entirely before touching anything.
+1. `README.md` — main context (required), up to its `## Map`: find that line (`grep -n '^## Map' README.md`) and read only the lines above it. The Map is an index: grep it when the task needs a record.
+2. Traps before touching anything: the README `## Traps` (if any), then only the `## ` headings of `LESSONS.md` (`grep -n '^## ' LESSONS.md`) and the sections whose heading touches the task you will work on. Read `LESSONS.md` whole when it is under 4 KB, when the README has no `## Traps`, or when the user asks.
 3. `ROADMAP/<latest>.md` — the revision with the greatest date is the current one.
 
 Do NOT read `RECORD/`, `evidence/`, `scripts/` or old ROADMAP revisions unless the README links them and the task needs them. Instead, list by name only the WIP records: glob `RECORD/*.WIP.md` (names, no content).
