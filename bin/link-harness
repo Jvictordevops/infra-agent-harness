@@ -258,7 +258,7 @@ sandbox_messages() {
 
 merge_settings() {
   local base="$ROOT/hooks/settings.base.json" dst="$HOME/.claude/settings.json" new fresh=0 hroot="$ROOT" src
-  local plug=0 drop='[]' c perms prof r sb lt
+  local plug=0 drop='[]' names c perms prof r sb lt
   # Plugin mode: $ROOT is the versioned cache directory, deleted some days after an update. Hook commands
   # (manual mode only) and the entries to remove use the stable link.
   if plugin_mode; then plug=1; hroot="$(stable_link)"; fi
@@ -282,7 +282,9 @@ merge_settings() {
     if [ "$DRY_RUN" = 1 ]; then src="$(mktemp)"; echo '{}' > "$src"
     else mkdir -p "$(dirname "$dst")"; echo '{}' > "$dst"; fi
   elif [ "$plug" = 1 ]; then
-    drop="$(jq -c --arg root "$hroot" '[$root + "/hooks/ro-guard/ro-guard.sh", $root + "/hooks/block-destructive-platform/block-destructive-platform.sh", $root + "/hooks/credential-guard/credential-guard.sh"]' <<<'null')"
+    # Every hook command of the base (all events), as an earlier manual-mode run through the stable link wrote it
+    drop="$(jq -c --arg root "$hroot" '[.hooks[][]?.hooks[]?.command | gsub("__ROOT__"; $root)] | unique' "$base")"
+    names="$(jq -c '[.hooks[][]?.hooks[]?.command | split("/") | last] | unique' "$base")"
     while IFS= read -r c; do
       [ -n "$c" ] || continue
       if jq -e --arg c "$c" 'index($c)' <<<"$drop" >/dev/null; then
@@ -291,7 +293,7 @@ merge_settings() {
       else
         say "kept hook $c in settings.json (not this harness; the guard will run twice: the plugin also registers it)"
       fi
-    done < <(jq -r '.hooks.PreToolUse[]?.hooks[]?.command // empty | select(endswith("/ro-guard.sh") or endswith("/block-destructive-platform.sh") or endswith("/credential-guard.sh"))' "$dst" 2>/dev/null || true)
+    done < <(jq -r --argjson n "$names" '[.hooks // {} | .[] | arrays | .[]?.hooks[]?.command // empty] | .[] | select((split("/") | last) as $s | $n | index($s))' "$dst" 2>/dev/null || true)
   fi
   while IFS= read -r r; do
     [ -n "$r" ] || continue
@@ -303,20 +305,25 @@ merge_settings() {
     | .permissions.deny = ((.permissions.deny // []) + ($perms.deny - (.permissions.deny // [])))
     | .permissions.ask  = (((.permissions.ask // []) - $perms.drop) as $a | $a + ($perms.ask - $a))
     | if $plug == 1 then
-        if (.hooks.PreToolUse | type) == "array" then
-          .hooks.PreToolUse |= map(
-            if any(.hooks[]?; (.command? // "") as $c | $drop | index($c))
-            then (.hooks |= map(select((.command? // "") as $c | ($drop | index($c)) | not))) | select(.hooks | length > 0)
+        if (.hooks | type) == "object" then
+          .hooks |= with_entries(
+            if (.value | type) == "array" then
+              .value |= map(
+                if any(.hooks[]?; (.command? // "") as $c | $drop | index($c))
+                then (.hooks |= map(select((.command? // "") as $c | ($drop | index($c)) | not))) | select(.hooks | length > 0)
+                else . end)
             else . end)
-          | if (.hooks.PreToolUse | length) == 0 then del(.hooks.PreToolUse) else . end
+          | .hooks |= with_entries(select((.value | type) != "array" or (.value | length) > 0))
           | if (.hooks | length) == 0 then del(.hooks) else . end
         else . end
       else
-        reduce ($base.hooks.PreToolUse[] | .matcher as $m | .hooks[] | {m: $m, h: .}) as $x (.;
+        reduce ($base.hooks | to_entries[] | .key as $ev | .value[] | (.matcher // null) as $m | .hooks[]
+                | {ev: $ev, m: $m, h: .}) as $x (.;
           ($x.h.command | split("/") | last) as $script
-          | if [(.hooks.PreToolUse // [])[] | .hooks[]? | .command | split("/") | last] | index($script)
+          | if [(.hooks[$x.ev] // [])[] | .hooks[]? | .command | split("/") | last] | index($script)
             then .
-            else .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{matcher: $x.m, hooks: [$x.h]}])
+            else .hooks[$x.ev] = ((.hooks[$x.ev] // [])
+                   + [(if $x.m == null then {} else {matcher: $x.m} end) + {hooks: [$x.h]}])
             end)
       end
   ' "$src")" || { say "cannot parse $dst: settings not merged"; [ "$src" = "$dst" ] || rm -f "$src"; return 0; }

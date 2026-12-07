@@ -21,6 +21,11 @@ check '[.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep") | .hooks[].co
 check '.permissions.deny | index("Read(~/.ssh/id_ed25519)") and index("Read(//**/.env)")' "Read deny rules of the core credential files installed"
 check '.permissions.deny | index("Read(~/.aws/credentials)") and index("Read(~/.kube/config)")' "Read deny rules of the pack credential files installed"
 check "[.hooks.PreToolUse[].hooks[].command] | all(startswith(\"$ROOT/hooks/\"))" "hook paths point to the repo"
+# every event of the base, not only PreToolUse (manual install: the mac)
+check "[.hooks.SessionStart[] | select(.matcher == \"compact\") | .hooks[].command] == [\"$ROOT/hooks/work-context/work-context.sh restore\"]" "SessionStart/compact: work-context restore registered"
+check "[.hooks.PostToolUse[] | select(.matcher == \"Read\") | .hooks[].command] == [\"$ROOT/hooks/work-context/work-context.sh track\"]" "PostToolUse/Read: work-context track registered"
+check "[.hooks.PostToolUse[] | select(.matcher == \"Bash\") | .hooks[].command] == [\"$ROOT/hooks/output-trim/output-trim.sh\"]" "PostToolUse/Bash: output-trim registered"
+check "[.hooks.PreCompact[] | (has(\"matcher\") | not) and .hooks[0].command == \"$ROOT/hooks/work-context/work-context.sh compact\"] == [true]" "PreCompact: work-context compact registered, no matcher"
 
 # 2. Existing settings: keep everything, no duplicates
 cat > "$S" <<EOF
@@ -85,7 +90,8 @@ cat > "$S" <<EOF
     { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$ROG" }, { "type": "command", "command": "$BDP" } ] },
     { "matcher": "Bash|Read|Grep", "hooks": [ { "type": "command", "command": "$CRG" } ] },
     { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$FOREIGN" }, { "type": "command", "command": "/home/x/other-tool/hooks/block-git-write.sh" } ] } ],
-    "SessionStart": [ { "hooks": [ { "type": "command", "command": "/home/x/start.sh" } ] } ] },
+    "SessionStart": [ { "hooks": [ { "type": "command", "command": "/home/x/start.sh" } ] } ],
+    "PreCompact": [ { "hooks": [ { "type": "command", "command": "$SL/hooks/work-context/work-context.sh compact" } ] } ] },
   "model": "opus" }
 EOF
 cp "$S" "$TMP/settings.before"
@@ -105,6 +111,7 @@ check "[.hooks.PreToolUse[].hooks[].command] | index(\"$FOREIGN\") != null" "for
 check '[.hooks.PreToolUse[].hooks[].command] | index("/home/x/other-tool/hooks/block-git-write.sh") != null' "other hook removed"
 check '(.hooks.PreToolUse | length) == 1' "emptied PreToolUse group kept"
 check '.hooks.SessionStart | length == 1' "SessionStart hook lost"
+check '.hooks | has("PreCompact") | not' "plugin mode: stable-link work-context entry (manual leftover) not removed"
 check '.model == "opus" and (.permissions.ask | index("Bash(git push --force*)"))' "other keys / ask rules lost"
 before="$(cat "$S")"; sleep 1; prun --quiet >/dev/null
 [ "$(cat "$S")" = "$before" ] || { echo "FAIL: plugin mode second run changed the file"; fail=1; }

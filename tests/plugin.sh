@@ -26,7 +26,7 @@ jq -e '.owner.name | length > 0' "$M" >/dev/null || ko "marketplace owner missin
 n=0
 while IFS= read -r cmd; do
   n=$((n + 1))
-  path="$(printf '%s' "$cmd" | tr -d '"')"; path="${path//\$\{CLAUDE_PLUGIN_ROOT\}/$ROOT}"
+  path="$(printf '%s' "$cmd" | tr -d '"')"; path="${path//\$\{CLAUDE_PLUGIN_ROOT\}/$ROOT}"; path="${path%% *}"   # drop the mode argument
   [ -x "$path" ] || ko "hooks.json: '$cmd' -> $path missing or not executable"
 done < <(jq -r '.hooks[][].hooks[].command' "$H")
 [ "$n" -gt 0 ] || ko "hooks.json has no commands"
