@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Token baseline from the local Claude Code transcripts: what a session costs, who spends it (main agent or
+# subagents, which model) and how many tool calls a session makes. Read only: it reads the numbers of each
+# response (usage, model, tool calls) and never prints the conversation.
+# Usage: bin/token-report [--days N] [--dir DIR] [--json]
+#   --days N   transcripts changed in the last N days (default 30)
+#   --dir DIR  transcripts folder (default ~/.claude/projects; subagent transcripts under it are included)
+#   --json     the same figures as one JSON object
+# The tool calls per session of the main agent (P50, P90, P99, max) are what the budget-guard thresholds come from.
+# Needs jq. Tests: tests/token-report.sh
+set -uo pipefail
+
+usage() { awk 'NR>1 && /^#/ {sub(/^# ?/, ""); print; next} NR>1 {exit}' "$0"; }
+DAYS=30 DIR="$HOME/.claude/projects" JSON=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --days) DAYS="${2:-}"; shift 2 ;;
+    --dir) DIR="${2:-}"; shift 2 ;;
+    --json) JSON=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+case "$DAYS" in ''|*[!0-9]*) echo "token-report: --days needs a number" >&2; exit 2 ;; esac
+command -v jq >/dev/null 2>&1 || { echo "token-report: needs jq" >&2; exit 2; }
+[ -d "$DIR" ] || { echo "token-report: no transcripts folder $DIR" >&2; exit 2; }
+
+# One line per response fragment. A response is written as several lines with the same message id and usage:
+# usage is counted once per id, tool calls are added up over its lines.
+rows="$(find "$DIR" -name '*.jsonl' -mtime "-$DAYS" -print0 2>/dev/null | xargs -0 jq -c '
+  select(.type == "assistant" and (.message.usage | type) == "object" and (.message.model // "") != "<synthetic>")
+  | {sid: (.sessionId // ""), sub: ((input_filename | test("/subagents/")) or (.isSidechain == true)),
+     cwd: (.cwd // ""), ts: (.timestamp // ""), mid: (.message.id // .uuid // ""), model: (.message.model // "?"),
+     i: (.message.usage.input_tokens // 0), o: (.message.usage.output_tokens // 0),
+     cr: (.message.usage.cache_read_input_tokens // 0), cc: (.message.usage.cache_creation_input_tokens // 0),
+     tools: ([.message.content[]? | select(.type == "tool_use")] | length)}' 2>/dev/null)"
+[ -n "$rows" ] || { echo "token-report: no responses in the last $DAYS days under $DIR"; exit 0; }
+
+report="$(printf '%s\n' "$rows" | jq -s --argjson days "$DAYS" '
+  def pct(p): if length == 0 then 0 else sort | .[((length - 1) * p | floor)] end;
+  def tot: (.i + .o + .cr + .cc);
+  def sums: {input: (map(.i) | add), output: (map(.o) | add), cache_read: (map(.cr) | add), cache_write: (map(.cc) | add)}
+            | . + {total: (.input + .output + .cache_read + .cache_write)};
+  (group_by(.mid) | map(.[0] + {tools: (map(.tools) | add)})) as $r
+  | ($r | sums) as $all
+  | ($r | group_by(.sid) | map({sid: .[0].sid, start: (map(.ts) | min), project: (.[0].cwd | split("/") | last),
+        turns: (map(select(.sub | not)) | length), tools: (map(select(.sub | not) | .tools) | add),
+        sub_tokens: (map(select(.sub) | tot) | add // 0), total: (map(tot) | add)})) as $s
+  | ($s | map(.tools)) as $tc
+  | {days: $days, sessions: ($s | length), responses: ($r | length), tokens: $all,
+     cache_hit: (if ($all.cache_read + $all.cache_write + $all.input) > 0
+                 then ($all.cache_read * 1000 / ($all.cache_read + $all.cache_write + $all.input) | floor) / 10 else 0 end),
+     by_model: ($r | group_by(.model) | map({model: .[0].model, tokens: (map(tot) | add),
+                main: (map(select(.sub | not) | tot) | add // 0), subagents: (map(select(.sub) | tot) | add // 0)})
+                | sort_by(-.tokens)),
+     subagent_share: (if $all.total > 0 then (($r | map(select(.sub) | tot) | add // 0) * 1000 / $all.total | floor) / 10 else 0 end),
+     tool_calls_per_session: {p50: ($tc | pct(0.5)), p90: ($tc | pct(0.9)), p99: ($tc | pct(0.99)), max: ($tc | max // 0)},
+     top_sessions: ($s | sort_by(-.total) | .[:5])}
+  | .budget_guard_suggestion = {soft: (.tool_calls_per_session.p99 * 3 / 2 | ceil), hard: ([.tool_calls_per_session.max * 2, 100] | max)}')" \
+  || { echo "token-report: could not add up the transcripts" >&2; exit 1; }
+
+if [ "$JSON" = 1 ]; then printf '%s\n' "$report"; exit 0; fi
+printf '%s\n' "$report" | jq -r '
+  def k: if . >= 1000000 then "\(. / 100000 | floor / 10)M" elif . >= 1000 then "\(. / 100 | floor / 10)K" else tostring end;
+  "Claude Code, last \(.days) days: \(.sessions) sessions, \(.responses) responses",
+  "Tokens: \(.tokens.total | k) (input \(.tokens.input | k) · output \(.tokens.output | k) · cache read \(.tokens.cache_read | k) · cache write \(.tokens.cache_write | k)); cache hit \(.cache_hit)%",
+  "Subagents: \(.subagent_share)% of the tokens",
+  "By model:", (.by_model[] | "  \(.model): \(.tokens | k) (main \(.main | k) · subagents \(.subagents | k))"),
+  "Tool calls per session (main agent): P50 \(.tool_calls_per_session.p50) · P90 \(.tool_calls_per_session.p90) · P99 \(.tool_calls_per_session.p99) · max \(.tool_calls_per_session.max)",
+  "budget-guard from this data: IAH_BUDGET_SOFT=\(.budget_guard_suggestion.soft) IAH_BUDGET_HARD=\(.budget_guard_suggestion.hard)",
+  "Top sessions:", (.top_sessions[] | "  \(.start[:10]) \(.project): \(.total | k) tokens, \(.turns) turns, \(.tools) tool calls, subagents \(.sub_tokens | k)")'
