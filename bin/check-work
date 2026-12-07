@@ -15,8 +15,12 @@
 # Same works: WARN for '[~]' (in progress) items missing from README '## In progress', or on
 # struck / Blocked items.
 # Method (.harness.conf 'method=light|full', IAH_METHOD overrides; default light, invalid -> full):
-# in light, numbering messages (check_numbering) and a README over 150 lines are WARN instead of
+# in light, numbering messages (check_numbering) and a README over 150 lines (without its ## Map) are WARN instead of
 # ERROR, except duplicate ids; everything else stays ERROR.
+# Byte budget (active|paused works, numbering not legacy): README over readme_max_bytes and the current ROADMAP
+# revision over roadmap_max_bytes (.harness.conf; the README's ## Map section does not count, it is an index; IAH_README_MAX_BYTES / IAH_ROADMAP_MAX_BYTES override; 0 = off;
+# defaults 8192 and 12288) are WARN in light, ERROR in full. load-project reads both every session, and lines
+# alone do not bound them.
 # Exit 1 if any ERROR. WARN does not fail.
 # ls | grep is safe here: it only ever lists ROADMAP/YYYY-MM-DD.md names.
 # shellcheck disable=SC2010
@@ -29,6 +33,12 @@ ROOT="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 ROOT="$(cd "$ROOT" && pwd)"
 vocab_load "$ROOT"
 METHOD="$(conf_method "$ROOT")"
+budget() { # $1 env value, $2 conf key, $3 default -> bytes (0 = off); a value that is not a number warns and uses the default
+  local v="${1:-$(conf_get "$ROOT" "$2")}"
+  case "${v:-$3}" in *[!0-9]*) echo "check-work: invalid $2 '$v', using $3" >&2; printf '%s' "$3" ;; *) printf '%s' "${v:-$3}" ;; esac
+}
+README_MAX="$(budget "${IAH_README_MAX_BYTES:-}" readme_max_bytes 8192)"
+ROADMAP_MAX="$(budget "${IAH_ROADMAP_MAX_BYTES:-}" roadmap_max_bytes 12288)"
 TASK_RE="^\*\*$(vocab_re "$VOC_TASK"):\*\*"
 OPEN_RE="^## $(vocab_re "$VOC_OPEN")"
 CONF_RE="^\**$(vocab_re "$VOC_CONFIDENCE"):"
@@ -305,6 +315,22 @@ check_training_unit() { # $1 = file, $2 = relative path
   grep -Eq "$CONF_RE" "$t" || warn "$rt" "training unit without '$VOC_CONFIDENCE:' line"
 }
 
+# What load-project reads every session stays within its byte budget (active|paused works only)
+check_budget() { # $1 = absolute work dir, $2 = relative
+  local b latest
+  numbered_work "$1" || return 0
+  if [ "$README_MAX" -gt 0 ]; then
+    # The Map is an index that load-project greps on demand, not read: it does not count
+    b="$(awk '/^## /{m=($0 ~ /^## Map[ \t\r]*$/)} !m' "$1/README.md" | wc -c | tr -d ' ')"
+    [ "$b" -le "$README_MAX" ] || num_issue "$2/README.md" "$b bytes without the Map > $README_MAX (read every session): Status in 3 lines, history in the ROADMAP's What landed"
+  fi
+  latest="$(cd "$1/ROADMAP" 2>/dev/null && ls -1 | grep -E "^$DATE_RE\.md$" | sort | tail -1)"
+  if [ "$ROADMAP_MAX" -gt 0 ] && [ -n "$latest" ]; then
+    b="$(wc -c < "$1/ROADMAP/$latest" | tr -d ' ')"
+    [ "$b" -le "$ROADMAP_MAX" ] || num_issue "$2/ROADMAP/$latest" "$b bytes > $ROADMAP_MAX (read every session): cut a new revision; open items carry over, this one stays as it is"
+  fi
+}
+
 check_work() {
   local dir="${1%/}" r name ctx readme f base n key v t tb
   [ -d "$dir" ] || { err "$dir" "not a directory"; return; }
@@ -364,7 +390,9 @@ check_work() {
       v="$(fm_get "$readme" "$key")"; [ -z "$v" ] || echo "$v" | grep -Eq '^\[.*\]$' || err "$r/README.md" "$key must be a [list]"
     done
     v="$(fm_get "$readme" updated)"; [ -z "$v" ] || echo "$v" | grep -Eq "^$DATE_RE$" || err "$r/README.md" "updated must be YYYY-MM-DD"
-    n="$(wc -l < "$readme" | tr -d ' ')"; [ "$n" -le 150 ] || num_issue "$r/README.md" "$n lines > 150"
+    # The ## Map section is an index (load-project greps it on demand): it counts neither here nor in the budget
+    n="$(awk '/^## /{m=($0 ~ /^## Map[ \t\r]*$/)} !m' "$readme" | wc -l | tr -d ' ')"
+    [ "$n" -le 150 ] || num_issue "$r/README.md" "$n lines > 150 (the Map does not count)"
   fi
 
   # RECORD
@@ -387,6 +415,7 @@ check_work() {
   fi
   # Numbering (objectives, task ids, depth, duplicates, reuse, sections, Next steps)
   check_numbering "$dir" "$r"
+  check_budget "$dir" "$r"
 
   # Forbidden names (except evidence/: raw tool output, and .tmp/: scratch)
   while IFS= read -r f; do

@@ -114,6 +114,30 @@ MB="$(mw mb "method=sloppy")"
 check "method: invalid value falls back to full" 'cw "$MB" | grep_q "^ERROR.*objective .9. not declared"'
 check "method: invalid value says so on stderr" 'cw "$MB" | grep_q "invalid method .sloppy."'
 
+# --- byte budget: README (without its ## Map) and current ROADMAP revision ------------------------------------
+BG="$(repo bg "")"; nw "$BG" acme prj budget --date 2030-01-04; BW="$BG/work/acme/2030-01-04.budget"
+pad() { awk -v n="$2" 'BEGIN { for (i = 0; i < n; i++) printf "%s", "x"; print "" }' >> "$1"; }   # $1 file, $2 bytes
+check "budget: a fresh work is within it"       '! cw "$BG" "$BW" | grep_q "bytes"'
+awk '/^## Status$/ { print; getline; print; for (i = 0; i < 90; i++) print "history line " i " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; next } { print }' "$BW/README.md" > "$BW/r.tmp" && mv "$BW/r.tmp" "$BW/README.md"
+check "budget light: README over 8192 is WARN"  'cw "$BG" "$BW" | grep_q "^WARN.*README.md: [0-9]* bytes without the Map > 8192"'
+check "budget light: no ERROR"                  '! cw "$BG" "$BW" | grep_q "^ERROR.*bytes"'
+check "budget full: README over budget is ERROR" 'IAH_METHOD=full cw "$BG" "$BW" | grep_q "^ERROR.*README.md: [0-9]* bytes without the Map > 8192"'
+check "budget: conf readme_max_bytes raises it" 'printf "readme_max_bytes=20000\n" > "$BG/.harness.conf"; ! cw "$BG" "$BW" | grep_q "README.md: [0-9]* bytes"'
+check "budget: env wins over conf"              'IAH_README_MAX_BYTES=4096 cw "$BG" "$BW" | grep_q "bytes without the Map > 4096"'
+check "budget: 0 turns it off"                  'rm -f "$BG/.harness.conf"; ! IAH_README_MAX_BYTES=0 cw "$BG" "$BW" | grep_q "README.md: [0-9]* bytes"'
+check "budget: invalid value warns, uses 8192"  'IAH_README_MAX_BYTES=8k cw "$BG" "$BW" | grep_q "invalid readme_max_bytes .8k., using 8192"'
+check "budget: closed work skipped"             'sed_i "s/^status: active/status: closed/" "$BW/README.md"; ! cw "$BG" "$BW" | grep_q "bytes"'
+sed_i "s/^status: closed/status: active/" "$BW/README.md"
+git -C "$BG" checkout -q -- . 2>/dev/null; rm -rf "$BW"; nw "$BG" acme prj budget --date 2030-01-04
+for i in $(seq 1 200); do echo "| [RECORD/2030-01-04.r$i.done.md](RECORD/2030-01-04.r$i.done.md) | a record with a long description, row $i of the index |"; done > "$TMP/maprows"
+awk -v f="$TMP/maprows" '{ print } /^\|---\|---\|$/ && !done { while ((getline l < f) > 0) print l; done = 1 }' "$BW/README.md" > "$BW/r.tmp" && mv "$BW/r.tmp" "$BW/README.md"
+check "budget: a long Map neither counts in bytes" '! cw "$BG" "$BW" | grep_q "README.md: [0-9]* bytes"'
+check "budget: nor in the 150 lines"            '! cw "$BG" "$BW" | grep_q "lines > 150"'
+R="$BW/ROADMAP/2030-01-04.md"; printf '\n## Risks\n\n' >> "$R"; pad "$R" 13000
+check "budget light: ROADMAP over 12288 is WARN" 'cw "$BG" "$BW" | grep_q "^WARN.*ROADMAP/2030-01-04.md: [0-9]* bytes > 12288.*cut a new revision"'
+check "budget full: ROADMAP over budget is ERROR" 'IAH_METHOD=full cw "$BG" "$BW" | grep_q "^ERROR.*ROADMAP/2030-01-04.md: [0-9]* bytes > 12288"'
+check "budget: roadmap_max_bytes raises it"    'printf "roadmap_max_bytes=30000\n" > "$BG/.harness.conf"; ! cw "$BG" "$BW" | grep_q "ROADMAP.*bytes"'
+
 # --- confidence-nudge -----------------------------------------------------------------
 nudge() { jq -n --arg p "$1" --arg c "$2" '{prompt: $p, cwd: $c}' | "$ROOT/hooks/confidence-nudge/confidence-nudge.sh"; }
 check "nudge (en): troubleshooting prompt" 'nudge "the pod keeps crashing" "$EN" | jq -e ".hookSpecificOutput.additionalContext | test(\"Confidence: high\")" >/dev/null'
