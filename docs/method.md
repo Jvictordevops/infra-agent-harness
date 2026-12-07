@@ -39,9 +39,10 @@ Frontmatter: `id` (= folder name), `type`, `type_history`, `company` (= context 
 | `## In progress` | Tasks left half-done (read first) |
 | `## Next steps` | 3-5 tasks from the ROADMAP, id + short name |
 | `## Constraints` | Restrictions, do-not-touch |
-| `## Map` | Table: file or record → what it is |
+| `## Traps` | Optional: up to 5 traps from `LESSONS.md` that still apply, each naming its section |
+| `## Map` | Table: file or record → what it is (an index: `load-project` greps it and does not read it whole) |
 
-Keep it short: it is what an agent reads first, every session.
+Keep it short: it is what an agent reads first, every session. The Map is the exception: an index that `load-project` greps on demand, so it can list every record. When the rest grows, the history of `Status` goes to `What landed` of the ROADMAP; nothing is deleted.
 
 ## 3. Records
 
@@ -56,7 +57,7 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 
 ## 4. ROADMAP and ids
 
-- The plan is `ROADMAP/YYYY-MM-DD.md`; the current revision is the newest file. Edit it in place; copy it to a new date only when the plan changes.
+- The plan is `ROADMAP/YYYY-MM-DD.md`; the current revision is the newest file. Edit it in place; copy it to a new date when the plan changes or when it passes its byte budget (only open items carry over; the old revision stays as it is).
 - Sections: `What landed since` · `Carried` · `New` · `Blocked` · `Dropped` · `Risks` (optional).
 - Tasks hang from objectives: `1.1`, `1.2`… (and `1.2.1` under a sub-objective, three levels at most). Ids are stable: never reused, never renumbered. Every id has a short name and goes with it in prose: `1.3 (key script)`, never `#3`.
 - One item = one task: `- **1.3** <short name>. <1-2 lines> → [record]`.
@@ -73,6 +74,6 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 ## 6. What `check-work` enforces in light
 
 - **Errors:** layout and names, frontmatter, record and revision names, append-only records (only `WIP → done` renames and banners pointing to existing records), new files under `prompts/`, ROADMAP open items without an id, duplicate ids.
-- **Warnings** (errors in full): the rest of the numbering rules (declared objectives, depth per objective, reused ids, `Next steps` present in the current revision, standard sections only) and README length over 150 lines; plus new records without a `**Task:**` line and `[~]` items missing from README `In progress`.
+- **Warnings** (errors in full): the rest of the numbering rules (declared objectives, depth per objective, reused ids, `Next steps` present in the current revision, standard sections only) README length over 150 lines and the byte budget (README without its `## Map` over 8 KB, current ROADMAP revision over 12 KB; `readme_max_bytes`, `roadmap_max_bytes` in `.harness.conf`, 0 = off; active and paused works only); plus new records without a `**Task:**` line and `[~]` items missing from README `In progress`.
 
 Switch to `full` when several people or agents share works and you want the numbering to block commits instead of warning.

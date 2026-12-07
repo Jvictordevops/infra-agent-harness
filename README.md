@@ -45,10 +45,11 @@ Full detail and more diagrams: [docs/architecture.md](docs/architecture.md).
   - Every block is appended to `~/.local/state/infra-agent-harness/hook-decisions.jsonl`.
 - **Read-only executor** (`bin/ro`): one allow-listed command at a time, here or over SSH (`--host`).
 - **Git hooks** (`bin/hooks/`): `commit-msg` (optional: blocks AI attribution when the repo sets `ai_attribution=block`), `prepare-commit-msg` (adds the task trailer), `pre-commit` (gitleaks, then `bin/check-work --staged`), `post-merge` and `post-rewrite` (re-run `link-harness`).
-- **Method** (`docs/method.md`, `docs/method-full.md`): `bin/new-work`, `bin/check-work`, `templates/`, English and Spanish vocabulary in `locale/`.
+- **Method** (`docs/method.md`, `docs/method-full.md`): `bin/new-work`, `bin/check-work` (also a byte budget for what `load-project` reads every session), `templates/`, English and Spanish vocabulary in `locale/`.
+- **Context hooks** (`hooks/work-context`, `hooks/output-trim`): the work in progress survives a compaction; long command outputs can go to a file instead of the context (off by default). See `docs/tools.md`.
 - **Skills** (`skills/`): `new-project`, `load-project`, `close-task`, `init-context`, `troubleshoot`, `digest`, `parallel-audit`, `parallel-review`, `role`.
 - **Modules** (`modules/`): `evidence` (shared evidence store, encrypted archives), `two-machine` (architect and executor on two machines).
-- **Tools**: `bin/doctor` (checks a machine, read-only), `bin/denylist-scan` (used by this repo's own contributor hook and CI; `--history` checks every commit, `--quiet` never prints the matching text).
+- **Tools**: `bin/token-report` (token baseline from the local transcripts, read-only), `bin/doctor` (checks a machine, read-only), `bin/denylist-scan` (used by this repo's own contributor hook and CI; `--history` checks every commit, `--quiet` never prints the matching text).
 
 ## What it protects and what it doesn't
 

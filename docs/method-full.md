@@ -78,7 +78,7 @@ Two separate things: the **harness** (this repo: `bin/`, `hooks/`, `skills/`, `t
 
 **No `prompts/`:** prompts for another agent are pasted in the chat as a code block, never saved to files. Existing `prompts/` folders are legacy and kept as is (warning only); adding files to them is an error.
 
-## 5. `README.md` (up to 150 lines)
+## 5. `README.md` (up to 150 lines and 8 KB, without its `## Map`)
 
 Frontmatter (all keys mandatory except `numbering`; extra keys such as `accounts:` allowed):
 
@@ -105,8 +105,11 @@ Then a 3-line rules header (from the template) and these sections, in order:
 | `## Status` | One sentence, rewritten every session |
 | `## In progress` | What was left half-done last session (read first): the tasks marked `[~]` in the current ROADMAP revision (§7.2) |
 | `## Next steps` | 3-5 task ids from the current ROADMAP revision, each with its short name |
+| `## Traps` | Optional: up to 5 traps from `LESSONS.md` that still apply, each naming its section |
 | `## Constraints` | Restrictions / do-not-touch |
-| `## Map` | Table: file/record → what it is (only relevant ones) |
+| `## Map` | Table: file/record → what it is. An index: `load-project` greps it, it does not read it, so it counts neither in the 150 lines nor in the bytes |
+
+**Budget.** The README (without its `## Map`) and the current ROADMAP revision are read in every session, so they have a size: 8 KB and 12 KB by default (`readme_max_bytes`, `roadmap_max_bytes` in `.harness.conf`; `IAH_README_MAX_BYTES`, `IAH_ROADMAP_MAX_BYTES` override; 0 = off). `check-work` checks it in active and paused works (an error here, a warning in light). Nothing is deleted to fit: the history of `Status` goes to `What landed` of the ROADMAP, and an oversized revision is cut into a new one (open items carry over; the old one stays as it is).
 
 Extra sections by type (at the end):
 

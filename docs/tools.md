@@ -82,4 +82,10 @@ Generic notes for the agent tools the harness installs into (Claude Code, Claude
 
 ## Compaction
 
-- At ~80% of the context: run `close-task` (micro) first to save progress, then compact, then check that the summary keeps the key decisions.
+- The plugin keeps the work across a compaction without a rule to remember: `hooks/work-context` notes the work whose README the agent read (PostToolUse on Read), tells the compaction what to keep (PreCompact: the work, its `[~]` tasks, decisions not yet in a record, open checkpoints) and gives back its In progress, Next steps and Traps right after it (SessionStart, matcher `compact`). Manual install: `bin/link-harness` registers the same hooks. Claude Code only.
+- Still worth it before a long break or a change of task: `close-task` (micro), then `/compact` at that natural break rather than mid-task.
+
+## Long outputs and the token baseline
+
+- `hooks/output-trim` (PostToolUse on Bash) is off by default. `IAH_OUTPUT_MAX_LINES=400` (or `output_max_lines=400` in `.harness.conf`) cuts a longer stdout to its first and last lines, the lines that look like errors or warnings, and the path of a file in the session's scratchpad with the whole output (mode 600). The command has already run; only what the agent reads changes.
+- `bin/token-report [--days N]` adds up the local transcripts (`~/.claude/projects`): tokens by model, main agent against subagents, cache hit, top sessions and tool calls per session, with the `budget-guard` thresholds those numbers give. It reads usage figures only, never the conversation.

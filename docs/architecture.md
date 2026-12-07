@@ -116,6 +116,7 @@ sequenceDiagram
 - Each block appends one JSON line (time, hook, command cut to 300 characters, reason, directory) to `~/.local/state/infra-agent-harness/hook-decisions.jsonl` (mode 600). `IAH_HOOK_LOG` changes the path. Logging never makes a hook fail.
 - Separately from the hooks, `hooks/settings.base.json` and `packs/*/permissions.json` (merged by `link-harness`; a plugin cannot ship permission rules) add `permissions.deny` (destroy, delete, drain, uninstall, `aws s3 rb|rm`, and one `Read(…)` rule per credential file) and `permissions.ask` (force push, hard reset, `terraform|tofu|terragrunt apply`, `kubectl apply`, `helm install|upgrade`). `ask` means Claude Code stops and asks you.
 - `hooks/confidence-nudge` (UserPromptSubmit) exists but is not in the base file; you register it yourself.
+- Not guards, so they fail open and never block: `hooks/work-context` (PostToolUse on Read, PreCompact, SessionStart `compact`) keeps the active work across a compaction, and `hooks/output-trim` (PostToolUse on Bash, off by default) sends long outputs to a file. `bin/link-harness` registers every event of `hooks/settings.base.json` in a manual install, not only PreToolUse.
 
 ## 4. Read-only executor
 
@@ -205,7 +206,8 @@ flowchart LR
 | Committed records edited (append-only) | error | error |
 | ROADMAP open item without an id; duplicate ids | error | error |
 | Other numbering rules (objectives, depth, reused ids, sections) | warning | error |
-| README over 150 lines | warning | error |
+| README over 150 lines (without its `## Map`) | warning | error |
+| README (without its `## Map`) over 8 KB, current ROADMAP revision over 12 KB (active and paused works) | warning | error |
 | New record without a task line; `[~]` item missing from README `In progress` | warning | warning |
 
 - `check-work` exits 1 only on errors. Works with status `closed` or `dropped` are skipped for numbering, and works marked `numbering: legacy` only get warnings.

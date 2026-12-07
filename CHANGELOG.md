@@ -6,6 +6,19 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- `bin/token-report`: token baseline from the local Claude Code transcripts (tokens by model, main agent against subagents, cache hit, top sessions, tool calls per session and the `budget-guard` thresholds they give). Reads usage figures only, never the conversation.
+- `hooks/work-context`: the work in progress survives a compaction. PostToolUse on Read notes the work whose README the agent read; PreCompact tells the summary what to keep; SessionStart (`compact`) gives back its In progress, Next steps and Traps. Not a guard: it fails open.
+- `hooks/output-trim` (PostToolUse on Bash), **off by default**: with `IAH_OUTPUT_MAX_LINES` or `output_max_lines=` in `.harness.conf`, a longer stdout reaches the agent as head, tail, the lines that look like errors and the path of a file with the whole output.
+- README `## Traps` (optional): up to five traps from `LESSONS.md` that still apply. `close-task` gains the `trap` signal.
+
+### Changed
+
+- `check-work` checks a byte budget in active and paused works: README without its `## Map` over 8 KB and the current ROADMAP revision over 12 KB (`readme_max_bytes`, `roadmap_max_bytes`, `IAH_README_MAX_BYTES`, `IAH_ROADMAP_MAX_BYTES`; 0 = off). Warning in light, error in full. The `## Map` no longer counts in the 150 lines either: it is an index.
+- `load-project` reads the README up to its `## Map` and, when the README has `## Traps`, only the headings of `LESSONS.md` and the sections of the task at hand.
+- `bin/link-harness` (manual install) registers every hook event of `hooks/settings.base.json`, not only PreToolUse; in plugin mode it removes every hook of this harness an earlier manual run registered through the stable link.
+
 ### Fixed
 
 - `tests/doctor-security.sh` compared the output of `wc -l` as text; the `wc` of macOS pads it with spaces, so the macOS job failed on the `v0.2.0` tag. Only the test changes; the plugin is the same as in 0.2.0.
