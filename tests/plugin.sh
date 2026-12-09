@@ -46,8 +46,7 @@ feed() { jq -n --arg c "$2" '{tool_input:{command:$c}}' | env CLAUDE_PLUGIN_ROOT
 mkdir -p "$TMP/hhome"; echo "test" > "$TMP/ro-mode"
 feed ro-guard "kubectl get pods" >/dev/null 2>&1; [ "$?" = 2 ] || ko "ro-guard (plugin root) did not block kubectl in read-only mode"
 feed ro-guard "ls -l" >/dev/null 2>&1 || ko "ro-guard (plugin root) blocked a harmless command"
-out="$(feed block-destructive-platform "kubectl delete pod x" 2>&1 || true)"
-case "$out" in *'"block"'*) ;; *) ko "block-destructive-platform (plugin root) did not block a destructive command" ;; esac
+feed block-destructive-platform "kubectl delete pod x" >/dev/null 2>&1; [ "$?" = 2 ] || ko "block-destructive-platform (plugin root) did not block a destructive command (exit 2)"
 out="$(feed block-destructive-platform "kubectl get pods" 2>&1 || true)"
 [ -z "$out" ] || ko "block-destructive-platform (plugin root) blocked a harmless command"
 feed credential-guard "cat ~/.netrc" >/dev/null 2>&1; [ "$?" = 2 ] || ko "credential-guard (plugin root) did not block reading ~/.netrc"

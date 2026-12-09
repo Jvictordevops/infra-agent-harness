@@ -14,9 +14,10 @@ mkdir -p "$TMP/packs/demo"
 HOOK="$TMP/hooks/block-destructive-platform/block-destructive-platform.sh"
 fail=0
 
-decide() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | "$HOOK"; }
-blk() { out="$(decide "$1")"; case "$out" in *'"block"'*) ;; *) echo "FAIL (should block): $1"; fail=1 ;; esac; }
-alw() { out="$(decide "$1")"; [ -z "$out" ] || { echo "FAIL (should pass): $1"; fail=1; }; }
+decide() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | "$HOOK" 2>&1; }
+# Blocks = exit 2 with the reason on stderr and nothing on stdout; passes = exit 0 and no output at all
+blk() { out="$(decide "$1")"; rc=$?; { [ "$rc" = 2 ] && case "$out" in *"block-destructive-platform: blocked"*) true ;; *) false ;; esac; } || { echo "FAIL (should block with exit 2): $1"; fail=1; }; }
+alw() { out="$(decide "$1")"; rc=$?; { [ "$rc" = 0 ] && [ -z "$out" ]; } || { echo "FAIL (should pass): $1"; fail=1; }; }
 
 # No pack: nothing is blocked and nothing fails
 alw "demo nuke"
