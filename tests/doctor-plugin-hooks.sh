@@ -43,7 +43,8 @@ grep -q "^FAIL  hook ro-guard registered nowhere" <<<"$out" || ko "no FAIL for r
 grep -q "^FAIL  hook block-destructive-platform registered nowhere" <<<"$out" || ko "no FAIL for block-destructive-platform missing from hooks.json"
 grep -q "^FAIL  hook credential-guard registered nowhere" <<<"$out" || ko "no FAIL for credential-guard missing from hooks.json"
 
-# 4. Manual mode unchanged: guards must be in settings.json
+# 4. Manual mode unchanged: guards must be in settings.json (Claude Code present: its settings file, no hooks)
+echo '{}' > "$H/.claude/settings.json"
 out="$(cd "$TMP" && IAH_PLUGIN=0 HOME="$H" "$ROOT/bin/doctor" 2>&1)"
 # The tests of the guards run only with --tests (they take minutes on WSL)
 case "$out" in *"tests/ro.sh green"*) echo "FAIL: doctor ran the guard tests without --tests"; fail=1 ;; esac
