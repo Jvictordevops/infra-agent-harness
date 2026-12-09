@@ -62,4 +62,27 @@ rm -f "$RO_MODE_FILE"
 out="$(printf '%s' '{"tool_name":"Read","tool_input":{"file_path":"/tmp/notes.md"}}' | PATH="$NOJQ" "$ROOT/hooks/credential-guard/credential-guard.sh" 2>&1)"; rc=$?
 [ "$rc" = 2 ] || { echo "FAIL: credential-guard without jq should block the Read tool, got $rc: $out"; fail=1; }
 
+# guard_deny: the reason on stderr and as the deny JSON on stdout (Copilot CLI shows the JSON's); without jq only stderr
+for g in $GUARDS; do
+  hook="$ROOT/hooks/$g/$g.sh"
+  printf '%s' 'not json {' | "$hook" >"$TMP/o" 2>"$TMP/e"; rc=$?
+  [ "$rc" = 2 ] || { echo "FAIL: $g broken input: exit $rc"; fail=1; }
+  jq -e '.permissionDecision == "deny"' "$TMP/o" >/dev/null 2>&1 || { echo "FAIL: $g broken input: no deny JSON on stdout: $(cat "$TMP/o")"; fail=1; }
+  [ "$(jq -r .permissionDecisionReason "$TMP/o" 2>/dev/null)" = "$(cat "$TMP/e")" ] || { echo "FAIL: $g broken input: stdout and stderr differ"; fail=1; }
+  printf '%s' "$INPUT" | PATH="$NOJQ" "$hook" >"$TMP/o" 2>"$TMP/e"; rc=$?
+  { [ "$rc" = 2 ] && [ ! -s "$TMP/o" ] && [ -s "$TMP/e" ]; } || { echo "FAIL: $g without jq: expected exit 2, nothing on stdout, the reason on stderr (rc=$rc, stdout: $(cat "$TMP/o"))"; fail=1; }
+done
+: > "$RO_MODE_FILE"
+printf '#!/bin/sh\ncat >/dev/null\necho "awk: syntax error" >&2\nexit 2\n' > "$BADAWK/awk"
+for g in ro-guard credential-guard; do
+  printf '%s' "$INPUT" | PATH="$BADAWK:$PATH" "$ROOT/hooks/$g/$g.sh" >"$TMP/o" 2>"$TMP/e"
+  jq -e '.permissionDecision == "deny"' "$TMP/o" >/dev/null 2>&1 || { echo "FAIL: $g with a failing awk: no deny JSON on stdout: $(cat "$TMP/o")"; fail=1; }
+done
+rm -f "$RO_MODE_FILE"
+# a call that passes writes nothing on stdout
+for g in $GUARDS; do
+  out="$(printf '%s' "$INPUT" | "$ROOT/hooks/$g/$g.sh" 2>/dev/null)"
+  [ -z "$out" ] || { echo "FAIL: $g wrote on stdout for a call that passes: $out"; fail=1; }
+done
+
 if [ "$fail" = 0 ]; then echo "fail-closed: all tests passed"; else echo "fail-closed: tests FAILED"; exit 1; fi
