@@ -95,9 +95,8 @@ out="$("$H/bin/ro" --check nope x 2>&1)"
 grep_q -F "(aws, demo, helm, kubectl, git, gh," <<<"$out" || ko "ro: unknown-tool message does not list the pack tools: $out"
 
 decide() { jq -n --arg c "$2" '{tool_input:{command:$c}}' | "$1"; }
-case "$(decide "$H/hooks/block-destructive-platform/block-destructive-platform.sh" "demo -x 1 nuke")" in
-  *'"block"'*) ;; *) ko "block-destructive: the demo rule does not block" ;; esac
-[ -z "$(decide "$H/hooks/block-destructive-platform/block-destructive-platform.sh" "demo list")" ] || ko "block-destructive: 'demo list' blocked"
+decide "$H/hooks/block-destructive-platform/block-destructive-platform.sh" "demo -x 1 nuke" >/dev/null 2>&1; [ $? = 2 ] || ko "block-destructive: the demo rule does not block (exit 2)"
+[ -z "$(decide "$H/hooks/block-destructive-platform/block-destructive-platform.sh" "demo list" 2>&1)" ] || ko "block-destructive: 'demo list' blocked"
 grep_q -F '"reason":"demo-nuke"' < "$IAH_HOOK_LOG" || ko "block-destructive: rule name demo-nuke not logged"
 
 touch "$TMP/ro-mode"

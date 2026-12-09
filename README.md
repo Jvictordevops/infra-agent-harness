@@ -52,7 +52,7 @@ Full detail and more diagrams: [docs/architecture.md](docs/architecture.md).
 
 ## What it protects and what it doesn't
 
-Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is what you must set up (usually nothing). Detail: [threat model](docs/threat-model.md).
+Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is what you must set up (usually nothing). Detail: [threat model](docs/threat-model.md). In Copilot CLI the hook guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) and the decision log work; the `strict` sandbox and the `deny` / `ask` permission rules (which the protected-files row also relies on) are Claude Code only.
 
 | Layer | Stops | Does not stop | You do |
 |---|---|---|---|
@@ -82,6 +82,18 @@ claude plugin install infra-agent-harness@infra-agent-harness
 - In plugin mode `link-harness` removes only the skill links in `~/.claude/skills` that point into this harness. Links that belong to another harness (for example a private work repo with its own skills) are kept, so a skill name may appear twice: prefixed (`infra-agent-harness:close-task`) and unprefixed. `link-harness --dry-run` prints what it would change and writes nothing; `bin/doctor` uses it and never writes.
 - On WSL the plugin mode does not copy skills into the Windows profile (it would overwrite skills of other harnesses): install the plugin from the Windows side with the same two `claude plugin` commands.
 - For development, add your clone instead: `claude plugin marketplace add <path to your clone>` (the plugin loads in place).
+
+### As a Copilot CLI plugin
+
+For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CLI 1.0.119.
+
+```bash
+copilot plugin install Jvictordevops/infra-agent-harness
+```
+
+- Copilot loads `hooks/hooks.json` of the plugin: the three guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) run before every shell, view and grep call, and `ro` is there to use. Skills are loaded if your Copilot version supports them.
+- Copilot has no permission rules, no `strict` sandbox, no session-start notices (`install-check`) and no `confidence-nudge`: those layers do not exist there. Details: [docs/guide.md](docs/guide.md#copilot-cli).
+- One hook source per tool: with the plugin installed, do not also register the guards in a repo's `.claude/settings.json` or `.github/hooks/`. `bin/doctor` fails when it finds the guards registered twice for the same tool.
 
 ### Manual install
 
@@ -152,7 +164,6 @@ Planned, not implemented (do not rely on any of these):
 - Read-only mode per work repo instead of per machine.
 - Environments (corporate and personal) and an IT managed policy.
 - Packs for other clouds (GCP, Azure, on-prem).
-- Copilot hooks (today the hooks are registered for Claude Code only).
 - Container isolation (the `isolated` profile).
 
 ## Contributing and security

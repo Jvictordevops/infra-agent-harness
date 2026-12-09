@@ -34,6 +34,8 @@ HARNESS="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/
 . "$HARNESS/bin/lib/packs.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/profile.sh
 . "$HARNESS/bin/lib/profile.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/routes.sh
+. "$HARNESS/bin/lib/routes.sh"
 # shellcheck source-path=SCRIPTDIR source=../hooks/lib/protected.sh
 . "$HARNESS/hooks/lib/protected.sh"
 REPO="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
@@ -138,7 +140,10 @@ else warn "link-harness would change $(printf '%s\n' "$lh_would" | wc -l | tr -d
 $(printf '%s\n' "$lh_would" | sed 's/^/        /')"; fi
 cs="$HOME/.claude/settings.json"
 ph="$HARNESS/hooks/hooks.json"
-for h in ro-guard.sh block-destructive-platform.sh credential-guard.sh; do
+# Claude Code on this machine: its command or its settings. Without it (Copilot CLI only) its hook checks do not apply.
+if command -v claude >/dev/null 2>&1 || [ -f "$cs" ] || plugin_mode; then cc_hooks="ro-guard.sh block-destructive-platform.sh credential-guard.sh"
+else cc_hooks=""; ok "Claude Code not found (no claude command, no ~/.claude/settings.json): its hook checks skipped"; fi
+for h in $cc_hooks; do
   in_settings="$(jq -r --arg h "$h" '[.hooks.PreToolUse[]?.hooks[]?.command | select(endswith("/" + $h))] | .[0] // empty' "$cs" 2>/dev/null)"
   if plugin_mode; then
     if jq -e --arg h "$h" '[.hooks.PreToolUse[]?.hooks[]?.command | select(contains("${CLAUDE_PLUGIN_ROOT}") and endswith($h + "\""))] | length > 0' "$ph" >/dev/null 2>&1; then
@@ -151,6 +156,7 @@ for h in ro-guard.sh block-destructive-platform.sh credential-guard.sh; do
     ok "hook $h registered in ~/.claude/settings.json"
   else fail "hook $h not registered in ~/.claude/settings.json (bin/link-harness)"; fi
 done
+hook_routes_check
 packs="$(packs_names "$HARNESS" | paste -sd, -)"
 pprof="$(profile_name)"
 pperms="$(packs_profile_permissions "$HARNESS" "$pprof" 2>/dev/null || echo null)"
@@ -186,7 +192,7 @@ else warn "ro is not linked in ~/.local/bin: 'ro mode on|off' typed in a termina
 command -v jq >/dev/null && ok "guards can read commands (jq)" || fail "jq missing: the guards block every command until it is installed (they fail closed)"
 if [ "$RUN_TESTS" = 1 ]; then
   tlog="$(mktemp)"
-  for t in tests/block-destructive.sh tests/commit-msg.sh tests/credential-guard.sh tests/fail-closed.sh tests/floor.sh tests/packs.sh tests/profile.sh tests/ro.sh "$HARNESS"/packs/*/tests.sh; do
+  for t in tests/block-destructive.sh tests/commit-msg.sh tests/credential-guard.sh tests/fail-closed.sh tests/floor.sh tests/input.sh tests/packs.sh tests/profile.sh tests/ro.sh "$HARNESS"/packs/*/tests.sh; do
     t="${t#"$HARNESS"/}"
     [ -f "$HARNESS/$t" ] || continue
     IAH_HOOK_LOG="$tlog" bash "$HARNESS/$t" >/dev/null 2>&1 && ok "$t green" || fail "$t failing: run it to see which case"

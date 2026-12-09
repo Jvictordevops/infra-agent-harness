@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Where the guards (ro-guard, block-destructive-platform, credential-guard) are registered, per tool, offline.
+# Sourced by bin/doctor, which provides ok/warn/fail, REPO and HOME. Read-only: it only reads JSON files.
+# One hook source per tool: a tool that finds the guards in two places runs them twice.
+#   Claude Code reads: (a) the plugin, (b) ~/.claude/settings.json, (d1) the repo's .claude/settings.json
+#   Copilot CLI reads: (c) the Copilot plugin, (d1) the repo's .claude/settings.json, (d2) the repo's .github/hooks/*.json
+# Each route answers yes, no or unknown (a file that is not the JSON we expect): unknown never makes a FAIL.
+
+# The "~" in the route names is text for the report, not a path.
+# shellcheck disable=SC2088
+ROUTE_GUARDS='(ro-guard|block-destructive-platform|credential-guard)\.sh'
+
+# route_file_has_guards <file>: yes | no | unknown. A guard script name anywhere in a string of the file counts.
+route_file_has_guards() {
+  [ -f "$1" ] || { echo no; return; }
+  jq -e 'type == "object"' "$1" >/dev/null 2>&1 || { echo unknown; return; }
+  if jq -e --arg re "$ROUTE_GUARDS" '[.. | strings | select(test($re))] | length > 0' "$1" >/dev/null 2>&1; then echo yes; else echo no; fi
+}
+
+# route_claude_plugin: yes | no | unknown. Installed (installed_plugins.json) and enabled (enabledPlugins).
+route_claude_plugin() {
+  local ip="$HOME/.claude/plugins/installed_plugins.json" st="$HOME/.claude/settings.json" keys k
+  [ -f "$ip" ] || { echo no; return; }
+  jq -e '(.plugins | type) == "object"' "$ip" >/dev/null 2>&1 || { echo unknown; return; }
+  keys="$(jq -r '.plugins | to_entries[] | select(.key | startswith("infra-agent-harness@"))
+                 | select((.value | type) == "array" and (.value | length) > 0) | .key' "$ip" 2>/dev/null)" || { echo unknown; return; }
+  [ -n "$keys" ] || { echo no; return; }
+  [ -f "$st" ] || { echo no; return; }
+  jq -e 'type == "object"' "$st" >/dev/null 2>&1 || { echo unknown; return; }
+  while IFS= read -r k; do
+    jq -e --arg k "$k" '(.enabledPlugins // {}) | (type == "object") and .[$k] == true' "$st" >/dev/null 2>&1 && { echo yes; return; }
+  done <<<"$keys"
+  echo no
+}
+
+# route_copilot_plugin: yes | no | unknown. ~/.copilot/installed-plugins/<source>/<name>/ with plugin.json named infra-agent-harness.
+route_copilot_plugin() {
+  local d f seen_bad=0 found=0
+  for d in "$HOME"/.copilot/installed-plugins/*/*/; do
+    [ -d "$d" ] || continue
+    f=""
+    [ -f "${d}.claude-plugin/plugin.json" ] && f="${d}.claude-plugin/plugin.json"
+    [ -z "$f" ] && [ -f "${d}plugin.json" ] && f="${d}plugin.json"
+    [ -n "$f" ] || continue
+    if ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then seen_bad=1; continue; fi
+    jq -e '.name == "infra-agent-harness"' "$f" >/dev/null 2>&1 && found=1
+  done
+  if [ "$found" = 1 ]; then echo yes; elif [ "$seen_bad" = 1 ]; then echo unknown; else echo no; fi
+}
+
+# route_repo_github_hooks: yes | no | unknown, over .github/hooks/*.json of the repo.
+route_repo_github_hooks() {
+  local f r res=no
+  for f in "$REPO"/.github/hooks/*.json; do
+    [ -f "$f" ] || continue
+    r="$(route_file_has_guards "$f")"
+    [ "$r" = yes ] && { echo yes; return; }
+    [ "$r" = unknown ] && res=unknown
+  done
+  echo "$res"
+}
+
+# hook_routes_check: print one line with the routes found; FAIL when one tool would run the guards twice;
+# WARN when Copilot CLI is installed and nothing registers the guards for it.
+hook_routes_check() {
+  local ra rb rc rd1 rd2 found="" unk="" n lst
+  ra="$(route_claude_plugin)"; rb="$(route_file_has_guards "$HOME/.claude/settings.json")"; rc="$(route_copilot_plugin)"
+  if [ -n "${REPO:-}" ]; then
+    rd1="$(route_file_has_guards "$REPO/.claude/settings.json")"; rd2="$(route_repo_github_hooks)"
+  else rd1=no; rd2=no; fi
+  route_note() { case "$2" in yes) found="${found:+$found; }$1" ;; unknown) unk="${unk:+$unk, }$1" ;; esac; }
+  route_note "Claude Code plugin" "$ra"; route_note "~/.claude/settings.json" "$rb"; route_note "Copilot CLI plugin" "$rc"
+  route_note "repo .claude/settings.json" "$rd1"; route_note "repo .github/hooks" "$rd2"
+  ok "guard hooks registered by: ${found:-nowhere}${unk:+ (unknown, could not read: $unk)}"
+
+  n=0; lst=""
+  [ "$ra" = yes ] && { n=$((n + 1)); lst="${lst:+$lst, }Claude Code plugin"; }
+  [ "$rb" = yes ] && { n=$((n + 1)); lst="${lst:+$lst, }~/.claude/settings.json"; }
+  [ "$rd1" = yes ] && { n=$((n + 1)); lst="${lst:+$lst, }repo .claude/settings.json"; }
+  [ "$n" -gt 1 ] && fail "Claude Code runs the guards $n times (registered in: $lst): keep one source (docs/guide.md, Copilot CLI)"
+
+  if [ "$rc" = yes ] && { [ "$rd1" = yes ] || [ "$rd2" = yes ]; }; then
+    lst=""
+    [ "$rd1" = yes ] && lst="repo .claude/settings.json"
+    [ "$rd2" = yes ] && lst="${lst:+$lst, }repo .github/hooks"
+    fail "Copilot CLI runs the guards twice (Copilot plugin and $lst): keep one source (docs/guide.md, Copilot CLI)"
+  fi
+
+  # Copilot CLI in use: its config or plugin folder. A bare ~/.copilot (link-harness writes skills/ there) is not enough.
+  if { [ -f "$HOME/.copilot/config.json" ] || [ -d "$HOME/.copilot/installed-plugins" ]; } && [ "$rc" = no ] && [ "$rd1" = no ] && [ "$rd2" = no ]; then
+    warn "Copilot CLI runs without the guards: copilot plugin install Jvictordevops/infra-agent-harness"
+  fi
+  return 0
+}

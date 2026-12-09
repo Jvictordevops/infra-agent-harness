@@ -35,9 +35,9 @@ _pt_ko() { echo "FAIL: $*"; fail=1; }
 ro_ok() { "$ROOT/bin/ro" --check "$@" >/dev/null 2>&1 || _pt_ko "ro should pass: $*"; }
 ro_no() { if "$ROOT/bin/ro" --check "$@" >/dev/null 2>&1; then _pt_ko "ro should deny: $*"; fi; }
 
-_pt_bdp() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | "$ROOT/hooks/block-destructive-platform/block-destructive-platform.sh"; }
-blk() { case "$(_pt_bdp "$1")" in *'"block"'*) ;; *) _pt_ko "block-destructive should block: $1" ;; esac; }
-alw() { [ -z "$(_pt_bdp "$1")" ] || _pt_ko "block-destructive should pass: $1"; }
+_pt_bdp() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | "$ROOT/hooks/block-destructive-platform/block-destructive-platform.sh" 2>&1; }   # a block is exit 2 + the reason on stderr
+blk() { _pt_o="$(_pt_bdp "$1")"; [ "$?" = 2 ] || _pt_ko "block-destructive should block: $1"; }
+alw() { if _pt_o="$(_pt_bdp "$1")" && [ -z "$_pt_o" ]; then :; else _pt_ko "block-destructive should pass: $1"; fi; }
 
 _pt_match() { # $1 deny|ask, $2 command -> 0 if a rule matches
   local pat
