@@ -55,6 +55,10 @@ fi
 [ -f "$policy_file" ] || die "policy file not found: $policy_file"
 policy="$(jq -c . "$policy_file" 2>/dev/null)" || die "the policy is not valid JSON: $policy_file"
 [ "${#policy}" -le 2048 ] || die "the policy is ${#policy} characters; STS accepts at most 2048 (minified): $policy_file"
+# STS rejects a wildcard in the service prefix ("*:Describe*": MalformedPolicyDocument). Say it before calling.
+bad="$(printf '%s' "$policy" | jq -r '[.Statement[]? | (.Action, .NotAction) | select(. != null) | if type == "array" then .[] else . end
+  | select(type == "string" and . != "*" and (test("^[a-z0-9-]+:") | not))] | .[0] // empty' 2>/dev/null)"
+[ -z "$bad" ] || die "the policy has the action '$bad': STS needs a service name before the colon (for example 'ec2:Describe*'), not a wildcard: $policy_file"
 
 args=(sts get-scoped-credentials --profile "$profile" --region "$region" --policy "$policy"
       --scoped-session-description "$DESCRIPTION" --output json)
@@ -69,11 +73,21 @@ if [ "$rc" != 0 ]; then
   # starts the AWS CLI once, because credential_process runs on every aws command of the agent.
   if ! aws sts get-scoped-credentials help >/dev/null 2>&1; then
     ver="$(aws --version 2>&1 | head -n 1 || true)"
-    die "this AWS CLI does not have 'sts get-scoped-credentials' (${ver:-version unknown}). Install a newer AWS CLI v2 (the operation was announced on 2026-11-19; aws-cli 2.39.2 does not have it) and run 'aws --version'"
+    die "this AWS CLI does not have 'sts get-scoped-credentials' (${ver:-version unknown}). Install a newer AWS CLI v2 (the operation was announced on 2026-11-19; aws-cli 2.39.2 does not have it, 2.43.5 does) and run 'aws --version'"
   fi
   # The message of STS (expired login, a user without temporary credentials, access denied) has no secrets.
   echo "aws-scoped: STS refused the request (exit $rc):" >&2
   sed 's/^/  /' "$err" >&2
+  # What to do about the refusals seen with real accounts.
+  if grep -q 'long-term credentials' "$err"; then
+    echo "aws-scoped: the profile '$profile' uses access keys. The source must be a temporary session: an SSO profile or a role profile (role_arn)." >&2
+  elif grep -q 'Root sessions are not allowed' "$err"; then
+    echo "aws-scoped: the profile '$profile' is the root user of the account. Use an SSO profile or an IAM role as the source." >&2
+  elif grep -q 'MalformedPolicyDocument' "$err"; then
+    echo "aws-scoped: STS does not accept the policy $policy_file: each action needs its service name ('ec2:Describe*'), at most 2048 characters." >&2
+  elif grep -qiE 'token .*expired|sso session .*(expired|invalid)' "$err"; then
+    echo "aws-scoped: log in again: aws sso login --profile $profile" >&2
+  fi
   exit "$rc"
 fi
 
