@@ -36,7 +36,7 @@ Full detail and more diagrams: [docs/architecture.md](docs/architecture.md).
 - **Git hooks** (`bin/hooks/`): `commit-msg` (optional: blocks AI attribution when the repo sets `ai_attribution=block`), `prepare-commit-msg` (adds the task trailer), `pre-commit` (gitleaks, then `bin/check-work --staged`), `post-merge` and `post-rewrite` (re-run `link-harness`).
 - **Method** (`docs/method.md`, `docs/method-full.md`): `bin/new-work`, `bin/check-work`, `templates/`, English and Spanish vocabulary in `locale/`.
 - **Skills** (`skills/`): `new-project`, `load-project`, `close-task`, `init-context`, `troubleshoot`, `digest`, `parallel-audit`, `parallel-review`, `role`.
-- **Modules** (`modules/`): `evidence` (shared evidence store, encrypted archives), `two-machine` (architect and executor on two machines).
+- **Modules** (`modules/`): `evidence` (shared evidence store, encrypted archives), `architect-executor` (two roles in two sessions: architect plans and reviews, executor does the work; same or different machine).
 - **Tools**: `bin/doctor` (checks a machine, read-only), `bin/denylist-scan` (used by this repo's own contributor hook and CI; `--history` checks every commit, `--quiet` never prints the matching text).
 
 ## What it protects and what it doesn't
@@ -100,7 +100,7 @@ cp ~/infra-agent-harness/templates/root-pointer.md CLAUDE.md
 mkdir -p contexts work/global
 
 # 3. Configure the harness for this repo
-printf 'language=en\nmethod=light\n# modules=evidence,two-machine\n' > .harness.conf
+printf 'language=en\nmethod=light\n# modules=evidence,architect-executor\n' > .harness.conf
 
 # 4. Point git hooks at the harness
 git config core.hooksPath ~/infra-agent-harness/bin/hooks
@@ -122,7 +122,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 |---|---|---|---|
 | `language` | `.harness.conf` | `en`, `es` (a `locale/<lang>.sh` file) | `en` |
 | `method` | `.harness.conf` | `light`, `full` | `light` |
-| `modules` | `.harness.conf` | comma list: `evidence`, `two-machine` | none |
+| `modules` | `.harness.conf` | comma list: `evidence`, `architect-executor` | none |
 | `ai_attribution` | `.harness.conf` | `allow`, `block`: with `block` the `commit-msg` hook refuses commits with AI attribution (tool `Co-authored-by` trailers, "Generated with", model names, an agent as author) | `allow` |
 | `denylist` | `.harness.conf` | path, relative to the work repo, of your private denylist; `link-harness` links `~/.config/infra-agent-harness/denylist.txt` to it (read by `denylist-scan`) | none |
 | `IAH_LANG`, `IAH_METHOD`, `IAH_MODULES`, `IAH_AI_ATTRIBUTION`, `IAH_DENYLIST` | environment | same as above; they win over `.harness.conf` (`IAH_DENYLIST` is the path itself) | unset |
@@ -139,7 +139,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 - [docs/tools.md](docs/tools.md): reference: tool notes, read-only executors, hook registration, decision log.
 - [packs/README.md](packs/README.md): rule packs, credential files, commands that show secrets.
 - [modules/evidence/README.md](modules/evidence/README.md): evidence store, archives, secrets backends.
-- [modules/two-machine/README.md](modules/two-machine/README.md): architect and executor protocol, SSH.
+- [modules/architect-executor/README.md](modules/architect-executor/README.md): architect and executor protocol, SSH.
 
 ## Status and roadmap
 

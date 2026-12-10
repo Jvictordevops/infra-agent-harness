@@ -16,6 +16,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Changed
 
+- The optional module `two-machine` is renamed `architect-executor`: it is two roles (architect, executor) in two sessions, on the same machine or on different ones, with the same tool or different tools. `modules=two-machine` still works as the old name, and `bin/doctor` warns: "module two-machine was renamed architect-executor: change modules= in .harness.conf". The module README now says that on one machine each session needs its own clone of the work repo.
 - README: the diagram of "How it fits together" is now an image (`docs/img/how-it-fits.svg`, light and dark) that follows a command through the layers; `docs/architecture.md` has a new section on the read-only AWS session, with its flow.
 - `block-destructive-platform` blocks with exit 2 and the reason on stderr, like the other guards, instead of `{"decision": "block", …}` on stdout with exit 0. Claude Code shows the reason to the agent the same way; Copilot CLI documents exit 2 as deny and does not document the JSON. Anything that parsed that JSON from the guard has to read the exit code instead.
 

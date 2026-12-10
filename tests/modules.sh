@@ -58,9 +58,13 @@ printf 'modules=evidence\n' > "$R/.harness.conf"; rm -f "$HOME/.local/bin/cpush"
 ( cd "$R" && "$ROOT/bin/link-harness" --quiet >/dev/null 2>&1 )
 check "link-harness: modules= in the repo's .harness.conf" '[ -L "$HOME/.local/bin/cpush" ]'
 rm "$R/.harness.conf"
+out="$(IAH_MODULES=architect-executor run_link)"
+check "link-harness + architect-executor: known module, no warning" '! grep -q "unknown module" <<<"$out"'
+check "link-harness + architect-executor: role skill linked"        '[ -L "$HOME/.claude/skills/role" ]'
+rm -f "$HOME/.claude/skills/role"
 out="$(IAH_MODULES=two-machine run_link)"
-check "link-harness + two-machine: known module, no warning" '! grep -q "unknown module" <<<"$out"'
-check "link-harness + two-machine: role skill linked"        '[ -L "$HOME/.claude/skills/role" ]'
+check "link-harness + two-machine (old name): known module, no warning" '! grep -q "unknown module" <<<"$out"'
+check "link-harness + two-machine (old name): role skill linked"        '[ -L "$HOME/.claude/skills/role" ]'
 
 # --- doctor ----------------------------------------------------------------------------
 doc() { (cd "$TMP" && "$ROOT/bin/doctor" 2>&1) || true; }
@@ -77,15 +81,23 @@ check "doctor + evidence: key present, perms fixed" 'grep -q "evidence: key pres
 printf 'key_fingerprint=000000000000\n' > "$HOME/.config/infra-agent-harness/evidence.conf"
 out="$(IAH_MODULES=evidence EVIDENCE_KEY="$TMP/key" doc)"
 check "doctor + evidence: fingerprint mismatch fails" 'grep -q "FAIL  evidence: key fingerprint .* does NOT match" <<<"$out"'
+out="$(IAH_MODULES=architect-executor IAH_MACHINE=box doc)"
+check "doctor + architect-executor: machine name"        'grep -q "OK    architect-executor: this session runs on .box." <<<"$out"'
+check "doctor + architect-executor: role skill linked"   'grep -q "OK    architect-executor: role skill linked" <<<"$out"'
+check "doctor + architect-executor: no rename warning"   '! grep -q "was renamed" <<<"$out"'
+out="$(IAH_PLUGIN=1 IAH_MODULES=architect-executor IAH_MACHINE=box doc)"
+check "doctor plugin + architect-executor: role from the plugin, no link warning" 'grep -q "OK    architect-executor: role skill comes from the plugin" <<<"$out" && ! grep -q "role skill not linked" <<<"$out"'
+check "doctor + architect-executor: ssh and RO_REMOTE_BIN lines" 'grep -q "architect-executor: ssh" <<<"$out" && grep -q "architect-executor: RO_REMOTE_BIN" <<<"$out"'
 out="$(IAH_MODULES=two-machine IAH_MACHINE=box doc)"
-check "doctor + two-machine: machine name"        'grep -q "OK    two-machine: this machine is .box." <<<"$out"'
-check "doctor + two-machine: role skill linked"   'grep -q "OK    two-machine: role skill linked" <<<"$out"'
-out="$(IAH_PLUGIN=1 IAH_MODULES=two-machine IAH_MACHINE=box doc)"
-check "doctor plugin + two-machine: role from the plugin, no link warning" 'grep -q "OK    two-machine: role skill comes from the plugin" <<<"$out" && ! grep -q "role skill not linked" <<<"$out"'
-check "doctor + two-machine: ssh and RO_REMOTE_BIN lines" 'grep -q "two-machine: ssh" <<<"$out" && grep -q "two-machine: RO_REMOTE_BIN" <<<"$out"'
+check "doctor + two-machine (old name): module still active" 'grep -q "OK    architect-executor: this session runs on .box." <<<"$out"'
+check "doctor + two-machine (old name): rename warning"      'grep -q "WARN  module two-machine was renamed architect-executor: change modules= in .harness.conf" <<<"$out"'
+check "doctor + two-machine (old name): warns once"          '[ "$(grep -c "was renamed" <<<"$out")" = 1 ]'
+out="$(IAH_MODULES=two-machine,architect-executor IAH_MACHINE=box doc)"
+check "doctor: both names run the module once"               '[ "$(grep -c "this session runs on" <<<"$out")" = 1 ]'
 check "doctor without evidence module: no evidence lines" '! grep -q "evidence:" <<<"$out"'
 out="$(IAH_MODULES=nope doc)"
 check "doctor: unknown module warns"              'grep -q "WARN  module .nope." <<<"$out"'
+check "doctor: unknown module is no rename warning" '! grep -q "was renamed" <<<"$out"'
 printf '' > "$HOME/.config/infra-agent-harness/evidence.conf"
 check "doctor never prints key material"          '! grep -q "$(b64 "$TMP/key" | cut -c1-20)" <<<"$out"'
 

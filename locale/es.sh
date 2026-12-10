@@ -50,7 +50,7 @@ VOC_TU_WALKTHROUGH="2. El recorrido"
 VOC_TU_CONCEPTS="4. Conceptos"
 VOC_TU_QUESTIONS="7. Preguntas"
 
-# Palabra que marca una tarea delegada al ejecutor (módulo two-machine): '⇢ <palabra>' en la ROADMAP
+# Palabra que marca una tarea delegada al ejecutor (módulo architect-executor): '⇢ <palabra>' en la ROADMAP
 VOC_EXECUTOR="ejecutor"
 
 # README objectives table
