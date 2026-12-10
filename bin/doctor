@@ -225,6 +225,9 @@ vars="$(env | grep -oE '^(GITHUB|GH|COPILOT)_[A-Z_]*TOKEN' | tr '\n' ' ')"
 helper="$(git config --get-all credential.helper | tr '\n' ' ')"; ok "git credential.helper: ${helper:-none}"
 
 # 6. Optional modules (sourced: they use ok/warn/fail, MACHINE and HARNESS; MODULE_DIR is theirs)
+if conf_modules_raw "$REPO" | grep -qx 'two-machine'; then
+  warn "module two-machine was renamed architect-executor: change modules= in .harness.conf"
+fi
 for m in $(conf_modules "$REPO"); do
   if [[ ! "$m" =~ ^[a-z0-9-]+$ ]] || [ ! -d "$HARNESS/modules/$m" ]; then
     warn "module '$m' is listed in modules= but modules/$m/ does not exist"; continue

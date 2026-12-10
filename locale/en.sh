@@ -52,7 +52,7 @@ VOC_TU_WALKTHROUGH="2. The walkthrough"
 VOC_TU_CONCEPTS="4. Concepts"
 VOC_TU_QUESTIONS="7. Questions"
 
-# Marker word for a task delegated to the executor (two-machine module): '⇢ <word>' in the ROADMAP
+# Marker word for a task delegated to the executor (architect-executor module): '⇢ <word>' in the ROADMAP
 VOC_EXECUTOR="executor"
 
 # README objectives table

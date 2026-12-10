@@ -192,9 +192,9 @@ The policy names each service (`ec2:Describe*`, `s3:List*`, `iam:Get*`…), beca
 | Source with access keys of the root user | — | refused: long-term credentials |
 | A temporary session of the root user | — | refused: root sessions are not allowed |
 
-## 6. Two machines
+## 6. Architect and executor
 
-Optional module `two-machine`: one session designs and reviews, another runs things where the access is.
+Optional module `architect-executor`: two roles in two sessions, same machine or different ones. One session plans and reviews, the other does the work where the access is.
 
 ```mermaid
 sequenceDiagram
@@ -213,9 +213,10 @@ sequenceDiagram
   AR->>AR: strike the task with user OK
 ```
 
+- On one machine, give each session its own clone of the work repo: in one folder they see each other's uncommitted changes, and a worktree does not fit because the protocol uses one branch.
 - Git is the only channel. Both sides write new record files, so they do not conflict.
 - The architect writes README, ROADMAP, briefs and decisions. The executor writes new records and `evidence/` only.
-- The delegated item in the ROADMAP is `[~]` plus the executor word and a link to the brief. The `role` skill refuses to work if `two-machine` is not in `modules=`.
+- The delegated item in the ROADMAP is `[~]` plus the executor word and a link to the brief. The `role` skill refuses to work if `architect-executor` is not in `modules=`.
 - `evidence/` is not in git. Without the evidence module it stays on the machine that made it, so the result record must carry the key data in *Facts*. With the module, `role` runs `bin/evidence sync` at the start and end.
 
 ## 7. Evidence flow
