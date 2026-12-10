@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 600" width="1100" height="600" role="img" aria-labelledby="t d">
+  <title id="t">How infra-agent-harness fits together</title>
+  <desc id="d">Every command of the agent (Claude Code or Copilot CLI) passes the hook guards, goes to the cloud through the read-only executor, and reaches AWS with a read-only credential. Blocks are logged and git hooks check every commit to the work repo.</desc>
+  <defs>
+    <style>
+      :root { --bg:#ffffff; --card:#ffffff; --line:#e3e7ee; --ink:#0f172a; --text:#334155; --muted:#64748b; --pill:#f1f5f9; --arrow:#94a3b8;
+              --a1:#4f46e5; --a2:#d97706; --a3:#0d9488; --a4:#16a34a; --a5:#475569; --a6:#7c3aed; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg:#0d1117; --card:#151b23; --line:#2a3340; --ink:#f0f3f6; --text:#c9d1d9; --muted:#8b949e; --pill:#1f2733; --arrow:#5b6675;
+                --a1:#8b8cf8; --a2:#f0a54a; --a3:#2dd4bf; --a4:#4ade80; --a5:#9aa7b8; --a6:#b49cfb; }
+      }
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; fill: var(--text); }
+      .bg { fill: var(--bg); }
+      .card { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+      .pill { fill: var(--pill); }
+      .h { font-size: 15px; font-weight: 700; fill: var(--ink); }
+      .k { font-size: 10.5px; font-weight: 700; letter-spacing: .09em; }
+      .s { font-size: 12px; fill: var(--muted); }
+      .b { font-size: 12.5px; }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: var(--ink); }
+      .title { font-size: 20px; font-weight: 750; fill: var(--ink); }
+      .sub { font-size: 13px; fill: var(--muted); }
+      .arr { stroke: var(--arrow); stroke-width: 2; fill: none; }
+      .dash { stroke: var(--arrow); stroke-width: 1.6; fill: none; stroke-dasharray: 5 5; }
+      .c1 { fill: var(--a1); } .c2 { fill: var(--a2); } .c3 { fill: var(--a3); } .c4 { fill: var(--a4); } .c5 { fill: var(--a5); } .c6 { fill: var(--a6); }
+      .ah { fill: var(--arrow); }
+    </style>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+      <clipPath id="k0"><rect x="24" y="100" width="182" height="290" rx="14"/></clipPath><clipPath id="k1"><rect x="238" y="100" width="262" height="290" rx="14"/></clipPath><clipPath id="k2"><rect x="532" y="100" width="182" height="290" rx="14"/></clipPath><clipPath id="k3"><rect x="746" y="100" width="196" height="290" rx="14"/></clipPath><clipPath id="k4"><rect x="974" y="100" width="102" height="290" rx="14"/></clipPath><clipPath id="k5"><rect x="24" y="430" width="182" height="140" rx="14"/></clipPath><clipPath id="k6"><rect x="238" y="430" width="838" height="140" rx="14"/></clipPath>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1100" height="600" rx="18"/>
+
+  <text class="title" x="32" y="44">How it fits together</text>
+  <text class="sub" x="32" y="68">Every command of the agent passes these layers, left to right. The guards stop mistakes; the credential holds whatever runs.</text>
+
+  <!-- 1. Agent -->
+  <rect class="card" x="24" y="100" width="182" height="290" rx="14"/>
+  <rect class="c1" x="24" y="100" width="182" height="6" clip-path="url(#k0)"/>
+  <text class="k c1" x="42" y="130">AGENT</text>
+  <text class="h" x="42" y="152">Your coding agent</text>
+  <rect class="pill" x="42" y="170" width="146" height="30" rx="8"/><text class="b" x="56" y="190">Claude Code</text>
+  <rect class="pill" x="42" y="208" width="146" height="30" rx="8"/><text class="b" x="56" y="228">Copilot CLI</text>
+  <text class="s" x="42" y="266">One plugin for both:</text>
+  <text class="s" x="42" y="284">hooks/hooks.json</text>
+  <text class="s" x="42" y="302">and the skills.</text>
+  <text class="s" x="42" y="338">doctor fails if a tool</text>
+  <text class="s" x="42" y="356">would run the guards twice.</text>
+
+  <!-- 2. Guards -->
+  <rect class="card" x="238" y="100" width="262" height="290" rx="14"/>
+  <rect class="c2" x="238" y="100" width="262" height="6" clip-path="url(#k1)"/>
+  <text class="k c2" x="256" y="130">BEFORE EVERY COMMAND</text>
+  <text class="h" x="256" y="152">Guards</text>
+  <text class="s" x="318" y="152">hooks · fail closed</text>
+  <rect class="pill" x="256" y="166" width="226" height="40" rx="8"/>
+  <text class="m" x="268" y="183">ro-guard</text><text class="s" x="268" y="199">read-only mode, protected files</text>
+  <rect class="pill" x="256" y="212" width="226" height="40" rx="8"/>
+  <text class="m" x="268" y="229">block-destructive-platform</text><text class="s" x="268" y="245">destroy, delete, uninstall…</text>
+  <rect class="pill" x="256" y="258" width="226" height="40" rx="8"/>
+  <text class="m" x="268" y="275">credential-guard</text><text class="s" x="268" y="291">credential files, printed secrets</text>
+  <line x1="256" y1="314" x2="482" y2="314" style="stroke:var(--line);stroke-width:1"/>
+  <text class="k" x="256" y="334" style="fill:var(--muted)">CLAUDE CODE ALSO</text>
+  <text class="b" x="256" y="354">deny / ask permission rules</text>
+  <text class="b" x="256" y="374"><tspan class="m">strict</tspan> sandbox for unattended runs</text>
+
+  <!-- 3. ro -->
+  <rect class="card" x="532" y="100" width="182" height="290" rx="14"/>
+  <rect class="c3" x="532" y="100" width="182" height="6" clip-path="url(#k2)"/>
+  <text class="k c3" x="550" y="130">CLOUD AND CLUSTER</text>
+  <text class="h" x="550" y="152">Read-only mode</text>
+  <rect class="pill" x="550" y="166" width="146" height="30" rx="8"/><text class="m" x="564" y="186">bin/ro</text>
+  <text class="s" x="550" y="222">One allow-listed read</text>
+  <text class="s" x="550" y="240">at a time: aws, kubectl,</text>
+  <text class="s" x="550" y="258">helm, gh, files.</text>
+  <text class="s" x="550" y="284">Here or over SSH.</text>
+  <text class="s" x="550" y="320">Direct calls are blocked</text>
+  <text class="s" x="550" y="338">while the mode is on.</text>
+  <text class="s" x="550" y="364">Only you switch it off.</text>
+
+  <!-- 4. Credential -->
+  <rect class="card" x="746" y="100" width="196" height="290" rx="14"/>
+  <rect class="c4" x="746" y="100" width="196" height="6" clip-path="url(#k3)"/>
+  <text class="k c4" x="764" y="130">STRONGEST LAYER</text>
+  <text class="h" x="764" y="152">Read-only credential</text>
+  <rect class="pill" x="764" y="166" width="160" height="30" rx="8"/><text class="m" x="778" y="186">bin/aws-scoped</text>
+  <text class="s" x="764" y="222">Your SSO or role session,</text>
+  <text class="s" x="764" y="240">cut by AWS STS:</text>
+  <text class="s" x="764" y="258">same identity, reads of</text>
+  <text class="s" x="764" y="276">29 services, no secrets.</text>
+  <text class="s" x="764" y="312">Or a read-only role</text>
+  <text class="s" x="764" y="330">from your platform team.</text>
+  <text class="s" x="764" y="364">AWS refuses every write.</text>
+
+  <!-- 5. Targets -->
+  <rect class="card" x="974" y="100" width="102" height="290" rx="14"/>
+  <rect class="c5" x="974" y="100" width="102" height="6" clip-path="url(#k4)"/>
+  <text class="k c5" x="990" y="130">REACHES</text>
+  <rect class="pill" x="990" y="150" width="70" height="30" rx="8"/><text class="b" x="1004" y="170">AWS</text>
+  <rect class="pill" x="990" y="188" width="70" height="30" rx="8"/><text class="b" x="997" y="208">K8s</text>
+  <rect class="pill" x="990" y="226" width="70" height="30" rx="8"/><text class="b" x="996" y="246">SSH</text>
+  <text class="s" x="990" y="300">Kubernetes</text>
+  <text class="s" x="990" y="318">sees the</text>
+  <text class="s" x="990" y="336">same role:</text>
+  <text class="s" x="990" y="354">ro guards it.</text>
+
+  <!-- main arrows -->
+  <path class="arr" d="M206 245 H234" marker-end="url(#ar)"/>
+  <path class="arr" d="M500 245 H528" marker-end="url(#ar)"/>
+  <path class="arr" d="M714 245 H742" marker-end="url(#ar)"/>
+  <path class="arr" d="M942 245 H970" marker-end="url(#ar)"/>
+
+  <!-- You -->
+  <rect class="card" x="24" y="430" width="182" height="140" rx="14"/>
+  <rect class="c6" x="24" y="430" width="182" height="6" clip-path="url(#k5)"/>
+  <text class="k c6" x="42" y="460">ONLY YOU</text>
+  <text class="h" x="42" y="482">From a terminal</text>
+  <text class="m" x="42" y="508">ro mode on|off</text>
+  <text class="m" x="42" y="528">security-profile</text>
+  <text class="m" x="42" y="548">aws sso login</text>
+  <path class="dash" d="M115 430 V410 H623 V394" marker-end="url(#ar)"/>
+  <path class="dash" d="M623 410 H844 V394" marker-end="url(#ar)"/>
+
+  <!-- After the fact -->
+  <rect class="card" x="238" y="430" width="838" height="140" rx="14"/>
+  <rect class="c5" x="238" y="430" width="838" height="6" clip-path="url(#k6)"/>
+  <text class="k c5" x="256" y="460">AFTER THE FACT</text>
+  <text class="h" x="256" y="482">Records and checks</text>
+  <rect class="pill" x="256" y="498" width="250" height="56" rx="8"/>
+  <text class="b" x="270" y="520">Decision log</text><text class="m" x="270" y="540">hook-decisions.jsonl</text>
+  <rect class="pill" x="522" y="498" width="270" height="56" rx="8"/>
+  <text class="b" x="536" y="520">Git hooks on every commit</text><text class="s" x="536" y="540">gitleaks · check-work · task trailer</text>
+  <rect class="pill" x="808" y="498" width="250" height="56" rx="8"/>
+  <text class="b" x="822" y="520">Your work repo</text><text class="s" x="822" y="540">works, records, roadmap</text>
+  <path class="dash" d="M480 390 V494" marker-end="url(#ar)"/>
+</svg>
