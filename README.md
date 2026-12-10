@@ -21,6 +21,13 @@ A safe-by-default harness for AI coding agents that work on real infrastructure,
 - **A read-only credential** is the layer that holds whatever runs: a read-only role, or in AWS a session cut out of your own with `bin/aws-scoped` ([how it works](docs/architecture.md#5-read-only-aws-session-aws-scoped)).
 - **After the fact:** every block goes to the decision log, and git hooks check what you commit to your work repo (your data, separate from the harness).
 
+### How a work is organized
+
+![A work is a folder with README, ROADMAP, RECORD, LESSONS and evidence; skills start, resume and close it, check-work and git hooks check it; the optional architect-executor module splits it between two sessions that talk through git](docs/img/how-work-flows.svg)
+
+- **One folder per work**, driven by the skills `new-project`, `load-project` and `close-task`; `bin/check-work` and the git hooks check it. Every finding or decision is a new record, so another session (or another person) can resume the work cold.
+- **Optional module `architect-executor`:** one session plans and reviews, another does the work, and they talk only through git. Same machine or another, same tool or another; on one machine, one clone of the work repo per session. Turn it on with `modules=architect-executor` in `.harness.conf` ([module](modules/architect-executor/README.md)).
+
 Full detail and more diagrams: [docs/architecture.md](docs/architecture.md).
 
 ## What you get

@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 650" width="1100" height="650" role="img" aria-labelledby="t d">
+  <title id="t">How a work is organized</title>
+  <desc id="d">A work is a folder with README, ROADMAP, RECORD, LESSONS and evidence. Skills start, resume and close it, check-work validates it and git hooks check every commit. The optional architect-executor module splits a work between an architect session and an executor session that talk only through git.</desc>
+  <defs>
+    <style>
+      :root { --bg:#ffffff; --card:#ffffff; --line:#e3e7ee; --ink:#0f172a; --text:#334155; --muted:#64748b; --pill:#f1f5f9; --arrow:#94a3b8;
+              --a1:#4f46e5; --a2:#d97706; --a3:#0d9488; --a4:#16a34a; --a5:#475569; --a6:#7c3aed; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg:#0d1117; --card:#151b23; --line:#2a3340; --ink:#f0f3f6; --text:#c9d1d9; --muted:#8b949e; --pill:#1f2733; --arrow:#5b6675;
+                --a1:#8b8cf8; --a2:#f0a54a; --a3:#2dd4bf; --a4:#4ade80; --a5:#9aa7b8; --a6:#b49cfb; }
+      }
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; fill: var(--text); }
+      .bg { fill: var(--bg); }
+      .card { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+      .opt { fill: var(--card); stroke: var(--a6); stroke-width: 1.4; stroke-dasharray: 7 6; }
+      .pill { fill: var(--pill); }
+      .h { font-size: 15px; font-weight: 700; fill: var(--ink); }
+      .k { font-size: 10.5px; font-weight: 700; letter-spacing: .09em; }
+      .s { font-size: 12px; fill: var(--muted); }
+      .b { font-size: 12.5px; }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: var(--ink); }
+      .title { font-size: 20px; font-weight: 750; fill: var(--ink); }
+      .sub { font-size: 13px; fill: var(--muted); }
+      .arr { stroke: var(--arrow); stroke-width: 2; fill: none; }
+      .lbl { font-size: 11.5px; font-weight: 600; fill: var(--muted); }
+      .c1 { fill: var(--a1); } .c2 { fill: var(--a2); } .c3 { fill: var(--a3); } .c4 { fill: var(--a4); } .c5 { fill: var(--a5); } .c6 { fill: var(--a6); }
+      .ah { fill: var(--arrow); }
+    </style>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+    <clipPath id="k0"><rect x="24" y="96" width="190" height="168" rx="14"/></clipPath>
+    <clipPath id="k1"><rect x="239" y="96" width="190" height="168" rx="14"/></clipPath>
+    <clipPath id="k2"><rect x="454" y="96" width="190" height="168" rx="14"/></clipPath>
+    <clipPath id="k3"><rect x="669" y="96" width="190" height="168" rx="14"/></clipPath>
+    <clipPath id="k4"><rect x="884" y="96" width="192" height="168" rx="14"/></clipPath>
+    <clipPath id="k5"><rect x="24" y="300" width="400" height="326" rx="14"/></clipPath>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1100" height="650" rx="18"/>
+  <text class="title" x="32" y="44">How a work is organized</text>
+  <text class="sub" x="32" y="68">One folder per work. Skills drive it, scripts check it, and every finding is written down so anyone can pick it up cold.</text>
+
+  <!-- Lifecycle -->
+  <rect class="card" x="24" y="96" width="190" height="168" rx="14"/><rect class="c1" x="24" y="96" width="190" height="6" clip-path="url(#k0)"/>
+  <text class="k c1" x="42" y="126">1 · START</text>
+  <rect class="pill" x="42" y="138" width="154" height="28" rx="8"/><text class="m" x="54" y="157">new-project</text>
+  <text class="s" x="42" y="190">Creates the folder with</text>
+  <text class="s" x="42" y="208">bin/new-work and fills</text>
+  <text class="s" x="42" y="226">goal, objectives and</text>
+  <text class="s" x="42" y="244">the first tasks.</text>
+
+  <rect class="card" x="239" y="96" width="190" height="168" rx="14"/><rect class="c3" x="239" y="96" width="190" height="6" clip-path="url(#k1)"/>
+  <text class="k c3" x="257" y="126">2 · RESUME</text>
+  <rect class="pill" x="257" y="138" width="154" height="28" rx="8"/><text class="m" x="269" y="157">load-project</text>
+  <text class="s" x="257" y="190">Reads README, LESSONS</text>
+  <text class="s" x="257" y="208">and the current ROADMAP;</text>
+  <text class="s" x="257" y="226">lists what is in progress</text>
+  <text class="s" x="257" y="244">and what comes next.</text>
+
+  <rect class="card" x="454" y="96" width="190" height="168" rx="14"/><rect class="c2" x="454" y="96" width="190" height="6" clip-path="url(#k2)"/>
+  <text class="k c2" x="472" y="126">3 · WORK</text>
+  <text class="h" x="472" y="150">One task at a time</text>
+  <text class="s" x="472" y="176">Mark it in progress, </text>
+  <text class="s" x="472" y="194">write one record per</text>
+  <text class="s" x="472" y="212">finding or decision,</text>
+  <text class="s" x="472" y="230">strike it when done:</text>
+  <text class="s" x="472" y="248">nothing is deleted.</text>
+
+  <rect class="card" x="669" y="96" width="190" height="168" rx="14"/><rect class="c4" x="669" y="96" width="190" height="6" clip-path="url(#k3)"/>
+  <text class="k c4" x="687" y="126">4 · CLOSE</text>
+  <rect class="pill" x="687" y="138" width="154" height="28" rx="8"/><text class="m" x="699" y="157">close-task</text>
+  <text class="s" x="687" y="190">Rewrites status and next</text>
+  <text class="s" x="687" y="208">steps in the README, then</text>
+  <text class="m" x="687" y="230">check-work</text>
+  <text class="s" x="687" y="248">validates the folder.</text>
+
+  <rect class="card" x="884" y="96" width="192" height="168" rx="14"/><rect class="c5" x="884" y="96" width="192" height="6" clip-path="url(#k4)"/>
+  <text class="k c5" x="902" y="126">5 · COMMIT</text>
+  <text class="h" x="902" y="150">Git hooks</text>
+  <text class="s" x="902" y="176">Adds the task trailer,</text>
+  <text class="s" x="902" y="194">gitleaks stops secrets,</text>
+  <text class="s" x="902" y="212">check-work on the staged</text>
+  <text class="s" x="902" y="230">files; AI attribution</text>
+  <text class="s" x="902" y="248">blocked if you ask.</text>
+
+  <path class="arr" d="M214 180 H235" marker-end="url(#ar)"/>
+  <path class="arr" d="M429 180 H450" marker-end="url(#ar)"/>
+  <path class="arr" d="M644 180 H665" marker-end="url(#ar)"/>
+  <path class="arr" d="M859 180 H880" marker-end="url(#ar)"/>
+
+  <!-- Anatomy -->
+  <rect class="card" x="24" y="300" width="400" height="326" rx="14"/><rect class="c5" x="24" y="300" width="400" height="6" clip-path="url(#k5)"/>
+  <text class="k c5" x="42" y="330">ANATOMY OF A WORK</text>
+  <text class="m" x="42" y="354">work/&lt;context&gt;/&lt;date.slug&gt;/</text>
+  <rect class="pill" x="42" y="368" width="364" height="44" rx="8"/>
+  <text class="m" x="56" y="386">README.md</text><text class="s" x="56" y="403">the entry point; the only doc you rewrite</text>
+  <rect class="pill" x="42" y="418" width="364" height="44" rx="8"/>
+  <text class="m" x="56" y="436">ROADMAP/&lt;date&gt;.md</text><text class="s" x="56" y="453">the plan; a task is struck, never deleted</text>
+  <rect class="pill" x="42" y="468" width="364" height="44" rx="8"/>
+  <text class="m" x="56" y="486">RECORD/</text><text class="s" x="56" y="503">append-only: one file per finding or decision</text>
+  <rect class="pill" x="42" y="518" width="364" height="44" rx="8"/>
+  <text class="m" x="56" y="536">LESSONS.md</text><text class="s" x="56" y="553">traps to read before touching anything</text>
+  <rect class="pill" x="42" y="568" width="364" height="44" rx="8"/>
+  <text class="m" x="56" y="586">evidence/</text><text class="s" x="56" y="603">raw data behind the records; not in git</text>
+
+  <!-- Optional module -->
+  <rect class="opt" x="448" y="300" width="628" height="326" rx="14"/>
+  <text class="k c6" x="468" y="330">OPTIONAL MODULE · ARCHITECT-EXECUTOR</text>
+  <text class="h" x="468" y="354">Two roles, two sessions</text>
+  <text class="s" x="468" y="376">Same machine or another, same tool or another. Git is the only channel.</text>
+
+  <rect class="card" x="468" y="396" width="226" height="186" rx="12"/>
+  <text class="k c1" x="486" y="422">ARCHITECT SESSION</text>
+  <text class="h" x="486" y="444">Plans and reviews</text>
+  <text class="s" x="486" y="470">Writes README and ROADMAP.</text>
+  <text class="s" x="486" y="490">Writes a brief record: what</text>
+  <text class="s" x="486" y="508">to do, limits, what to bring.</text>
+  <text class="s" x="486" y="534">Reviews the result against</text>
+  <text class="s" x="486" y="552">the evidence; strikes the</text>
+  <text class="s" x="486" y="570">task with your OK.</text>
+
+  <rect class="pill" x="716" y="462" width="80" height="50" rx="10"/>
+  <text class="h" x="738" y="493">git</text>
+
+  <rect class="card" x="818" y="396" width="238" height="186" rx="12"/>
+  <text class="k c2" x="836" y="422">EXECUTOR SESSION</text>
+  <text class="h" x="836" y="444">Does the work</text>
+  <text class="s" x="836" y="470">Reads the brief and runs it</text>
+  <text class="s" x="836" y="488">within its limits (read-only</text>
+  <text class="s" x="836" y="506">through ro when it says so).</text>
+  <text class="s" x="836" y="534">Writes a result record and</text>
+  <text class="s" x="836" y="552">evidence; never the README</text>
+  <text class="s" x="836" y="570">or the ROADMAP.</text>
+
+  <path class="arr" d="M694 474 H712" marker-end="url(#ar)"/><path class="arr" d="M796 474 H814" marker-end="url(#ar)"/>
+  <text class="lbl" x="740" y="452">brief</text>
+  <path class="arr" d="M818 500 H800" marker-end="url(#ar)"/><path class="arr" d="M716 500 H698" marker-end="url(#ar)"/>
+  <text class="lbl" x="737" y="532">result</text>
+
+  <text class="s" x="468" y="608">One machine: one clone of the work repo per session. On with modules=architect-executor.</text>
+</svg>
