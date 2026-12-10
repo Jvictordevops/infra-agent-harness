@@ -121,7 +121,13 @@ ro kubectl get pods -A --context dev
 
 ### A read-only AWS session for the agent
 
-If your AWS role can write and you cannot ask IT for a read-only one, you can cut a read-only session out of your own with `bin/aws-scoped`. It asks STS for a copy of your session limited by the policy of the aws pack ([`packs/aws/scoped-readonly.json`](../packs/aws/scoped-readonly.json): describe, list and get calls; no secret values, no object contents, no tokens, no `AssumeRole`). The copy has the same identity and can never do more than you can. It needs an AWS CLI v2 that has `aws sts get-scoped-credentials` (new in November 2026: `aws --version`, update it if the operation is missing) and a region.
+If your AWS role can write and you cannot ask IT for a read-only one, you can cut a read-only session out of your own with `bin/aws-scoped`. It asks STS for a copy of your session limited by the policy of the aws pack ([`packs/aws/scoped-readonly.json`](../packs/aws/scoped-readonly.json): describe, list and get calls of 29 named services such as EC2, EKS, ECS, S3, IAM, RDS, Lambda, CloudWatch and CloudFormation; no secret values, no object contents, no tokens, no `AssumeRole`). The copy has the same identity and can never do more than you can. How it works, step by step, and what was tested on a real account: [architecture](architecture.md#5-read-only-aws-session-aws-scoped).
+
+It needs:
+
+- **A source profile with a temporary session that is not root:** an SSO profile (`aws sso login`) or a role profile (`role_arn`). STS refuses access keys ("long-term credentials") and any session of the root user, even a temporary one.
+- An AWS CLI v2 that has `aws sts get-scoped-credentials`: 2.43.5 has it, 2.39.2 does not (`aws --version`; `aws sts help | grep scoped`).
+- A region: the global STS endpoint does not offer the operation.
 
 1. Add a profile for the agent to `~/.aws/config`. You write it; the harness never touches that file. Replace `dev` with your own profile:
 
@@ -141,8 +147,19 @@ aws sts get-caller-identity --profile dev-agent
 
 - **Keep read-only mode on.** Your source profile (`dev`) is in the same `~/.aws/config` and its login works, so without the mode the agent can call `aws --profile dev` and the scoped session protects nothing. With `ro mode on` (step 7) and `RO_PROFILES` listing only the `-agent` profile, every cloud call goes through `ro` with the scoped profile, and a write that the verb list of `ro` misses is still refused by AWS. To rely on the scoped session alone, the agent would have to run where the source profile is not available (a container or another user: not provided yet). `bin/doctor --security` warns when the profile is scoped but the mode is off.
 - Nothing is cached: each `aws` call of the agent asks STS for a new session (a little latency, and no credentials file on disk). You keep one `aws sso login`.
-- It is an allow-list of read verbs: a new `Get*` call that AWS adds is allowed. Read the policy now and then.
+- It is an allow-list of read verbs per service: a service that is not on the list is refused (STS does not accept a wildcard for the service, `*:Describe*`, and the policy must fit in 2048 characters). A new `Get*` call that AWS adds to a listed service is allowed. To read another service, copy the policy, add it, and pass your copy with `--policy <file>` in the profile.
+- `DynamoDB`, `SSM` and `Secrets Manager` are list and describe only: their `Get` calls return data or secret values.
 - **Kubernetes is not covered.** EKS sees the same role ARN for the cut session, so in the cluster the agent is still as powerful as you. Keep `ro` and the guards for `kubectl`.
+- When STS refuses, `aws-scoped` shows the message of AWS and what to do:
+
+| Message | Cause | Fix |
+|---|---|---|
+| `Cannot call GetScopedCredentials with long-term credentials` | The source profile uses access keys | Use an SSO or a role profile as `--source-profile` |
+| `Root sessions are not allowed` | The source is the root user of the account | Use an SSO or a role profile |
+| `MalformedPolicyDocument` | Your `--policy` has a wildcard service (`*:List*`) or is not valid for STS | One service per action (`ec2:Describe*`), at most 2048 characters; `aws-scoped` checks the wildcard before calling |
+| `Token has expired` / `SSO session … expired` | Your SSO login expired | `aws sso login --profile <source>` |
+| `does not have 'sts get-scoped-credentials'` | The AWS CLI is too old | Update it (`brew upgrade awscli`, or the installer of AWS) |
+
 - `ro` and the guards stay as the second line: the helper and `aws sts get-scoped-credentials` are on the list of commands that print credentials, so `credential-guard` blocks them on the screen.
 
 ## 8. Choose a security profile

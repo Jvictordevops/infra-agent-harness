@@ -145,7 +145,54 @@ sequenceDiagram
 - `bin/ro --host <alias>` validates here, then runs over SSH (`BatchMode`). The remote copy (`RO_REMOTE_BIN`, default `~/infra-agent-harness/bin/ro`) validates again with its own paths and limits.
 - Only the user runs `bin/ro mode off`; the hook blocks agents from doing it, sub-agents included.
 
-## 5. Two machines
+## 5. Read-only AWS session (aws-scoped)
+
+For an engineer whose only AWS role can write. The agent gets a copy of the engineer's own session that AWS itself limits to reads, so a write is refused by IAM even if every guard misses it.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as Agent
+  participant C as AWS CLI
+  participant S as bin/aws-scoped
+  participant T as AWS STS
+  participant W as AWS service
+  U->>C: aws sso login --profile dev (once)
+  A->>C: aws ... --profile dev-agent
+  C->>S: credential_process
+  S->>S: check the policy (JSON, no wildcard service, 2048 characters)
+  S->>T: GetScopedCredentials with the dev session and the policy
+  T-->>S: scoped credentials (same identity, at most the policy)
+  S-->>C: credentials on stdout only
+  C->>W: the call
+  W-->>A: answer of a read, or AccessDenied / UnauthorizedOperation
+```
+
+1. **Once:** the user logs in to the source profile (`dev`, SSO or a role) and adds a `dev-agent` profile to `~/.aws/config` whose `credential_process` is `bin/aws-scoped --source-profile dev --region <region>`. The harness never writes that file.
+2. **Every `aws` call of the agent** with `--profile dev-agent` makes the AWS CLI run `aws-scoped`. Nothing is cached, so no credentials file is left on disk.
+3. **`aws-scoped`** reads the policy (`packs/aws/scoped-readonly.json`, or `--policy <file>`), refuses it before calling AWS if it is not JSON, is longer than 2048 characters, or has an action without a service name (`*:Describe*`), and calls STS `GetScopedCredentials` with the source profile, the region, the policy and a description that CloudTrail records (`infra-agent-harness`).
+4. **STS** returns a session with the same identity (the same ARN in `sts get-caller-identity` and in CloudTrail) whose permissions are the intersection of the source role and the policy, and which ends no later than the source session. It refuses access keys and any session of the root user.
+5. **`aws-scoped`** passes the credentials to the AWS CLI through stdout, in the `credential_process` format; they never become an argument, a variable of a tool or a line on stderr. On a refusal it prints the message of STS and what to do (guide, "A read-only AWS session for the agent").
+6. **The AWS service** evaluates each call against the cut session: reads of the 29 listed services pass; writes, other services and the explicit denials (secret values, S3 object contents, SSM parameters, KMS decrypt, tokens, `AssumeRole`, API Gateway key values) are refused.
+
+The policy names each service (`ec2:Describe*`, `s3:List*`, `iam:Get*`…), because STS rejects a wildcard in the service prefix (`MalformedPolicyDocument`) and accepts no managed policy ARNs, only one inline policy of at most 2048 characters. DynamoDB, SSM and Secrets Manager have list and describe only.
+
+**Where it stops:** the source profile is still in `~/.aws/config`, so the agent could call it directly; with read-only mode on and `RO_PROFILES` set to the `-agent` profiles, `ro` and `ro-guard` prevent that (section 4). EKS maps the same role ARN, so in Kubernetes the agent keeps the rights of the role.
+
+**Tested on a real account** (AWS CLI 2.43.5, an SSO administrator role as the source):
+
+| Check | Source session | Cut session |
+|---|---|---|
+| `sts get-caller-identity` | role ARN | the same ARN |
+| `ec2 create-security-group --dry-run` | `DryRunOperation` (would succeed) | `UnauthorizedOperation` |
+| `s3api list-buckets`, `iam list-roles` | allowed | allowed |
+| `s3api head-object` on an existing object | allowed | `403 Forbidden` |
+| `secretsmanager get-secret-value` | `ResourceNotFoundException` (allowed, no such secret) | `AccessDeniedException` |
+| `ssm get-parameters-by-path`, `sts assume-role`, `lambda get-function` | — | `AccessDenied` |
+| Source with access keys of the root user | — | refused: long-term credentials |
+| A temporary session of the root user | — | refused: root sessions are not allowed |
+
+## 6. Two machines
 
 Optional module `two-machine`: one session designs and reviews, another runs things where the access is.
 
@@ -171,7 +218,7 @@ sequenceDiagram
 - The delegated item in the ROADMAP is `[~]` plus the executor word and a link to the brief. The `role` skill refuses to work if `two-machine` is not in `modules=`.
 - `evidence/` is not in git. Without the evidence module it stays on the machine that made it, so the result record must carry the key data in *Facts*. With the module, `role` runs `bin/evidence sync` at the start and end.
 
-## 6. Evidence flow
+## 7. Evidence flow
 
 Optional module `evidence`: a store shared between your own machines on your LAN.
 
@@ -197,7 +244,7 @@ flowchart LR
 - On close, `archive` syncs, encrypts, decrypts again to compare file counts, and only then deletes the copy from the store and the local `evidence/`.
 - The archive is `openssl enc -aes-256-cbc` with a key file. CBC has no integrity protection: a modified archive is not detected before decryption. See the [module README](../modules/evidence/README.md), section Security notes.
 
-## 7. Light and full method
+## 8. Light and full method
 
 | Check | `light` (default) | `full` |
 |---|---|---|
@@ -211,7 +258,7 @@ flowchart LR
 - `check-work` exits 1 only on errors. Works with status `closed` or `dropped` are skipped for numbering, and works marked `numbering: legacy` only get warnings.
 - Use `full` when several people or agents share works and you want numbering to block commits. Rules: [method.md](method.md) and [method-full.md](method-full.md).
 
-## 8. Configuration resolution
+## 9. Configuration resolution
 
 For each setting the first of these wins:
 
@@ -223,7 +270,7 @@ For each setting the first of these wins:
 - Per machine, not per repo: `~/.config/infra-agent-harness/evidence.conf` (`IAH_EVIDENCE_CONF` changes the path), read only by the evidence module.
 - `.harness.conf` and the locale files are read as data; nothing in them is executed.
 
-## 9. What it does not protect against
+## 10. What it does not protect against
 
 - **Mistakes, not adversaries.** The hooks catch common slips. A script written on the fly (a `.sh` the agent creates and runs) is not inspected, and neither are all possible ways to spell a command.
 - **Credential files: commands, not processes.** `credential-guard` reads the command line. A reader missing from its list, a script that opens the file itself or a path built in a variable gets through; the `Read(…)` rules only cover the commands Claude Code recognises. The sandbox of the `strict` profile is the barrier for those. Commands that print a secret are followed through pipes and `$(…)`, but a secret already in a variable or in the environment (`echo $TOKEN`, `env`) is not seen.

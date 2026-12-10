@@ -20,6 +20,7 @@ M_KEY="FAKEKEYID-MARKER-0001" M_SECRET="FAKESECRETVALUE0000000000000000000001" M
 M_EXP="2030-01-01T00:00:00+00:00"
 
 # fake aws: FAKE_MODE = ok (default) | noop (the CLI lacks the operation) | stserr | notoken | noexp | nokey | nosecret | nocreds
+#   | longterm | root | malformed | expired (refusals seen with real accounts, text as AWS gives it)
 cat > "$TMP/bin/aws" <<'EOF'
 #!/usr/bin/env bash
 if [ "${1-}" = --version ]; then echo "aws-cli/2.39.2 Python/3.13.0 Linux/6.1 exe/x86_64 (fake)"; exit 0; fi
@@ -38,6 +39,10 @@ case "$1 $2" in
       nokey) echo '{"Credentials":{"AccessKeyId":"","SecretAccessKey":"FAKESECRETVALUE0000000000000000000001","SessionToken":"FAKESESSIONTOKEN0000000000000000000001","Expiration":"2030-01-01T00:00:00+00:00"}}' ;;
       nosecret) echo '{"Credentials":{"AccessKeyId":"FAKEKEYID-MARKER-0001","SessionToken":"FAKESESSIONTOKEN0000000000000000000001","Expiration":"2030-01-01T00:00:00+00:00"}}' ;;
       nocreds) echo '{}' ;;
+      longterm) echo "An error occurred (AccessDenied) when calling the GetScopedCredentials operation: Cannot call GetScopedCredentials with long-term credentials. Use GetSessionToken to obtain temporary security credentials first and then call GetScopedCredentials with those credentials." >&2; exit 254 ;;
+      root) echo "An error occurred (AccessDenied) when calling the GetScopedCredentials operation: Root sessions are not allowed" >&2; exit 254 ;;
+      malformed) echo "An error occurred (MalformedPolicyDocument) when calling the GetScopedCredentials operation: Invalid service prefix for action 'x'" >&2; exit 254 ;;
+      expired) echo "Error when retrieving token from sso: Token has expired and refresh failed" >&2; exit 255 ;;
       *) echo "$good" ;;
     esac ;;
   *) exit 3 ;;
@@ -129,12 +134,20 @@ done
 jq -e . "$POLICY" >/dev/null || ko "policy: not valid JSON"
 len="$(jq -c . "$POLICY" | tr -d '\n' | wc -c | tr -d ' ')"
 [ "$(( len ))" -le 2048 ] || ko "policy: $len characters minified, STS accepts 2048"
-for a in '*:Describe*' '*:List*' '*:Get*' '*:BatchGet*' '*:Lookup*' '*:Search*' logs:FilterLogEvents; do
+# STS rejects a wildcard in the service prefix ('*:Describe*' gave MalformedPolicyDocument on a real account)
+jq -e '[.Statement[] | .Action | if type == "array" then .[] else . end | select(test("^[a-z0-9-]+:[A-Za-z*]+$") | not)] | length == 0' "$POLICY" >/dev/null \
+  || ko "policy: an action without a service name: $(jq -c '[.Statement[] | .Action | if type == "array" then .[] else . end | select(test("^[a-z0-9-]+:[A-Za-z*]+$") | not)]' "$POLICY")"
+for a in ec2:Describe* eks:Describe* eks:List* ecs:Describe* s3:List* iam:List* iam:Get* rds:Describe* lambda:List* \
+         logs:FilterLogEvents cloudwatch:Get* cloudformation:Describe* cloudtrail:LookupEvents sts:GetCallerIdentity \
+         elasticloadbalancing:Describe* autoscaling:Describe* route53:List* apigateway:GET; do
   jq -e --arg a "$a" 'any(.Statement[]; .Effect == "Allow" and (.Action | index($a)))' "$POLICY" >/dev/null || ko "policy: Allow lacks $a"
 done
+for a in secretsmanager:Get* ssm:Get* dynamodb:Get* dynamodb:BatchGet* sts:AssumeRole sts:Get*; do
+  jq -e --arg a "$a" 'any(.Statement[]; .Effect == "Allow" and (.Action | index($a)))' "$POLICY" >/dev/null && ko "policy: Allow must not grant $a"
+done
 for a in secretsmanager:GetSecretValue secretsmanager:BatchGetSecretValue 'ssm:GetParameter*' 's3:GetObject*' kms:Decrypt \
-         ecr:GetAuthorizationToken ecr-public:GetAuthorizationToken codeartifact:GetAuthorizationToken sts:GetSessionToken \
-         sts:GetFederationToken 'sts:AssumeRole*' sso:GetRoleCredentials lambda:GetFunction iam:GetCredentialReport; do
+         ecr:GetAuthorizationToken sts:GetSessionToken sts:GetFederationToken 'sts:AssumeRole*' lambda:GetFunction \
+         iam:GetCredentialReport ec2:GetPasswordData; do
   jq -e --arg a "$a" 'any(.Statement[]; .Effect == "Deny" and (.Action | index($a)))' "$POLICY" >/dev/null || ko "policy: Deny lacks $a"
 done
 for r in 'arn:aws:apigateway:*::/apikeys' 'arn:aws:apigateway:*::/apikeys/*' 'arn:aws:apigateway:*::/usageplans/*/keys' 'arn:aws:apigateway:*::/usageplans/*/keys/*'; do
@@ -150,8 +163,19 @@ run --source-profile dev --region eu-west-1 --policy "$TMP/long.json"
 echo "not json" > "$TMP/bad.json"
 run --source-profile dev --region eu-west-1 --policy "$TMP/bad.json"
 [ "$RC" != 0 ] || ko "bad policy: exit 0"; has "bad policy" "not valid JSON" "$ERR"; no_real_call "bad policy"
+printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ec2:Describe*","*:List*"],"Resource":"*"}]}\n' > "$TMP/wild.json"
+run --source-profile dev --region eu-west-1 --policy "$TMP/wild.json"
+[ "$RC" != 0 ] || ko "wildcard policy: exit 0"; has "wildcard policy" "'*:List*'" "$ERR"; has "wildcard policy" "service name" "$ERR"; no_real_call "wildcard policy"
 run --source-profile dev --region eu-west-1 --policy "$TMP/none.json"
 [ "$RC" != 0 ] || ko "missing policy: exit 0"; has "missing policy" "not found" "$ERR"; no_real_call "missing policy"
+
+# --- 7b. what to do about the refusals of real accounts
+for m in "longterm:uses access keys" "root:root user" "malformed:service name" "expired:aws sso login --profile dev"; do
+  FAKE_MODE="${m%%:*}" run --source-profile dev --region eu-west-1
+  [ "$RC" != 0 ] || ko "refusal ${m%%:*}: exit 0"; has "refusal ${m%%:*}" "STS refused" "$ERR"; has "refusal ${m%%:*}" "${m#*:}" "$ERR"
+done
+FAKE_MODE=stserr run --source-profile dev --region eu-west-1
+for h in "uses access keys" "root user" "service name" "aws sso login"; do hasnt "other refusal: no hint" "$h" "$ERR"; done
 
 # --- 8. duration
 for d in abc 0 129601 -5; do

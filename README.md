@@ -13,24 +13,13 @@ A safe-by-default harness for AI coding agents that work on real infrastructure,
 
 ## How it fits together
 
-```mermaid
-flowchart TB
-  tools["Agent tools: Claude Code, Copilot CLI"]
-  guards["Guards: agent hooks and git hooks"]
-  method["Method: skills, check-work, templates, vocabulary"]
-  mods["Optional modules: evidence, two-machine"]
-  work["Your work repo: work, contexts, .harness.conf, GLOBAL.md"]
-  tools --> guards
-  guards --> method
-  method --> mods
-  method --> work
-  mods --> work
-```
+![Every command of the agent passes the guards, read-only mode and a read-only credential before it reaches AWS, Kubernetes or another machine; blocks are logged and git hooks check every commit](docs/img/how-it-fits.svg)
 
-- The harness (everything above the last box) lives in its own checkout. Your work repo only holds your data and a small config.
-- Agent hooks guard what the agent runs. Git hooks guard what you commit.
-- The method turns work into folders, records and a roadmap that a script can validate.
-- Modules are off until you list them in `.harness.conf`.
+- **One plugin for Claude Code and Copilot CLI** brings the guards (`hooks/hooks.json`) and the skills. `bin/doctor` fails if one tool would run the guards twice.
+- **Guards** run before every command and fail closed: `ro-guard`, `block-destructive-platform`, `credential-guard`. Claude Code also gets the `deny` / `ask` rules and the `strict` sandbox.
+- **Read-only mode** sends cloud, cluster and SSH access through `bin/ro`, one allow-listed read at a time. Only you switch it on or off.
+- **A read-only credential** is the layer that holds whatever runs: a read-only role, or in AWS a session cut out of your own with `bin/aws-scoped` ([how it works](docs/architecture.md#5-read-only-aws-session-aws-scoped)).
+- **After the fact:** every block goes to the decision log, and git hooks check what you commit to your work repo (your data, separate from the harness).
 
 Full detail and more diagrams: [docs/architecture.md](docs/architecture.md).
 
