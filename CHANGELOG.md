@@ -8,6 +8,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Added
 
+- `bin/board --json`: read-only collector of the works repository for a local dashboard (HTML comes later). One JSON document (`schema: 1`) with, per work, README fields, goal, status, In progress, Next steps, objectives, the tasks of the current ROADMAP (state open|doing|done, section, waiting marker), records, lessons, last change and days idle, plus the commits of the last 30 days with their `Task:`/`Tarea:` trailers and the parsed `check-work` findings. It reads only (bash, `jq`, `awk`, `git`), writes nothing in the repo and sends nothing out; `--no-check` skips the `check-work` pass; `IAH_TODAY` overrides today for tests.
 - Waiting marker in ROADMAP task lines: ` ⇢ <who>`, optionally ` ⇢ <who> (YYYY-MM-DD)` (a person, a team or the executor word; the date is always absolute). `check-work` warns (never errors) about a `⇢` without a valid `<who>`, a date that is not `YYYY-MM-DD` or not a real calendar date, more than one marker on a line, and a marker on a struck task. New optional key `owner=<who>` in `.harness.conf` (`IAH_OWNER` overrides; reader `conf_owner` in `bin/lib/conf.sh`) names the repository owner in markers. The `close-task`, `role` and `new-project` skills write and drop the marker; method docs and the ROADMAP template describe it.
 
 ## [0.3.0] - 2026-12-11

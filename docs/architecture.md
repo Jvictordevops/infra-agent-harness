@@ -269,10 +269,19 @@ For each setting the first of these wins:
 - `denylist`: `IAH_DENYLIST` (a path), then `denylist=` in `.harness.conf` (relative to the work repo), then none. `link-harness` makes `~/.config/infra-agent-harness/denylist.txt` (the default list of `denylist-scan`) a symlink to it; a different link or file there is backed up with a warning, a missing file only warns. `doctor` checks the link read-only.
 - `owner`: `IAH_OWNER`, then `owner=<who>` in `.harness.conf`, then none. The name the repository owner uses in ROADMAP waiting markers (`⇢ <who>`).
 - Work repo: `IAH_REPO`, then the git repo of the current directory.
+- `bin/board` uses the same work repo and the same `language` and `owner`; `IAH_TODAY=YYYY-MM-DD` overrides today's date (tests).
 - Per machine, not per repo: `~/.config/infra-agent-harness/evidence.conf` (`IAH_EVIDENCE_CONF` changes the path), read only by the evidence module.
 - `.harness.conf` and the locale files are read as data; nothing in them is executed.
 
-## 10. What it does not protect against
+## 10. Board data (bin/board)
+
+`bin/board --json` is the collector of a local dashboard of the works repository. It is a read-only mirror:
+
+- Reads: `README.md`, the current `ROADMAP/<date>.md`, `RECORD/*.md` and `LESSONS.md` of every `work/<context>/<id>/`, one `git log` pass (last change per work, commits of the last 30 days with their `Task:`/`Tarea:` trailers) and the output of the `check-work` next to it. It writes nothing in the works repo and sends nothing out of the machine; it needs only bash, `jq`, `awk` and `git` (without git, or without commits, the last change comes from the frontmatter `updated`).
+- Parses the README sections and the ROADMAP with one `awk` run over all the files and builds the JSON with `jq`, never by pasting text into JSON. The shape is `schema: 1`; unknown or missing things are `null` or empty, never an error.
+- Cost: about 0.1 s for 45 works on a synthetic repo, 0.6 s for a real repo of 43 works and 1100 records; `check-work` (about 9 s for 45 works) is skipped with `--no-check`.
+
+## 11. What it does not protect against
 
 - **Mistakes, not adversaries.** The hooks catch common slips. A script written on the fly (a `.sh` the agent creates and runs) is not inspected, and neither are all possible ways to spell a command.
 - **Credential files: commands, not processes.** `credential-guard` reads the command line. A reader missing from its list, a script that opens the file itself or a path built in a variable gets through; the `Read(…)` rules only cover the commands Claude Code recognises. The sandbox of the `strict` profile is the barrier for those. Commands that print a secret are followed through pipes and `$(…)`, but a secret already in a variable or in the environment (`echo $TOKEN`, `env`) is not seen.

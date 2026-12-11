@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Tests for bin/board --json (read-only collector of the works repository), in a throwaway repository.
+# Checks are strings evaluated by check(): single quotes and variables used only there are intended.
+# shellcheck disable=SC2016,SC2034
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source-path=SCRIPTDIR source=lib/portable.sh
+. "$ROOT/tests/lib/portable.sh"   # snap
+TMP="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'rm -rf "$TMP"' EXIT
+unset IAH_LANG IAH_REPO IAH_METHOD IAH_OWNER IAH_TODAY
+export GIT_AUTHOR_NAME="Dana Doe" GIT_AUTHOR_EMAIL="dana@example.com"
+export GIT_COMMITTER_NAME="Dana Doe" GIT_COMMITTER_EMAIL="dana@example.com"
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+export IAH_TODAY=2030-02-01
+fail=0
+check() { if eval "$2"; then :; else echo "FAIL: $1"; fail=1; fi; }
+
+R="$TMP/repo"; git init -q "$R"; mkdir -p "$R/contexts/acme"
+printf 'owner=alice\n' > "$R/.harness.conf"
+(cd "$R" && "$ROOT/bin/new-work" acme prj demo --date 2030-01-02 --title "Demo work" >/dev/null)
+W="$R/work/acme/2030-01-02.demo"
+board() { (cd "$R" && "$ROOT/bin/board" --json 2>/dev/null); }
+J() { board | jq -r "$1"; }   # one jq filter over the document
+
+# ROADMAP with every kind of task line
+cat > "$W/ROADMAP/2030-01-02.md" <<'RM'
+# Roadmap
+
+## What landed since 2030-01-01
+
+- **9.9** Not a task of this revision. ⇢ nobody
+
+## Carried
+
+- ~~**1.1** Finish the base~~ → [r](../RECORD/x.md)
+- **1.2** [~] Inventory the clusters. Then the rest. ⇢ alice (2030-01-20)
+
+## New
+
+### 2 · Second
+
+- **2.1** Ask the vendor. ⇢ josé_2-ops
+- **2.2** Define the `⇢ <who>` marker. Plain text.
+- **2.3.1** Third level task
+- **2.4** Bad marker. ⇢ al.ice (2030-01-20)
+
+## Blocked
+
+- **2.5** Waiting for the key. ⇢ bob (2030-02-03)
+
+## Dropped
+
+- ~~**2.6** Old idea~~ — not needed
+- **2.7** Unstruck dropped. ⇢ alice
+RM
+cat > "$W/README.md" <<'RD'
+---
+id: 2030-01-02.demo
+type: prj
+company: acme
+status: active
+tickets: [ACME-1, "ACME-2"]
+repos:
+  - acme/app
+  - acme/infra
+updated: 2030-01-15
+---
+# Demo work
+
+## Goal
+
+First paragraph of the goal
+on two lines.
+
+Second paragraph.
+
+## Objectives
+
+| Id | Objective | Done when |
+|---|---|---|
+| **1** | Base | **1.1** Base finished |
+| **2** | Vendor | **2.1** Answer received |
+| **2.1** | Sub objective | **2.2** x |
+
+## Status
+
+Old status paragraph.
+
+Last status paragraph,
+wrapped.
+
+## In progress
+
+- **1.2** Inventory the clusters
+  with a continuation
+  - a sub item that is not top level
+- Second item
+
+## Next steps
+
+- **2.1** Ask the vendor
+- **2.5** Unblock
+
+## Constraints
+
+- none
+RD
+mkdir -p "$W/RECORD"
+printf '# Cluster inventory\n\n**Task:** 1.2 Inventory the clusters\n\nbody\n' > "$W/RECORD/2030-01-10.inventory.WIP.md"
+printf '# Vendor answer\r\n\r\nno task line here\r\n' > "$W/RECORD/2030-01-12.vendor.done.md"
+printf -- '- one\n- two\n  - nested\n- three\n' > "$W/LESSONS.md"
+
+# a second, minimal work without README sections, ROADMAP or records, plus a legacy one with CRLF
+(cd "$R" && "$ROOT/bin/new-work" acme inc bare --date 2029-12-01 >/dev/null 2>&1)
+B="$R/work/acme/2029-12-01.bare"; rm -rf "$B/ROADMAP" "$B/RECORD"; printf -- '---\nstatus: closed\nupdated: 2029-12-05\n---\n# Bare\n' > "$B/README.md"
+mkdir -p "$R/work/acme/legacy-thing"; printf -- '---\r\nstatus: paused\r\n---\r\n# Legacy\r\n\r\n## Goal\r\n\r\nDo it.\r\n\r\n## In progress\r\n\r\n- Nothing yet.\r\n\r\n## Next steps\r\n\r\n- —\r\n' > "$R/work/acme/legacy-thing/README.md"
+
+# ---- without git history (frontmatter fallback) -------------------------------------------
+check "json: valid"                  'board | jq -e . >/dev/null'
+check "top: schema and today"        '[ "$(J ".schema, .today" | tr "\n" " ")" = "1 2030-02-01 " ]'
+check "top: owner, language, executor word, dormant" '[ "$(J "[.owner,.language,.executor_word,.dormant_days]|join(\",\")")" = "alice,en,executor,15" ]'
+check "top: generated_at ISO with offset" 'J .generated_at | grep -Eq "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}(Z|[+-][0-9]{2}:[0-9]{2})$"'
+check "repo: no commits -> nulls"    '[ "$(J "[.repo.name,(.repo.commit|tostring),(.repo.commit_date|tostring)]|join(\",\")")" = "repo,null,null" ]'
+check "works: three, no commits"     '[ "$(J ".works|length")" = 3 ] && [ "$(J ".commits|length")" = 0 ]'
+check "work: path, context, slug, date" '[ "$(J ".works[]|select(.slug==\"demo\")|[.path,.context,.id,.date]|join(\",\")")" = "work/acme/2030-01-02.demo,acme,2030-01-02.demo,2030-01-02" ]'
+check "work: title, type, status, updated" '[ "$(J ".works[]|select(.slug==\"demo\")|[.title,.type,.status,.updated]|join(\",\")")" = "Demo work,prj,active,2030-01-15" ]'
+check "work: tickets and repos (flow and block lists)" '[ "$(J ".works[]|select(.slug==\"demo\")|(.tickets+.repos)|join(\",\")")" = "ACME-1,ACME-2,acme/app,acme/infra" ]'
+check "work: goal is the first paragraph" '[ "$(J ".works[]|select(.slug==\"demo\")|.goal")" = "First paragraph of the goal on two lines." ]'
+check "work: status_text is the last paragraph" '[ "$(J ".works[]|select(.slug==\"demo\")|.status_text")" = "Last status paragraph, wrapped." ]'
+check "work: in_progress top-level items only" '[ "$(J ".works[]|select(.slug==\"demo\")|.in_progress|join(\"|\")")" = "**1.2** Inventory the clusters with a continuation|Second item" ]'
+check "work: next_steps"             '[ "$(J ".works[]|select(.slug==\"demo\")|.next_steps|length")" = 2 ]'
+check "in_progress: placeholders skipped" '[ "$(J ".works[]|select(.id==\"legacy-thing\")|(.in_progress|length)+(.next_steps|length)")" = 0 ]'
+check "objectives: table rows, ids without **" '[ "$(J ".works[]|select(.slug==\"demo\")|.objectives|map(.id)|join(\",\")")" = "1,2,2.1" ] && [ "$(J ".works[]|select(.slug==\"demo\")|.objectives[0]|[.name,.criterion]|join(\"|\")")" = "Base|**1.1** Base finished" ]'
+T() { J ".works[]|select(.slug==\"demo\")|.roadmap.tasks[]|select(.id==\"$1\")|$2"; }
+check "roadmap: file"                '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.file")" = "ROADMAP/2030-01-02.md" ]'
+check "tasks: landed section skipped" '[ "$(T 9.9 .id)" = "" ]'
+check "tasks: struck is done, name, no ~~" '[ "$(T 1.1 "[.state,.name,.section]|join(\",\")")" = "done,Finish the base,Carried" ] && ! T 1.1 .text | grep -q "~~"'
+check "tasks: [~] is doing, no marker in text" '[ "$(T 1.2 "[.state,.name]|join(\",\")")" = "doing,Inventory the clusters" ] && ! T 1.2 .text | grep -q "\[~\]"'
+check "tasks: text keeps markdown"   '[ "$(T 1.1 .text)" = "Finish the base → [r](../RECORD/x.md)" ]'
+check "tasks: objective from id"     '[ "$(T 2.3.1 .objective)" = 2 ] && [ "$(T 2.3.1 .state)" = open ]'
+check "waiting: with date"           '[ "$(T 1.2 "[.waiting.who,.waiting.date]|join(\",\")")" = "alice,2030-01-20" ]'
+check "waiting: no date -> null, accented who" '[ "$(T 2.1 "[.waiting.who,(.waiting.date|tostring)]|join(\",\")")" = "josé_2-ops,null" ]'
+check "waiting: marker in a code span is none" '[ "$(T 2.2 ".waiting|tostring")" = null ]'
+check "waiting: invalid who -> null"  '[ "$(T 2.4 ".waiting|tostring")" = null ]'
+check "waiting: Blocked section"     '[ "$(T 2.5 "[.section,.waiting.who,.waiting.date]|join(\",\")")" = "Blocked,bob,2030-02-03" ]'
+check "waiting: done task has none"  '[ "$(T 1.1 ".waiting|tostring")" = null ]'
+check "tasks: Dropped keeps its section" '[ "$(T 2.6 "[.section,.state]|join(\",\")")" = "Dropped,done" ] && [ "$(T 2.7 "[.section,.state,(.waiting|tostring)]|join(\",\")")" = "Dropped,open,null" ]'
+check "tasks: nine in the revision" '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.tasks|length")" = 9 ]'
+R2() { J ".works[]|select(.slug==\"demo\")|.records[]|select(.slug==\"$1\")|$2"; }
+check "records: WIP with task line"  '[ "$(R2 inventory "[.file,.date,.state,.title,.task]|join(\",\")")" = "RECORD/2030-01-10.inventory.WIP.md,2030-01-10,WIP,Cluster inventory,1.2" ]'
+check "records: done, CRLF, no task"  '[ "$(R2 vendor "[.state,.title,(.task|tostring)]|join(\",\")")" = "done,Vendor answer,null" ]'
+check "lessons: top-level items"     '[ "$(J ".works[]|select(.slug==\"demo\")|.lessons")" = 3 ] && [ "$(J ".works[]|select(.slug==\"bare\")|.lessons")" = 0 ]'
+check "missing sections: nulls and empties" '[ "$(J ".works[]|select(.slug==\"bare\")|[(.roadmap|tostring),(.records|length),.goal,.status_text,(.objectives|length)]|join(\",\")")" = "null,0,,,0" ]'
+check "legacy folder: CRLF, no date"  '[ "$(J ".works[]|select(.id==\"legacy-thing\")|[.slug,(.date|tostring),.status,.title,.goal]|join(\",\")")" = "legacy-thing,null,paused,Legacy,Do it." ]'
+check "no git: last_change from updated" '[ "$(J ".works[]|select(.slug==\"demo\")|[.last_change,.days_idle]|join(\",\")")" = "2030-01-15,17" ]'
+check "no git: no updated -> null"   '[ "$(J ".works[]|select(.id==\"legacy-thing\")|[(.last_change|tostring),(.days_idle|tostring)]|join(\",\")")" = "null,null" ]'
+check "check: parsed from check-work" '[ "$(J ".check|type")" = array ] && [ "$(J "[.check[]|select(.level!=\"ERROR\" and .level!=\"WARN\")]|length")" = 0 ] && [ "$(J ".check|length")" -ge 1 ]'
+check "check: waiting warning included" 'J ".check[]|select(.level==\"WARN\")|.message" | grep -q "must be followed by one <who>"'
+
+# ---- with git ------------------------------------------------------------------------------
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-20T10:00:00" GIT_COMMITTER_DATE="2030-01-20T10:00:00" git commit -q -m "Open the works" -m "Task: demo 1.1 Finish the base
+Tarea: demo 1.2 Inventory the clusters")
+echo "more" >> "$W/LESSONS.md"
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-28T10:00:00" GIT_COMMITTER_DATE="2030-01-28T10:00:00" git commit -q -m "Plain commit, no trailer")
+printf '\nextra\n' >> "$B/README.md"
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2029-12-20T10:00:00" GIT_COMMITTER_DATE="2029-12-20T10:00:00" git commit -q -m "Old commit")
+check "git: valid and repo fields"   'board | jq -e . >/dev/null && [ "$(J ".repo.commit_date")" = 2029-12-20 ] && [ -n "$(J .repo.commit)" ] && [ "$(J .repo.branch)" != null ]'
+check "git: last_change and days_idle" '[ "$(J ".works[]|select(.slug==\"demo\")|[.last_change,.days_idle]|join(\",\")")" = "2030-01-28,4" ] && [ "$(J ".works[]|select(.slug==\"bare\")|[.last_change,.days_idle]|join(\",\")")" = "2029-12-20,43" ]'
+check "git: commits in the window, newest first" '[ "$(J ".commits|map(.date)|join(\",\")")" = "2030-01-28,2030-01-20" ]'
+check "git: trailers (both words)"   '[ "$(J ".commits[1].tasks|join(\"|\")")" = "demo 1.1 Finish the base|demo 1.2 Inventory the clusters" ] && [ "$(J ".commits[0].tasks|length")" = 0 ] && [ "$(J ".commits[1].subject")" = "Open the works" ]'
+check "git: window follows IAH_TODAY" '[ "$(IAH_TODAY=2030-03-30 J ".commits|length")" = 0 ] && [ "$(IAH_TODAY=2030-03-30 J ".works[]|select(.slug==\"demo\")|.days_idle")" = 61 ]'
+printf 'language=es\n' >> "$R/.harness.conf"
+check "language: es word and trailers" '[ "$(J ".language + \",\" + .executor_word")" = "es,ejecutor" ] && [ "$(J ".commits[1].tasks|length")" = 2 ]'
+sed -i.bak '/^language=/d' "$R/.harness.conf" && rm -f "$R/.harness.conf.bak"
+
+# ---- read-only, usage, resolution ----------------------------------------------------------
+before="$(snap "$R")"; board >/dev/null; after="$(snap "$R")"
+check "read-only: nothing written in the repo" '[ "$before" = "$after" ]'
+check "usage: no arguments -> exit 2"  '(cd "$R" && "$ROOT/bin/board" >/dev/null 2>&1; [ $? = 2 ])'
+check "usage: --help -> exit 0"        '(cd "$R" && "$ROOT/bin/board" --help 2>&1 | grep -q "^usage: board --json")'
+check "IAH_REPO resolves the repo"     '[ "$(cd "$TMP" && IAH_REPO="$R" "$ROOT/bin/board" --json | jq -r .repo.name)" = repo ]'
+check "cwd resolves the repo"          '[ "$(cd "$W/RECORD" && "$ROOT/bin/board" --json | jq -r .repo.name)" = repo ]'
+E="$TMP/empty"; mkdir -p "$E"
+check "empty folder: valid, no works"  '[ "$(IAH_REPO="$E" "$ROOT/bin/board" --json | jq -e ".works|length")" = 0 ]'
+check "git failing is not fatal"       '(cd "$R" && PATH="$TMP/nogit:$PATH" "$ROOT/bin/board" --json | jq -e . >/dev/null)'
+check "--no-check: check is empty"      '[ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -e ".check|length")" = 0 ]'
+check "board survives check-work errors" '(printf "x\n" > "$R/work/acme/2030-01-02.demo/stray-file.md"; board | jq -e ".check|map(select(.level==\"ERROR\"))|length>0" >/dev/null)'
+
+if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi
