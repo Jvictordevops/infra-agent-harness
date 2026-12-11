@@ -25,7 +25,7 @@
 #   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
 #   check[]: level (ERROR|WARN), path, message   (parsed output of check-work)
 #   check_info: source (cache|run|none|off), at (ISO of the review or null), commit (works repo HEAD when it ran
-#     or null), stale (true when that commit is not the current HEAD or work/ has uncommitted changes)
+#     or null), stale (true when a file or folder under work/ changed after the review)
 #   check.json: schema 1, generated_at, repo_root, commit, check[]
 # Beyond the basic shape: roadmap.tasks only holds the sections Carried, New, Blocked, Dropped and any other
 # section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
@@ -324,7 +324,6 @@ CACHE="$STATE_DIR/check.json"
 HEADFULL=""; DIRTY=0
 if [ "$INGIT" = 1 ]; then
   HEADFULL="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
-  [ -n "$(git -C "$ROOT" --no-optional-locks status --porcelain -- work 2>/dev/null | head -n 1)" ] && DIRTY=1
 fi
 CHECK_JSON='[]'; CHECK_INFO='{"source":"off","at":null,"commit":null,"stale":false}'
 if [ "$DOCHECK" = 1 ]; then
@@ -350,13 +349,15 @@ if [ "$DOCHECK" = 1 ]; then
 elif [ "$NOCHECK" = 0 ]; then
   CHECK_INFO='{"source":"none","at":null,"commit":null,"stale":false}'
   if [ -f "$CACHE" ]; then
+    # stale = something under work/ changed on disk after the review (what check-work reads), committed or not
+    [ -z "$(find "$ROOT/work" -newer "$CACHE" -print 2>/dev/null | head -n 1)" ] || DIRTY=1
     got="$(jq -c --arg root "$ROOT" 'if type == "object" and .repo_root == $root and (.check | type) == "array" and (.check | all(type == "object")) then . else empty end' "$CACHE" 2>/dev/null)"
     if [ -n "$got" ]; then
       CHECK_JSON="$(printf '%s' "$got" | jq -c '.check | map({level: (.level | tostring), path: (.path | tostring), message: (.message | tostring)})')"
-      CHECK_INFO="$(printf '%s' "$got" | jq -c --arg head "$HEADFULL" --argjson dirty "$DIRTY" \
+      CHECK_INFO="$(printf '%s' "$got" | jq -c --argjson dirty "$DIRTY" \
         '(.commit | if type == "string" and . != "" then . else null end) as $c
          | {source: "cache", at: (.generated_at | if type == "string" then . else null end), commit: $c,
-            stale: (($c != null and $head != "" and $c != $head) or $dirty == 1)}')"
+            stale: ($dirty == 1)}')"
     fi
   fi
 fi

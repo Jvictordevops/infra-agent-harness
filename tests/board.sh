@@ -202,12 +202,14 @@ check "review: default reads the cache, no check-work" '[ "$(board | jq -r ".che
 check "review: default does not run check-work" '(cp "$CF" "$TMP/cf.bak"; PATH="$TMP/nocw:$PATH"; mkdir -p "$TMP/nocw"; board | jq -e ".check|length>0" >/dev/null && cmp -s "$CF" "$TMP/cf.bak")'
 (cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-29T10:00:00" GIT_COMMITTER_DATE="2030-01-29T10:00:00" git commit -q -m "Settle the stray file")
 check "review: --check on a clean tree is not stale" '[ "$(CI --check)" = "[\"run\",false]" ] && [ "$(CI)" = "[\"cache\",false]" ]'
-printf 'y\n' > "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt"
-check "review: uncommitted change in work/ is stale" '[ "$(CI)" = "[\"cache\",true]" ]'
-rm -f "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt"
-check "review: clean again is fresh" '[ "$(CI)" = "[\"cache\",false]" ]'
+printf 'y\n' > "$R/work/acme/2030-01-02.demo/NOTES-old.txt"; sleep 1; board --check >/dev/null
+check "review: untracked file older than the review is not stale" '[ "$(CI)" = "[\"cache\",false]" ]'
+sleep 1; printf 'y\n' > "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt"
+check "review: file changed after the review is stale" '[ "$(CI)" = "[\"cache\",true]" ]'
+sleep 1; rm -f "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt" "$R/work/acme/2030-01-02.demo/NOTES-old.txt"; board --check >/dev/null
+check "review: fresh again after a new review" '[ "$(CI)" = "[\"cache\",false]" ]'
 (cd "$R" && git commit -q --allow-empty -m "Empty commit after the review")
-check "review: stale after a new commit" '[ "$(CI)" = "[\"cache\",true]" ] && [ "$(board | jq -r ".check_info.commit")" != "$(cd "$R" && git rev-parse HEAD)" ]'
+check "review: a commit without file changes is not stale" '[ "$(CI)" = "[\"cache\",false]" ] && [ "$(board | jq -r ".check_info.commit")" != "$(cd "$R" && git rev-parse HEAD)" ]'
 check "review: --no-check is source off, no data" '[ "$(CI --no-check)" = "[\"off\",false]" ] && [ "$(board --no-check | jq ".check|length")" = 0 ]'
 check "review: --no-check leaves the cache alone" '[ "$(jq -r .commit "$CF")" != "$(cd "$R" && git rev-parse HEAD)" ]'
 cp "$CF" "$TMP/cf.good"
