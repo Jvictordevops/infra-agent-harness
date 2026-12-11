@@ -242,7 +242,7 @@ AWK_EOF
 # Waiting marker "⇢ <who> (YYYY-MM-DD)" on task lines of the current ROADMAP revision. Warnings only.
 # <who>: one token of letters (accented too), digits, "-" and "_"; the date is optional and must be a real
 # ISO date. At most one marker per line; none on a struck (done) line. Plain awk, byte-wise: non-ASCII
-# bytes count as letters, except the arrows and dashes tested below. Output: W|msg
+# bytes count as letters, except the arrows and dashes tested below. Text in `code spans` is ignored. Output: W|msg
 read -r -d '' WAITING_AWK <<'AWK_EOF'
 function leap(y) { return (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) }
 function realdate(d,   y, m, dd, dim) {
@@ -263,13 +263,15 @@ function badwho(t) {
 }
 /^## / { h = $0; sub(/[ \t\r]+$/, "", h); sec = substr(h, 4); next }
 /^- / && index($0, "⇢") {
-  struck = (substr($0, 1, 4) == "- ~~")
+  line = $0; gsub(/`[^`]*`/, "", line)   # a marker quoted in a code span is text, not a marker
+  if (!index(line, "⇢")) next
+  struck = (substr(line, 1, 4) == "- ~~")
   if (!struck && sec != "Carried" && sec != "New" && sec != "Blocked") next
-  rest = substr($0, 3); sub(/^~~/, "", rest)
+  rest = substr(line, 3); sub(/^~~/, "", rest)
   if (match(rest, /^\*\*[^*]+\*\*/)) id = substr(rest, 3, RLENGTH - 4); else id = "?"
   where = "line " NR ": task " id ": "
   if (struck) { print "W|" where "'⇢' marker on a struck (done) task: drop it when the task is done"; next }
-  s = $0; n = 0
+  s = line; n = 0
   while ((p = index(s, "⇢")) > 0) {
     n++; s = substr(s, p + length("⇢"))
     t = s; sub(/^[ \t]+/, "", t)

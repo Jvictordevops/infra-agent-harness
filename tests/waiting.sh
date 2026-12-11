@@ -35,6 +35,8 @@ check "waiting: executor word and brief"    '[ "$(warns "- **1.1** [~] Inventory
 check "waiting: accented, digit, _ and -"   '[ "$(warns "- **1.1** Ask. ⇢ josé_2-ops (2030-12-31)")" = 0 ]'
 check "waiting: no marker, no warning"      '[ "$(warns "- **1.1** Plain task. 2 lines → [r](x.md)")" = 0 ]'
 check "waiting: leap day 2032-02-29 is valid" '[ "$(warns "- **1.1** T. ⇢ alice (2032-02-29)")" = 0 ]'
+check "waiting: marker in a code span is text" '[ "$(warns "- **1.1** Define the \`⇢ <who>\` marker. Then \`⇢\` docs.")" = 0 ]'
+check "waiting: real marker after a code span"   '[ "$(warns "- **1.1** Define \`⇢ <who>\`. ⇢ alice (Monday)")" = 1 ]'
 check "waiting: 2000-02-29 is valid (400)"  '[ "$(warns "- **1.1** T. ⇢ alice (2000-02-29)")" = 0 ]'
 
 roadmap "- **1.1** T. ⇢ → [brief](x.md)"
