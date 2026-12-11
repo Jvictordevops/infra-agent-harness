@@ -14,6 +14,7 @@ export GIT_AUTHOR_NAME="Dana Doe" GIT_AUTHOR_EMAIL="dana@example.com"
 export GIT_COMMITTER_NAME="Dana Doe" GIT_COMMITTER_EMAIL="dana@example.com"
 export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
 export IAH_TODAY=2030-02-01
+export XDG_STATE_HOME="$TMP/state"   # the real state is never touched
 fail=0
 check() { if eval "$2"; then :; else echo "FAIL: $1"; fail=1; fi; }
 
@@ -21,8 +22,9 @@ R="$TMP/repo"; git init -q "$R"; mkdir -p "$R/contexts/acme"
 printf 'owner=alice\n' > "$R/.harness.conf"
 (cd "$R" && "$ROOT/bin/new-work" acme prj demo --date 2030-01-02 --title "Demo work" >/dev/null)
 W="$R/work/acme/2030-01-02.demo"
-board() { (cd "$R" && "$ROOT/bin/board" --json 2>/dev/null); }
+board() { (cd "$R" && "$ROOT/bin/board" --json "$@" 2>/dev/null); }
 J() { board | jq -r "$1"; }   # one jq filter over the document
+JC() { board --check | jq -r "$1"; }   # the same, running check-work now
 
 # ROADMAP with every kind of task line
 cat > "$W/ROADMAP/2030-01-02.md" <<'RM'
@@ -156,8 +158,8 @@ check "missing sections: nulls and empties" '[ "$(J ".works[]|select(.slug==\"ba
 check "legacy folder: CRLF, no date"  '[ "$(J ".works[]|select(.id==\"legacy-thing\")|[.slug,(.date|tostring),.status,.title,.goal]|join(\",\")")" = "legacy-thing,null,paused,Legacy,Do it." ]'
 check "no git: last_change from updated" '[ "$(J ".works[]|select(.slug==\"demo\")|[.last_change,.days_idle]|join(\",\")")" = "2030-01-15,17" ]'
 check "no git: no updated -> null"   '[ "$(J ".works[]|select(.id==\"legacy-thing\")|[(.last_change|tostring),(.days_idle|tostring)]|join(\",\")")" = "null,null" ]'
-check "check: parsed from check-work" '[ "$(J ".check|type")" = array ] && [ "$(J "[.check[]|select(.level!=\"ERROR\" and .level!=\"WARN\")]|length")" = 0 ] && [ "$(J ".check|length")" -ge 1 ]'
-check "check: waiting warning included" 'J ".check[]|select(.level==\"WARN\")|.message" | grep -q "must be followed by one <who>"'
+check "check: parsed from check-work" '[ "$(JC ".check|type")" = array ] && [ "$(JC "[.check[]|select(.level!=\"ERROR\" and .level!=\"WARN\")]|length")" = 0 ] && [ "$(JC ".check|length")" -ge 1 ]'
+check "check: waiting warning included" 'JC ".check[]|select(.level==\"WARN\")|.message" | grep -q "must be followed by one <who>"'
 
 # ---- with git ------------------------------------------------------------------------------
 (cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-20T10:00:00" GIT_COMMITTER_DATE="2030-01-20T10:00:00" git commit -q -m "Open the works" -m "Task: demo 1.1 Finish the base
@@ -187,12 +189,42 @@ E="$TMP/empty"; mkdir -p "$E"
 check "empty folder: valid, no works"  '[ "$(IAH_REPO="$E" "$ROOT/bin/board" --json | jq -e ".works|length")" = 0 ]'
 check "git failing is not fatal"       '(cd "$R" && PATH="$TMP/nogit:$PATH" "$ROOT/bin/board" --json | jq -e . >/dev/null)'
 check "--no-check: check is empty"      '[ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -e ".check|length")" = 0 ]'
-check "board survives check-work errors" '(printf "x\n" > "$R/work/acme/2030-01-02.demo/stray-file.md"; board | jq -e ".check|map(select(.level==\"ERROR\"))|length>0" >/dev/null)'
+check "board survives check-work errors" '(printf "x\n" > "$R/work/acme/2030-01-02.demo/stray-file.md"; board --check | jq -e ".check|map(select(.level==\"ERROR\"))|length>0" >/dev/null)'
+
+# ---- check-work apart: the stored review ------------------------------------------------------
+CF="$XDG_STATE_HOME/infra-agent-harness/board/check.json"
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+CI() { board "$@" | jq -c '.check_info|[.source,.stale]'; }
+check "review: --check writes check.json, file 600, dir 700" '[ -s "$CF" ] && [ "$(mode "$CF")" = 600 ] && [ "$(mode "$(dirname "$CF")")" = 700 ] && [ "$(ls -A "$(dirname "$CF")" | grep -c "^\.check\.")" = 0 ]'
+check "review: cache content (schema, root, commit, check)" 'jq -e --arg r "$R" ".schema==1 and .repo_root==\$r and (.generated_at|test(\"^[0-9]{4}-\")) and (.check|length>0) and (.commit|test(\"^[0-9a-f]{40}\$\"))" "$CF" >/dev/null'
+check "review: --check info is source run" '[ "$(CI --check)" = "[\"run\",false]" ] || [ "$(CI --check)" = "[\"run\",true]" ]'
+check "review: default reads the cache, no check-work" '[ "$(board | jq -r ".check_info.source")" = cache ] && [ "$(board | jq ".check|length")" = "$(jq ".check|length" "$CF")" ] && [ "$(board | jq -r ".check_info.at")" = "$(jq -r .generated_at "$CF")" ]'
+check "review: default does not run check-work" '(cp "$CF" "$TMP/cf.bak"; PATH="$TMP/nocw:$PATH"; mkdir -p "$TMP/nocw"; board | jq -e ".check|length>0" >/dev/null && cmp -s "$CF" "$TMP/cf.bak")'
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-29T10:00:00" GIT_COMMITTER_DATE="2030-01-29T10:00:00" git commit -q -m "Settle the stray file")
+check "review: --check on a clean tree is not stale" '[ "$(CI --check)" = "[\"run\",false]" ] && [ "$(CI)" = "[\"cache\",false]" ]'
+printf 'y\n' > "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt"
+check "review: uncommitted change in work/ is stale" '[ "$(CI)" = "[\"cache\",true]" ]'
+rm -f "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt"
+check "review: clean again is fresh" '[ "$(CI)" = "[\"cache\",false]" ]'
+(cd "$R" && git commit -q --allow-empty -m "Empty commit after the review")
+check "review: stale after a new commit" '[ "$(CI)" = "[\"cache\",true]" ] && [ "$(board | jq -r ".check_info.commit")" != "$(cd "$R" && git rev-parse HEAD)" ]'
+check "review: --no-check is source off, no data" '[ "$(CI --no-check)" = "[\"off\",false]" ] && [ "$(board --no-check | jq ".check|length")" = 0 ]'
+check "review: --no-check leaves the cache alone" '[ "$(jq -r .commit "$CF")" != "$(cd "$R" && git rev-parse HEAD)" ]'
+cp "$CF" "$TMP/cf.good"
+jq '.repo_root="/elsewhere/repo"' "$TMP/cf.good" > "$CF"
+check "review: repo_root mismatch is ignored" '[ "$(board | jq -c "[.check_info.source,(.check|length)]")" = "[\"none\",0]" ]'
+printf 'not json {' > "$CF"
+check "review: invalid cache is ignored, no failure" '[ "$(board | jq -c "[.check_info.source,(.check|length)]")" = "[\"none\",0]" ] && (cd "$R" && "$ROOT/bin/board" --out "$TMP/bad.html" >/dev/null 2>&1; [ $? = 0 ])'
+printf '{"repo_root":"%s","check":"nope"}' "$R" > "$CF"
+check "review: cache with a wrong shape is ignored" '[ "$(board | jq -r ".check_info.source")" = none ]'
+rm -f "$CF"
+check "review: no cache -> source none, empty check" '[ "$(board | jq -c "[.check_info.source,.check_info.at,(.check|length)]")" = "[\"none\",null,0]" ]'
+check "review: --check recreates a missing cache" '(board --check >/dev/null; [ "$(mode "$CF")" = 600 ])'
+check "usage: --check is documented" '(cd "$R" && "$ROOT/bin/board" --help 2>&1 | grep -q -- "--check")'
+rm -f "$CF"
 
 # ---- the HTML page ---------------------------------------------------------------------------
-export XDG_STATE_HOME="$TMP/state"
 D="$XDG_STATE_HOME/infra-agent-harness/board"; H="$D/index.html"
-mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 page() { (cd "$R" && "$ROOT/bin/board" --no-check "$@" 2>/dev/null); }
 json_of() { sed -n '/<script type="application\/json" id="board-data">/,/<\/script>/p' "$1" | sed '1d;$d'; }
 # a work whose title tries to close the script tag, plus the two JS line separators
@@ -200,7 +232,7 @@ mkdir -p "$R/work/acme/2030-01-09.xss"
 printf -- '---\nstatus: active\n---\n# </script><script>alert(1)</script> <!-- x \xe2\x80\xa8 y \xe2\x80\xa9 z\n' > "$R/work/acme/2030-01-09.xss/README.md"
 check "page: default path is printed and written" '[ "$(page)" = "$H" ] && [ -s "$H" ]'
 check "page: dir 700, file 600"       '[ "$(mode "$D")" = 700 ] && [ "$(mode "$H")" = 600 ] && [ "$(mode "$XDG_STATE_HOME/infra-agent-harness")" = 700 ]'
-check "page: no temp files left"      '[ "$(ls -A "$D" | wc -l)" = 1 ]'
+check "page: no temp files left"      '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l)" = 1 ]'
 check "page: data is valid JSON, same as --json" '[ "$(json_of "$H" | jq -S -c "del(.generated_at)")" = "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -S -c "del(.generated_at)")" ]'
 check "page: hostile title cannot close the tag" '[ "$(grep -c "</script>" "$H")" = 2 ] && ! grep -q "<script>alert" "$H" && ! grep -q "<!-- x" "$H"'
 check "page: hostile title survives intact in the data" '[ "$(json_of "$H" | jq -r ".works[]|select(.slug==\"xss\")|.title" | cut -c1-41)" = "</script><script>alert(1)</script> <!-- x" ]'
@@ -214,9 +246,9 @@ check "page: rewrite replaces the old file, mode back to 600" 'page >/dev/null &
 check "page: read-only on the works repo" 'b2="$(snap "$R")"; page >/dev/null; [ "$b2" = "$(snap "$R")" ]'
 O="$TMP/other/dir/page.html"
 check "--out: writes there and prints it" '[ "$(page --out "$O")" = "$O" ] && [ -s "$O" ] && [ "$(mode "$O")" = 600 ] && [ "$(mode "$TMP/other/dir")" = 700 ]'
-check "--out: nothing new in the default dir" '[ "$(ls -A "$D" | wc -l)" = 1 ]'
+check "--out: nothing new in the default dir" '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l)" = 1 ]'
 check "--json still prints JSON, writes no page" 'rm -f "$O"; [ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -r .schema)" = 1 ] && [ ! -e "$O" ]'
-check "check pass is on by default"    '(cd "$R" && "$ROOT/bin/board" --out "$TMP/c.html" >/dev/null 2>&1; json_of "$TMP/c.html" | jq -e ".check|length>0" >/dev/null)'
+check "--check on a page: check data in the page" '(cd "$R" && "$ROOT/bin/board" --check --out "$TMP/c.html" >/dev/null 2>&1; json_of "$TMP/c.html" | jq -e "(.check|length>0) and .check_info.source==\"run\"" >/dev/null)'
 # --open with stub openers that fail: never fails; and with none at all
 mkdir -p "$TMP/stubs"
 for s in explorer.exe open xdg-open; do printf '#!/bin/sh\necho "$@" >> "%s/opened"\nexit 1\n' "$TMP" > "$TMP/stubs/$s"; chmod +x "$TMP/stubs/$s"; done

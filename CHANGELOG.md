@@ -14,6 +14,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Changed
 
+- `bin/board` no longer runs `check-work` in the build (it took ~18 s): `--check` runs it and stores the review in `board/check.json` next to the page (dir 700, file 600, atomic); the default build reads the stored one if it belongs to the same repository; `--no-check` neither runs nor reads. New JSON key `check_info {source, at, commit, stale}`; the Alerts tile and card show how old the review is, or `board --check` when there is none.
 - Board page redesigned: app bar with tabs, summary tiles, Your turn grouped in one card per work (project name as title, task descriptions from the ROADMAP, due chips), upcoming dates, context colour chips, a table-based portfolio and a richer work page; same single file, same CSP, light and dark. In-progress items such as `Nothing.`, `Nada` or `-` are now treated as empty (a closed work with `- Nothing.` was reported as inconsistent).
 - `bin/board --json`: every item under the ROADMAP `Dropped` section now has `state: "dropped"` (before, an unstruck one was `"open"`).
 

@@ -107,6 +107,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .kpi .num { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .kpi .sub { font-size: 12px; color: var(--ink2); min-height: 17px; }
 .kpi .sub.good { color: var(--good-ink); }
+.review { display: block; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+.kpi .review { margin-top: 2px; }
+.review.stale::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 6px; vertical-align: 1px; }
 .kpi .sub.bad { color: var(--crit-ink); font-weight: 600; }
 .kpi.static { cursor: default; }
 .kpi.static:hover { border-color: var(--border); }
@@ -310,6 +313,8 @@ var Board = (function () {
       check_err: 'This work has an error that should be fixed.', check_warn: 'Warning about this work.',
       in_days: 'in {n} days', tomorrow: 'tomorrow', today: 'today', overdue1: 'overdue 1 day', overdue: 'overdue {n} days',
       ago1: '1 day ago', ago: '{n} days ago', yesterday: 'yesterday',
+      rev_ok: 'Reviewed {t}', rev_stale: 'Reviewed before the last change ({t})', rev_none: 'Review not run yet:',
+      rev_now: 'just now', rev_min: '{n} min ago', rev_h: '{n} h ago', rev_d: '{n} days ago',
       all_ctx: 'All', st_live: 'Active and paused', st_all: 'All', st_active: 'Active', st_paused: 'Paused', st_closed: 'Closed or dropped',
       stat_active: 'Active', stat_paused: 'Paused', stat_closed: 'Closed', stat_dropped: 'Dropped',
       c_ctx: 'Context', c_title: 'Work', c_type: 'Type', c_status: 'Status', c_idle: 'Days idle', c_inprog: 'In progress',
@@ -367,6 +372,8 @@ var Board = (function () {
       check_err: 'Este trabajo tiene un error que conviene arreglar.', check_warn: 'Aviso sobre este trabajo.',
       in_days: 'en {n} días', tomorrow: 'mañana', today: 'hoy', overdue1: 'atrasada 1 día', overdue: 'atrasada {n} días',
       ago1: 'hace 1 día', ago: 'hace {n} días', yesterday: 'ayer',
+      rev_ok: 'Revisado {t}', rev_stale: 'Revisado antes del último cambio ({t})', rev_none: 'Revisión sin pasar todavía:',
+      rev_now: 'ahora mismo', rev_min: 'hace {n} min', rev_h: 'hace {n} h', rev_d: 'hace {n} días',
       all_ctx: 'Todos', st_live: 'Activos y pausados', st_all: 'Todos', st_active: 'Activos', st_paused: 'Pausados', st_closed: 'Cerrados o descartados',
       stat_active: 'Activo', stat_paused: 'Pausado', stat_closed: 'Cerrado', stat_dropped: 'Descartado',
       c_ctx: 'Contexto', c_title: 'Trabajo', c_type: 'Tipo', c_status: 'Estado', c_idle: 'Días sin tocar', c_inprog: 'En curso',
@@ -646,6 +653,18 @@ var Board = (function () {
       counts: { projects: active.length + paused.length, tasks: nTasks, closed: closed.length }
     };
   }
+  // How fresh the check-work review is (data.check_info, written by bin/board): state ok | stale | none | off
+  function reviewNote(data, now) {
+    var ci = data.check_info, t = T(data.language);
+    if (!ci || ci.source === 'off') return { state: 'off', text: '', cmd: '' };
+    if (ci.source === 'none' || !ci.at) return { state: 'none', text: t.rev_none, cmd: 'board --check' };
+    var at = Date.parse(ci.at), mins = isNaN(at) ? 0 : Math.max(0, Math.floor((now - at) / 60000)), ago;
+    if (mins < 1) ago = t.rev_now;
+    else if (mins < 60) ago = fill(t.rev_min, { n: mins });
+    else if (mins < 2880) ago = fill(t.rev_h, { n: Math.floor(mins / 60) });
+    else ago = fill(t.rev_d, { n: Math.floor(mins / 1440) });
+    return { state: ci.stale ? 'stale' : 'ok', text: fill(ci.stale ? t.rev_stale : t.rev_ok, { t: ago }), cmd: '' };
+  }
   function viewHoy(data, today) {
     var lang = data.language, exe = data.executor_word, dorm = data.dormant_days || 15, tr = T(lang);
     var cards = buildCards(data, today), active = cards.filter(function (c) { return !c.paused; });
@@ -703,7 +722,7 @@ var Board = (function () {
       avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length + delegado.length }
     };
     return {
-      lang: lang, today: today, kpi: kpi, fechas: fechas, esperando: esperando, avisos: avisos,
+      lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, avisos: avisos,
       resultados: resultados, delegado: delegado, dormidos: dormidos, incoherencias: incoh,
       projects: viewProjects(data, today, {})
     };
@@ -841,7 +860,7 @@ var Board = (function () {
     stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed, isNothing: isNothing, initials: initials,
     taskDesc: taskDesc, taskItem: taskItem, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
-    viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, exportPlain: exportPlain, phrase: phrase
+    reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, exportPlain: exportPlain, phrase: phrase
   };
 
   // ================================================================ render layer (browser only)
@@ -991,10 +1010,15 @@ var Board = (function () {
   }
   function wline(w, slot) { return el('div', { class: 'li-title' }, [ctxChip(slot, w.context), ' ', workLink(w)]); }
 
-  function kpiTile(label, n, sub, subCls, sig, zero, act) {
+  function reviewLine(r) {   // freshness of the check-work review; nothing when off
+    if (!r || r.state === 'off') return null;
+    return el('span', { class: 'review ' + r.state }, r.cmd ? [r.text + ' ', el('code', null, [r.cmd])] : [r.text]);
+  }
+  function kpiTile(label, n, sub, subCls, sig, zero, act, note) {
     return el('button', { type: 'button', class: 'card kpi' + (sig ? ' s-' + sig : ''), onclick: act }, [
       el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]),
-      el('span', { class: 'sub' + (subCls ? ' ' + subCls : '') }, [n === 0 && zero ? zero : sub])
+      el('span', { class: 'sub' + (subCls ? ' ' + subCls : '') }, [n === 0 && zero ? zero : sub]),
+      note || null
     ]);
   }
   function goSec(key) {
@@ -1104,9 +1128,9 @@ var Board = (function () {
     return eb;
   }
   function sideAvisos(vm) {
-    var s = T(lang);
-    if (!vm.avisos.length) return emptyMsg(s.e_avisos);
-    return el('ul', { class: 'list' }, vm.avisos.map(function (a) {
+    var s = T(lang), rl = reviewLine(vm.review);
+    if (!vm.avisos.length) return rl ? el('div', null, [emptyMsg(s.e_avisos), rl]) : emptyMsg(s.e_avisos);
+    var list = el('ul', { class: 'list' }, vm.avisos.map(function (a) {
       var kind, text, copy = null, extra = null;
       if (a.kind === 'incoh') {
         var err = a.level === 'ERROR';
@@ -1127,6 +1151,7 @@ var Board = (function () {
         a.work ? wline(a.work, ctxSlot(data, a.work.context)) : null, kind, el('div', { class: 'li-sub' }, [text]), extra
       ]), copy]);
     }));
+    return rl ? el('div', null, [list, rl]) : list;
   }
 
   function renderHoy(vm) {
@@ -1145,7 +1170,7 @@ var Board = (function () {
       kpiTile(s.s_proyectos, k.proyectos.n, k.proyectos.paused ? fill(s.k_paused, { n: k.proyectos.paused }) : ' ', '', '', '', function () { goSec('proyectos'); }),
       kpiTile(s.s_curso, k.curso.n, cnt(lang, 'k_in_projects', k.curso.projects), '', '', '', showDoing),
       kpiTile(s.s_fechas7, k.fechas.n, fSub, k.fechas.overdue ? 'bad' : '', k.fechas.overdue ? 'crit' : '', '', function () { goSec('fechas'); }),
-      kpiTile(s.s_avisos, k.avisos.n, fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }), '', k.avisos.n ? 'warn' : '', s.all_good, function () { goSec('avisos'); })
+      kpiTile(s.s_avisos, k.avisos.n, fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }), '', k.avisos.n ? 'warn' : '', s.all_good, function () { goSec('avisos'); }, reviewLine(vm.review))
     ]));
 
     // main column: open projects, one collapsible card each

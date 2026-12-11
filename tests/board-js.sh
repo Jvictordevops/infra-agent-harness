@@ -177,6 +177,17 @@ check('week export: grouped by work title', txt.indexOf('Demo work') > 0 && txt.
 // text helpers
 check('markdown: link shows only the label', B.stripMd('a [b](https://example.com/p) **c** `d`') === 'a b c d');
 check('markdown: tokens never carry a url', JSON.stringify(B.mdTokens('[x](https://example.com)')) === '[{"k":"text","s":"x"}]');
+// review freshness (check_info): text per source, es + en
+const now = Date.parse('2030-02-01T12:00:00+00:00');
+const rv = (lang, ci) => B.reviewNote(Object.assign({}, data, { language: lang, check_info: ci }), now);
+const at = (min) => new Date(now - min * 60000).toISOString();
+check('review: ok, minutes (en, es)', rv('en', { source: 'cache', at: at(5), stale: false }).text === 'Reviewed 5 min ago' && rv('es', { source: 'run', at: at(5), stale: false }).text === 'Revisado hace 5 min', rv('en', { source: 'cache', at: at(5), stale: false }));
+check('review: just now', rv('en', { source: 'run', at: at(0), stale: false }).text === 'Reviewed just now' && rv('es', { source: 'run', at: at(0), stale: false }).text === 'Revisado ahora mismo');
+check('review: hours and days', rv('en', { source: 'cache', at: at(180), stale: false }).text === 'Reviewed 3 h ago' && rv('es', { source: 'cache', at: at(3 * 1440), stale: false }).text === 'Revisado hace 3 días' && rv('en', { source: 'cache', at: at(59), stale: false }).text === 'Reviewed 59 min ago');
+check('review: stale is a muted note with the age', rv('es', { source: 'cache', at: at(120), stale: true }).text === 'Revisado antes del último cambio (hace 2 h)' && rv('en', { source: 'cache', at: at(120), stale: true }).state === 'stale' && rv('en', { source: 'cache', at: at(120), stale: true }).text === 'Reviewed before the last change (2 h ago)');
+check('review: none shows the command', rv('es', { source: 'none', at: null, stale: false }).text === 'Revisión sin pasar todavía:' && rv('es', { source: 'none', at: null, stale: false }).cmd === 'board --check' && rv('en', { source: 'none', at: null, stale: false }).text === 'Review not run yet:');
+check('review: off and old data show nothing', rv('en', { source: 'off', at: null, stale: false }).state === 'off' && rv('en', { source: 'off', at: null, stale: false }).text === '' && rv('en', undefined).state === 'off');
+check('review: in the Today view model', hoy.review.state === 'off' && B.viewHoy(Object.assign({}, data, { check_info: { source: 'none', at: null, commit: null, stale: false } }), today).review.state === 'none');
 check('ids: natural order', ['2.10', '2.2', '1.5.1', '1.5'].sort(B.cmpId).join(',') === '1.5,1.5.1,2.2,2.10');
 process.exit(fail);
 JS
