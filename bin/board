@@ -374,8 +374,10 @@ collect() {
     (cd "$ROOT" && awk -v twords="$TWORDS" "$FILES_AWK" "${FILES[@]}") 2>/dev/null
   fi
   if [ "$INGIT" = 1 ] && [ -n "$COMMIT" ]; then
-    git -C "$ROOT" -c core.quotepath=off log --relative --date=short --name-only \
-      --format='@@C@@%h%x09%cd%x09%s%n%(trailers:only,unfold)' -- . 2>/dev/null \
+    # the awk stops reading once every work has its last change and the window is past: git then dies of
+    # SIGPIPE (141), which pipefail would turn into a failed build
+    { git -C "$ROOT" -c core.quotepath=off log --relative --date=short --name-only \
+      --format='@@C@@%h%x09%cd%x09%s%n%(trailers:only,unfold)' -- . 2>/dev/null || true; } \
       | awk -v cutoff="$CUTOFF" -v works="$WORKLIST" -v tws="$TWORDS" "$GIT_AWK"
   fi
 } | jq -n -R \
