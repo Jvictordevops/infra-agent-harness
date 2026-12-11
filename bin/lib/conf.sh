@@ -8,6 +8,7 @@
 #   conf_modules "$repo_root"          # active optional modules, one per line (IAH_MODULES > .harness.conf)
 #   conf_modules_raw "$repo_root"      # the same, names as written (no alias mapping)
 #   conf_denylist "$repo_root"         # path of the private denylist, or empty (IAH_DENYLIST > denylist= in .harness.conf)
+#   conf_owner "$repo_root"           # name the repo owner uses in waiting markers (IAH_OWNER > owner= in .harness.conf)
 
 # conf_get <repo root> <key> -> value (empty when the file or the key is missing)
 conf_get() {
@@ -50,6 +51,14 @@ conf_denylist() {
   [ -n "$d" ] || d="$(conf_get "${1:-}" denylist)"
   [ -n "$d" ] || return 0
   case "$d" in /*) printf '%s' "$d" ;; *) printf '%s/%s' "${1:-.}" "$d" ;; esac
+}
+
+# conf_owner [repo root] -> the name the repository owner uses in ROADMAP waiting markers (`⇢ <who>`), or empty.
+# IAH_OWNER wins; else "owner=<who>" in .harness.conf. One token: letters, digits, "-", "_".
+conf_owner() {
+  local o="${IAH_OWNER:-}"
+  [ -n "$o" ] || o="$(conf_get "${1:-}" owner)"
+  printf '%s' "$o"
 }
 
 # plugin_mode -> exit 0 when the harness is installed as a Claude Code plugin on this machine

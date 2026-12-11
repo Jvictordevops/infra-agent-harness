@@ -61,6 +61,7 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 - Tasks hang from objectives: `1.1`, `1.2`… (and `1.2.1` under a sub-objective, three levels at most). Ids are stable: never reused, never renumbered. Every id has a short name and goes with it in prose: `1.3 (key script)`, never `#3`.
 - One item = one task: `- **1.3** <short name>. <1-2 lines> → [record]`.
 - **States:** open; in progress `- **1.3** [~] …` (mark it, and list it in README `In progress`, *before* starting); done `- ~~**1.3** …~~ → [record]` (struck, never deleted).
+- **Waiting:** ` ⇢ <who>` at the end of an open task line (a person, a team or the executor word), optionally ` ⇢ <who> (YYYY-MM-DD)` with the absolute expected date (never "Monday"); one per line; drop it when the task is done. `owner=<who>` in `.harness.conf` is the name you use in markers.
 
 ## 5. Lifecycle
 
@@ -73,6 +74,6 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 ## 6. What `check-work` enforces in light
 
 - **Errors:** layout and names, frontmatter, record and revision names, append-only records (only `WIP → done` renames and banners pointing to existing records), new files under `prompts/`, ROADMAP open items without an id, duplicate ids.
-- **Warnings** (errors in full): the rest of the numbering rules (declared objectives, depth per objective, reused ids, `Next steps` present in the current revision, standard sections only) and README length over 150 lines; plus new records without a `**Task:**` line and `[~]` items missing from README `In progress`.
+- **Warnings** (errors in full): the rest of the numbering rules (declared objectives, depth per objective, reused ids, `Next steps` present in the current revision, standard sections only) and README length over 150 lines; plus new records without a `**Task:**` line and `[~]` items missing from README `In progress`. Malformed waiting markers (bad `<who>`, bad or impossible date, two on a line, one on a struck task) also warn.
 
 Switch to `full` when several people or agents share works and you want the numbering to block commits instead of warning.

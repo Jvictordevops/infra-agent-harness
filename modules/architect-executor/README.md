@@ -46,7 +46,7 @@ In the current ROADMAP revision a delegated task is an in-progress item with the
 - **2.3** [~] Inventory of the node groups. Read-only, list sizes and versions. ⇢ executor → [brief](../RECORD/2030-01-02.brief-node-groups.done.md)
 ```
 
-The word is the vocabulary key `VOC_EXECUTOR` of the repo language (`executor` in `en`, `ejecutor` in `es`). After review the architect strikes the item and removes the marker.
+The word is the vocabulary key `VOC_EXECUTOR` of the repo language (`executor` in `en`, `ejecutor` in `es`). After review the architect strikes the item and removes the marker. The marker may carry an expected date, `⇢ executor (2030-03-14)` (absolute ISO date); it generalizes to any person or team (`⇢ alice`, see `docs/method-full.md` §7.2).
 
 ## A delegated task, step by step
 
