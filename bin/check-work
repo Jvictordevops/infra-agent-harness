@@ -13,7 +13,8 @@
 # Numbering is checked in works with status active|paused and without 'numbering: legacy';
 # legacy ones only get a WARN, closed|dropped are skipped.
 # Same works: WARN for '[~]' (in progress) items missing from README '## In progress', or on
-# struck / Blocked items.
+# struck / Blocked items, and for waiting markers "⇢ <who> (YYYY-MM-DD)" that are malformed (bad who,
+# bad or impossible date, more than one per line, or on a struck item).
 # Method (.harness.conf 'method=light|full', IAH_METHOD overrides; default light, invalid -> full):
 # in light, numbering messages (check_numbering) and a README over 150 lines are WARN instead of
 # ERROR, except duplicate ids; everything else stays ERROR.
@@ -238,6 +239,62 @@ BEGIN {
 }
 AWK_EOF
 
+# Waiting marker "⇢ <who> (YYYY-MM-DD)" on task lines of the current ROADMAP revision. Warnings only.
+# <who>: one token of letters (accented too), digits, "-" and "_"; the date is optional and must be a real
+# ISO date. At most one marker per line; none on a struck (done) line. Plain awk, byte-wise: non-ASCII
+# bytes count as letters, except the arrows and dashes tested below. Text in `code spans` is ignored. Output: W|msg
+read -r -d '' WAITING_AWK <<'AWK_EOF'
+function leap(y) { return (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) }
+function realdate(d,   y, m, dd, dim) {
+  y = substr(d, 1, 4) + 0; m = substr(d, 6, 2) + 0; dd = substr(d, 9, 2) + 0
+  if (m < 1 || m > 12) return 0
+  dim = substr("312831303130313130313031", (m - 1) * 2 + 1, 2) + 0
+  if (m == 2 && leap(y)) dim = 29
+  return (dd >= 1 && dd <= dim)
+}
+function badwho(t) {
+  if (t == "") return 1
+  if (t ~ /[^A-Za-z0-9_-]/) {
+    u = t; gsub(/[A-Za-z0-9_-]/, "", u)
+    if (u ~ /[]!"#$%&'()*+,.\/:;<=>?@\\^`{|}~[]/) return 1   # ASCII punctuation
+    if (index(t, "→") || index(t, "⇢") || index(t, "—") || index(t, "–") || index(t, "…")) return 1
+  }
+  return 0
+}
+/^## / { h = $0; sub(/[ \t\r]+$/, "", h); sec = substr(h, 4); next }
+/^- / && index($0, "⇢") {
+  line = $0; gsub(/`[^`]*`/, "", line)   # a marker quoted in a code span is text, not a marker
+  if (!index(line, "⇢")) next
+  struck = (substr(line, 1, 4) == "- ~~")
+  if (!struck && sec != "Carried" && sec != "New" && sec != "Blocked") next
+  rest = substr(line, 3); sub(/^~~/, "", rest)
+  if (match(rest, /^\*\*[^*]+\*\*/)) id = substr(rest, 3, RLENGTH - 4); else id = "?"
+  where = "line " NR ": task " id ": "
+  if (struck) { print "W|" where "'⇢' marker on a struck (done) task: drop it when the task is done"; next }
+  s = line; n = 0
+  while ((p = index(s, "⇢")) > 0) {
+    n++; s = substr(s, p + length("⇢"))
+    t = s; sub(/^[ \t]+/, "", t)
+    d = ""; hasd = 0
+    sub(/[ \t].*$/, "", t)   # first token only
+    {
+      who = t; after = s; sub(/^[ \t]+/, "", after); after = substr(after, length(who) + 1)
+      if (badwho(who)) print "W|" where "'⇢' must be followed by one <who> (letters, digits, '-' or '_'): '" substr(s, 1, 20) "'"
+      else if (match(after, /^[ \t]*\(/)) {
+        d = substr(after, RLENGTH + 1); q = index(d, ")")
+        if (q == 0) print "W|" where "waiting date after '⇢ " who "' has no closing ')'"
+        else {
+          d = substr(d, 1, q - 1); gsub(/^[ \t]+|[ \t]+$/, "", d)
+          if (d !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) print "W|" where "waiting date '(" d ")' is not YYYY-MM-DD (write the absolute date, never 'Monday' or 'tomorrow')"
+          else if (!realdate(d)) print "W|" where "waiting date '" d "' is not a real calendar date"
+        }
+      }
+    }
+  }
+  if (n > 1) print "W|" where "more than one '⇢' marker (" n "); at most one per task line"
+}
+AWK_EOF
+
 # Numbering checks for one work.
 check_numbering() {
   local dir="$1" r="$2"
@@ -284,6 +341,9 @@ check_numbering() {
   while IFS= read -r out; do
     warn "$r/ROADMAP/$latest" "${out#*|}"
   done < <(awk -v ip="$ipsec" "$INPROGRESS_AWK" "$rf")
+  while IFS= read -r out; do
+    warn "$r/ROADMAP/$latest" "${out#*|}"
+  done < <(awk "$WAITING_AWK" "$rf")
 }
 
 # True when the work is subject to numbering rules: active|paused and not 'numbering: legacy'.

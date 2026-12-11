@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- Waiting marker in ROADMAP task lines: ` ⇢ <who>`, optionally ` ⇢ <who> (YYYY-MM-DD)` (a person, a team or the executor word; the date is always absolute). `check-work` warns (never errors) about a `⇢` without a valid `<who>`, a date that is not `YYYY-MM-DD` or not a real calendar date, more than one marker on a line, and a marker on a struck task. New optional key `owner=<who>` in `.harness.conf` (`IAH_OWNER` overrides; reader `conf_owner` in `bin/lib/conf.sh`) names the repository owner in markers. The `close-task`, `role` and `new-project` skills write and drop the marker; method docs and the ROADMAP template describe it.
+
 ## [0.3.0] - 2026-12-11
 
 This release adds Copilot CLI: `copilot plugin install Jvictordevops/infra-agent-harness` gives Copilot the three guards and the skills, as Claude Code has them (tested on macOS with Copilot CLI 1.0.124). It also adds a read-only AWS session for the agent (`bin/aws-scoped`, tested on a real account) and moves `credential-guard` entirely onto the common command parser.

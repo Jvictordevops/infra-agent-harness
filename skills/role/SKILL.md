@@ -23,11 +23,11 @@ Writes README, ROADMAP, briefs and decisions.
 - **Delegate** ("delegate N.M"):
   1. If `evidence` is active and the README has no `evidence_store:` → `"${CLAUDE_PLUGIN_ROOT}/modules/evidence/bin/evidence" init <work>` (marks the work for evidence sharing).
   2. Brief `RECORD/<date>.brief-<slug>.done.md` from `render-template record`: the `<Task>: <id> <short name>` line; under `## <Proposal / Result>`: what to do, constraints (read-only, allowed commands, accounts and environments), which evidence to bring back (what, format, how to filter it) and when it is done; under `## <Open>`: what will be decided with the result.
-  3. Current ROADMAP revision: `- **N.M** [~] <short name>. <1-2 lines> ⇢ <executor word> → [brief]`, where the executor word is `VOC_EXECUTOR` of the repo language (`executor` in `en`, `ejecutor` in `es`). Add it to README `## In progress`.
+  3. Current ROADMAP revision: `- **N.M** [~] <short name>. <1-2 lines> ⇢ <executor word> → [brief]`, where the executor word is `VOC_EXECUTOR` of the repo language (`executor` in `en`, `ejecutor` in `es`). Add it to README `## In progress`. Optional expected date: `⇢ <executor word> (YYYY-MM-DD)`, always absolute.
   4. `check-work --changed <work>`, commit (id + short name in the message), push.
   5. Say: "Delegated N.M <name>. In the other session: 'you are the executor of <work>'".
 - **Review** ("what has the executor done?"): items with the executor marker that have a new record with the same `<Task>:` id. For each one, read the record **and the evidence it cites** (if there is none, the key data in `## <Facts>` is all there is: say so); check that the facts match the evidence, that it covers the brief and what `<Confidence>:` it gives. Then: summarize → propose → wait for OK.
-  - With OK: strike the item (no `[~]`, no executor marker), remove it from `In progress`, update the next steps; commit and push.
+  - With OK: strike the item (no `[~]`, no `⇢` marker), remove it from `In progress`, update the next steps; commit and push.
   - If something is missing: a new brief that links the previous one; the task stays delegated.
 - **Close the work** ("let's close the work"):
   1. Self-contained records (`docs/method-full.md` §6): if a record links evidence without writing the key data in `## <Facts>`, write a summary record with that data.
