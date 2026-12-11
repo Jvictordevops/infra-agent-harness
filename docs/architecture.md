@@ -273,13 +273,23 @@ For each setting the first of these wins:
 - Per machine, not per repo: `~/.config/infra-agent-harness/evidence.conf` (`IAH_EVIDENCE_CONF` changes the path), read only by the evidence module.
 - `.harness.conf` and the locale files are read as data; nothing in them is executed.
 
-## 10. Board data (bin/board)
+## 10. Board (bin/board)
 
-`bin/board --json` is the collector of a local dashboard of the works repository. It is a read-only mirror:
+`bin/board` builds a local dashboard of the works repository: a static HTML page (default) or its JSON data (`--json`). It is a read-only mirror:
 
 - Reads: `README.md`, the current `ROADMAP/<date>.md`, `RECORD/*.md` and `LESSONS.md` of every `work/<context>/<id>/`, one `git log` pass (last change per work, commits of the last 30 days with their `Task:`/`Tarea:` trailers) and the output of the `check-work` next to it. It writes nothing in the works repo and sends nothing out of the machine; it needs only bash, `jq`, `awk` and `git` (without git, or without commits, the last change comes from the frontmatter `updated`).
 - Parses the README sections and the ROADMAP with one `awk` run over all the files and builds the JSON with `jq`, never by pasting text into JSON. The shape is `schema: 1`; unknown or missing things are `null` or empty, never an error.
+- Data fields worth knowing: every item under the ROADMAP `Dropped` section has `state: "dropped"` (struck or not, never a waiting marker); `roadmap.tasks[].state` is `open|doing|done|dropped`; `dormant_days` (15) is the threshold the page applies to `days_idle`; `executor_word` and `owner` let the page tell "waiting for me" from "waiting for the executor" from "waiting for others".
 - Cost: about 0.1 s for 45 works on a synthetic repo, 0.6 s for a real repo of 43 works and 1100 records; `check-work` (about 9 s for 45 works) is skipped with `--no-check`.
+
+### The page
+
+- **One file, nothing else.** `assets/board/board.html` (HTML, inline CSS and inline JS) with the JSON inside `<script type="application/json" id="board-data">`. No server, no CDN, no npm, no fonts or images; building it needs only bash, `jq` and `awk`. The data is escaped so it can never close the tag: `</` becomes `<\/`, `<!--` and `<script` lose their `<`, and U+2028/2029 are written as escapes.
+- **Where.** `${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/index.html`, or `--out FILE`. The directory is created with mode 700 and the file is 600 (`umask 077`); the file is written to a temporary name in the same directory and moved into place, so a reader never sees half a page. `--open` opens it (WSL: `explorer.exe` with the `wslpath -w` path; macOS: `open`; else `xdg-open`) and never fails if nothing can. `--no-check` skips the `check-work` pass; it is on by default because the Inconsistencies list uses it (9-18 s on a big repo).
+- **CSP.** A `<meta>` policy: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'`. Because inline script is allowed, the JS never puts data into markup: it builds the DOM with `createElement` and `textContent` only. Links inside task texts are shown as their label.
+- **Screens** (hash routes): `#hoy` (default: Your turn, Results to review, Delegated with no answer, Waiting for others, Sleeping, Inconsistencies; each row has a button that copies a phrase for the assistant), `#cartera` (all works by context, with filters and sorting), `#w/<path>` (one work: objectives with progress, open tasks, records, phrase to resume, README path) and `#semana` (last 7 days, plus an export in plain words without ids or paths). The text follows `language` from `.harness.conf` (`es` or `en`).
+- **Reload.** The Reload button, and every 60 s while the tab is visible (and nobody is typing in a field), run `location.reload()`; the route is in `location.hash` and the scroll position in `sessionStorage`, so the screen stays. (`<meta http-equiv=refresh>` does not work when the page is opened from a `\\wsl.localhost` share, JS does.) Reloading re-reads the file: run `bin/board` again to refresh the data; the header shows when it was generated.
+- **Logic and tests.** The JS keeps the view models as pure functions of `(data, today)` and a thin render layer; `tests/board-js.sh` runs the pure part under `node` when it is installed (a test-only tool; the page and `bin/board` never need it).
 
 ## 11. What it does not protect against
 

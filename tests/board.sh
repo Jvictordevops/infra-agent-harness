@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/board --json (read-only collector of the works repository), in a throwaway repository.
+# Tests for bin/board (read-only collector and static HTML page of the works repository), in a throwaway repository.
 # Checks are strings evaluated by check(): single quotes and variables used only there are intended.
 # shellcheck disable=SC2016,SC2034
 set -uo pipefail
@@ -146,7 +146,7 @@ check "waiting: marker in a code span is none" '[ "$(T 2.2 ".waiting|tostring")"
 check "waiting: invalid who -> null"  '[ "$(T 2.4 ".waiting|tostring")" = null ]'
 check "waiting: Blocked section"     '[ "$(T 2.5 "[.section,.waiting.who,.waiting.date]|join(\",\")")" = "Blocked,bob,2030-02-03" ]'
 check "waiting: done task has none"  '[ "$(T 1.1 ".waiting|tostring")" = null ]'
-check "tasks: Dropped keeps its section" '[ "$(T 2.6 "[.section,.state]|join(\",\")")" = "Dropped,done" ] && [ "$(T 2.7 "[.section,.state,(.waiting|tostring)]|join(\",\")")" = "Dropped,open,null" ]'
+check "tasks: Dropped keeps its section" '[ "$(T 2.6 "[.section,.state]|join(\",\")")" = "Dropped,dropped" ] && [ "$(T 2.7 "[.section,.state,(.waiting|tostring)]|join(\",\")")" = "Dropped,dropped,null" ]'
 check "tasks: nine in the revision" '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.tasks|length")" = 9 ]'
 R2() { J ".works[]|select(.slug==\"demo\")|.records[]|select(.slug==\"$1\")|$2"; }
 check "records: WIP with task line"  '[ "$(R2 inventory "[.file,.date,.state,.title,.task]|join(\",\")")" = "RECORD/2030-01-10.inventory.WIP.md,2030-01-10,WIP,Cluster inventory,1.2" ]'
@@ -178,8 +178,9 @@ sed -i.bak '/^language=/d' "$R/.harness.conf" && rm -f "$R/.harness.conf.bak"
 # ---- read-only, usage, resolution ----------------------------------------------------------
 before="$(snap "$R")"; board >/dev/null; after="$(snap "$R")"
 check "read-only: nothing written in the repo" '[ "$before" = "$after" ]'
-check "usage: no arguments -> exit 2"  '(cd "$R" && "$ROOT/bin/board" >/dev/null 2>&1; [ $? = 2 ])'
-check "usage: --help -> exit 0"        '(cd "$R" && "$ROOT/bin/board" --help 2>&1 | grep -q "^usage: board --json")'
+check "usage: unknown option -> exit 2"  '(cd "$R" && "$ROOT/bin/board" --nope >/dev/null 2>&1; [ $? = 2 ])'
+check "usage: --out needs a value -> exit 2" '(cd "$R" && "$ROOT/bin/board" --out >/dev/null 2>&1; [ $? = 2 ])'
+check "usage: --help -> exit 0"        '(cd "$R" && "$ROOT/bin/board" --help 2>&1 | grep -q "^usage: board ")'
 check "IAH_REPO resolves the repo"     '[ "$(cd "$TMP" && IAH_REPO="$R" "$ROOT/bin/board" --json | jq -r .repo.name)" = repo ]'
 check "cwd resolves the repo"          '[ "$(cd "$W/RECORD" && "$ROOT/bin/board" --json | jq -r .repo.name)" = repo ]'
 E="$TMP/empty"; mkdir -p "$E"
@@ -187,5 +188,42 @@ check "empty folder: valid, no works"  '[ "$(IAH_REPO="$E" "$ROOT/bin/board" --j
 check "git failing is not fatal"       '(cd "$R" && PATH="$TMP/nogit:$PATH" "$ROOT/bin/board" --json | jq -e . >/dev/null)'
 check "--no-check: check is empty"      '[ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -e ".check|length")" = 0 ]'
 check "board survives check-work errors" '(printf "x\n" > "$R/work/acme/2030-01-02.demo/stray-file.md"; board | jq -e ".check|map(select(.level==\"ERROR\"))|length>0" >/dev/null)'
+
+# ---- the HTML page ---------------------------------------------------------------------------
+export XDG_STATE_HOME="$TMP/state"
+D="$XDG_STATE_HOME/infra-agent-harness/board"; H="$D/index.html"
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+page() { (cd "$R" && "$ROOT/bin/board" --no-check "$@" 2>/dev/null); }
+json_of() { sed -n '/<script type="application\/json" id="board-data">/,/<\/script>/p' "$1" | sed '1d;$d'; }
+# a work whose title tries to close the script tag, plus the two JS line separators
+mkdir -p "$R/work/acme/2030-01-09.xss"
+printf -- '---\nstatus: active\n---\n# </script><script>alert(1)</script> <!-- x \xe2\x80\xa8 y \xe2\x80\xa9 z\n' > "$R/work/acme/2030-01-09.xss/README.md"
+check "page: default path is printed and written" '[ "$(page)" = "$H" ] && [ -s "$H" ]'
+check "page: dir 700, file 600"       '[ "$(mode "$D")" = 700 ] && [ "$(mode "$H")" = 600 ] && [ "$(mode "$XDG_STATE_HOME/infra-agent-harness")" = 700 ]'
+check "page: no temp files left"      '[ "$(ls -A "$D" | wc -l)" = 1 ]'
+check "page: data is valid JSON, same as --json" '[ "$(json_of "$H" | jq -S -c "del(.generated_at)")" = "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -S -c "del(.generated_at)")" ]'
+check "page: hostile title cannot close the tag" '[ "$(grep -c "</script>" "$H")" = 2 ] && ! grep -q "<script>alert" "$H" && ! grep -q "<!-- x" "$H"'
+check "page: hostile title survives intact in the data" '[ "$(json_of "$H" | jq -r ".works[]|select(.slug==\"xss\")|.title" | cut -c1-41)" = "</script><script>alert(1)</script> <!-- x" ]'
+check "page: U+2028/2029 are escaped"  '! grep -q "$(printf "\xe2\x80\xa8")" "$H" && ! grep -q "$(printf "\xe2\x80\xa9")" "$H"'
+check "page: CSP meta present"         'grep -q "http-equiv=\"Content-Security-Policy\" content=\"default-src '"'"'none'"'"'; style-src '"'"'unsafe-inline'"'"'; script-src '"'"'unsafe-inline'"'"'; img-src data:; base-uri '"'"'none'"'"'; form-action '"'"'none'"'"'\"" "$H"'
+check "template: no http(s) URLs"      '! grep -Eq "https?://" "$ROOT/assets/board/board.html"'
+check "template: no dangerous DOM sinks" '! grep -Eq "innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function" "$ROOT/assets/board/board.html"'
+check "template: JS reload and visibility" 'grep -q "setTimeout\|setInterval" "$ROOT/assets/board/board.html" && grep -q "visibilityState" "$ROOT/assets/board/board.html" && ! grep -qi "http-equiv=.refresh" "$ROOT/assets/board/board.html"'
+echo OLD > "$H"; chmod 644 "$H"
+check "page: rewrite replaces the old file, mode back to 600" 'page >/dev/null && ! grep -q OLD "$H" && [ "$(mode "$H")" = 600 ]'
+check "page: read-only on the works repo" 'b2="$(snap "$R")"; page >/dev/null; [ "$b2" = "$(snap "$R")" ]'
+O="$TMP/other/dir/page.html"
+check "--out: writes there and prints it" '[ "$(page --out "$O")" = "$O" ] && [ -s "$O" ] && [ "$(mode "$O")" = 600 ] && [ "$(mode "$TMP/other/dir")" = 700 ]'
+check "--out: nothing new in the default dir" '[ "$(ls -A "$D" | wc -l)" = 1 ]'
+check "--json still prints JSON, writes no page" 'rm -f "$O"; [ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -r .schema)" = 1 ] && [ ! -e "$O" ]'
+check "check pass is on by default"    '(cd "$R" && "$ROOT/bin/board" --out "$TMP/c.html" >/dev/null 2>&1; json_of "$TMP/c.html" | jq -e ".check|length>0" >/dev/null)'
+# --open with stub openers that fail: never fails; and with none at all
+mkdir -p "$TMP/stubs"
+for s in explorer.exe open xdg-open; do printf '#!/bin/sh\necho "$@" >> "%s/opened"\nexit 1\n' "$TMP" > "$TMP/stubs/$s"; chmod +x "$TMP/stubs/$s"; done
+printf '#!/bin/sh\necho "C:\\\\fake"\n' > "$TMP/stubs/wslpath"; chmod +x "$TMP/stubs/wslpath"
+check "--open: failing opener is not an error" '(cd "$R" && PATH="$TMP/stubs:$PATH" "$ROOT/bin/board" --no-check --open --out "$TMP/o.html" >/dev/null 2>&1; [ $? = 0 ]) && [ -s "$TMP/opened" ]'
+mkdir -p "$TMP/min"
+for c in bash jq awk git date sed grep head tail cat cut mktemp mkdir chmod mv rm dirname basename readlink uname tr sort printf ls wc; do p="$(command -v "$c" 2>/dev/null)"; [ -n "$p" ] && ln -sf "$p" "$TMP/min/$c"; done
+check "--open: no opener at all is not an error" '(cd "$R" && PATH="$TMP/min" "$(command -v bash)" "$ROOT/bin/board" --no-check --open --out "$TMP/n.html" >/dev/null 2>&1; [ $? = 0 ]) && [ -s "$TMP/n.html" ]'
 
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi

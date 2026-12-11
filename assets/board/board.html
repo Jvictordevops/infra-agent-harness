@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Board</title>
+<style>
+:root {
+  --bg: #fbfbfa; --fg: #1d2127; --muted: #5b6470; --card: #ffffff; --line: #d6dae0;
+  --accent: #1b5fc1; --accent-fg: #ffffff; --bad: #a3231d; --warn: #8a5300; --ok: #1d6b34;
+  --bad-bg: #fde8e6; --warn-bg: #fff1d6; --ok-bg: #e2f4e7; --info-bg: #e6eefb; --focus: #ff8a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b; --fg: #e6e9ee; --muted: #9aa4b1; --card: #1c2025; --line: #343a43;
+    --accent: #7db0ff; --accent-fg: #0d1117; --bad: #ff9a92; --warn: #f4c26b; --ok: #7fd49a;
+    --bad-bg: #3a1d1b; --warn-bg: #382a10; --ok-bg: #16301e; --info-bg: #1b2a44; --focus: #ffb347;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+header.top { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+header.top h1 { font-size: 17px; margin: 0; }
+header.top .meta { color: var(--muted); font-size: 13px; }
+nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+nav.tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--fg); border: 1px solid transparent; }
+nav.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+h2 { font-size: 19px; margin: 8px 0 12px; }
+h3 { font-size: 16px; margin: 18px 0 8px; }
+button, select, input[type=text] { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 2px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.summary button { text-align: left; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.summary .n { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.summary .l { color: var(--muted); font-size: 13px; }
+.summary .zero .n { color: var(--ok); }
+details.sec { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+details.sec > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; list-style: none; display: flex; gap: 8px; align-items: center; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before { content: "\25B8"; color: var(--muted); }
+details.sec[open] > summary::before { content: "\25BE"; }
+details.sec > .body { padding: 0 14px 12px; }
+.count { background: var(--info-bg); border-radius: 10px; padding: 0 8px; font-size: 13px; font-weight: 600; }
+.empty { color: var(--ok); padding: 4px 0; }
+.empty::before { content: "\2713  "; }
+ul.rows { list-style: none; margin: 0; padding: 0; }
+ul.rows > li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--line); }
+ul.rows > li:first-child { border-top: 0; }
+ul.rows .grow { flex: 1 1 320px; min-width: 0; }
+.id { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--info-bg); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--info-bg); border-radius: 4px; padding: 0 4px; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 0 6px; border: 1px solid currentColor; white-space: nowrap; }
+.b-bad { color: var(--bad); background: var(--bad-bg); }
+.b-warn { color: var(--warn); background: var(--warn-bg); }
+.b-ok { color: var(--ok); background: var(--ok-bg); }
+.b-info { color: var(--fg); background: var(--info-bg); border-color: var(--line); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.who { margin: 12px 0 4px; font-weight: 600; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.toolbar label { display: flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; }
+caption { text-align: left; font-weight: 700; padding: 8px 4px; }
+th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; border-top: 0; }
+td.num { text-align: right; white-space: nowrap; }
+td.clip { max-width: 280px; overflow-wrap: anywhere; }
+.bar { display: inline-block; width: 140px; height: 10px; background: var(--info-bg); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; vertical-align: middle; }
+.bar > span { display: block; height: 100%; background: var(--ok); }
+.pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-size: 14px; }
+.hidden { display: none; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 16px; }
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="main" tabindex="-1"></main>
+<footer id="foot"></footer>
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<noscript>This page needs JavaScript to show the data.</noscript>
+<script type="application/json" id="board-data">
+__BOARD_DATA__
+</script>
+<script id="board-app">
+'use strict';
+var Board = (function () {
+  // ---------------------------------------------------------------- strings
+  var I18N = {
+    en: {
+      title: 'Board', nav_hoy: 'Today', nav_cartera: 'Portfolio', nav_semana: 'Week',
+      generated: 'generated', commit: 'commit', owner: 'owner', reload: 'Reload',
+      stale: 'This page is old: run bin/board again.',
+      copy: 'Copy phrase', copied: 'Copied', copy_fail: 'Could not copy: select the text and copy it by hand.',
+      copy_path: 'Copy path',
+      s_teToca: 'Your turn', s_resultados: 'Results to review', s_delegado: 'Delegated, no answer yet',
+      s_esperando: 'Waiting for others', s_dormidos: 'Sleeping', s_incoherencias: 'Inconsistencies',
+      e_teToca: 'Nothing pending for you.', e_resultados: 'No results waiting for review.',
+      e_delegado: 'Nothing delegated without an answer.', e_esperando: 'Nobody is keeping you waiting.',
+      e_dormidos: 'No work is sleeping.', e_incoherencias: 'Everything is consistent.',
+      sleep_q: 'Keep going, pause or close?', idle: 'idle', days: 'days', day: 'day',
+      undated: 'No date', waiting_on: 'waiting for', brief_since: 'brief sent',
+      level_ERROR: 'ERROR', level_WARN: 'WARN',
+      closed_doing: 'This closed work still has tasks in progress.',
+      today: 'today', tomorrow: 'tomorrow', in_days: 'in {n} days', overdue1: 'overdue 1 day', overdue: 'overdue {n} days',
+      ago1: '1 day ago', ago: '{n} days ago',
+      all_ctx: 'All contexts', context: 'Context', status: 'Status', search: 'Search', sort: 'Sort',
+      sort_idle: 'Days idle', sort_date: 'Created', sort_asc: 'Ascending', sort_desc: 'Descending',
+      st_live: 'Active and paused', st_all: 'All', st_active: 'Active', st_paused: 'Paused', st_closed: 'Closed or dropped',
+      c_title: 'Work', c_type: 'Type', c_status: 'Status', c_idle: 'Days idle', c_inprog: 'In progress',
+      c_next: 'Next step', c_tickets: 'Tickets', none: 'Nothing here.', works_n: '{n} works',
+      back: 'Back to portfolio', goal: 'Goal', status_text: 'Status', objectives: 'Objectives',
+      in_progress: 'In progress', open_tasks: 'Open tasks', records: 'Records', lessons: 'Lessons',
+      lessons_in: 'lessons in LESSONS.md', resume: 'Phrase to resume', readme: 'README path',
+      no_open: 'No open tasks.', no_records: 'No records yet.', no_objs: 'No objectives listed.',
+      no_inprog: 'Nothing in progress.', other_obj: 'Other', wip: 'WIP', task: 'task',
+      not_found: 'This work is not in the data.', done_of: '{d} of {t} done',
+      w_title: 'Last 7 days', w_done: 'Tasks done', w_records: 'Records', w_decisions: 'Decisions',
+      w_empty: 'No activity in the last 7 days.', w_export: 'Export in plain words', w_head: 'Summary of the week',
+      w_doc: 'Documented', w_dec: 'Decisions', w_doneplain: 'Done',
+      data_error: 'The data inside this page could not be read.',
+      ph_continue: "let's continue with {slug}, task {id} {name}",
+      ph_review: 'you are the architect, review {slug}',
+      ph_resume: "let's continue with {slug}",
+      dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+      dateFmt: function (dow, d, m, mon) { return dow + ' ' + d + ' ' + mon; }
+    },
+    es: {
+      title: 'Tablero', nav_hoy: 'Hoy', nav_cartera: 'Cartera', nav_semana: 'Semana',
+      generated: 'generado', commit: 'commit', owner: 'responsable', reload: 'Recargar',
+      stale: 'Esta página es antigua: vuelve a lanzar bin/board.',
+      copy: 'Copiar frase', copied: 'Copiado', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
+      copy_path: 'Copiar ruta',
+      s_teToca: 'Te toca', s_resultados: 'Resultados por revisar', s_delegado: 'Delegado sin respuesta',
+      s_esperando: 'Esperando a otros', s_dormidos: 'Dormidos', s_incoherencias: 'Incoherencias',
+      e_teToca: 'Nada pendiente para ti.', e_resultados: 'Ningún resultado por revisar.',
+      e_delegado: 'Nada delegado sin respuesta.', e_esperando: 'Nadie te hace esperar.',
+      e_dormidos: 'Ningún trabajo dormido.', e_incoherencias: 'Todo es coherente.',
+      sleep_q: '¿Seguir, pausar o cerrar?', idle: 'parado', days: 'días', day: 'día',
+      undated: 'Sin fecha', waiting_on: 'esperando a', brief_since: 'encargo enviado',
+      level_ERROR: 'ERROR', level_WARN: 'AVISO',
+      closed_doing: 'Este trabajo cerrado aún tiene tareas en curso.',
+      today: 'hoy', tomorrow: 'mañana', in_days: 'en {n} días', overdue1: 'atrasada 1 día', overdue: 'atrasada {n} días',
+      ago1: 'hace 1 día', ago: 'hace {n} días',
+      all_ctx: 'Todos los contextos', context: 'Contexto', status: 'Estado', search: 'Buscar', sort: 'Orden',
+      sort_idle: 'Días parado', sort_date: 'Creado', sort_asc: 'Ascendente', sort_desc: 'Descendente',
+      st_live: 'Activos y pausados', st_all: 'Todos', st_active: 'Activos', st_paused: 'Pausados', st_closed: 'Cerrados o descartados',
+      c_title: 'Trabajo', c_type: 'Tipo', c_status: 'Estado', c_idle: 'Días parado', c_inprog: 'En curso',
+      c_next: 'Siguiente paso', c_tickets: 'Tickets', none: 'Nada por aquí.', works_n: '{n} trabajos',
+      back: 'Volver a la cartera', goal: 'Objetivo', status_text: 'Estado', objectives: 'Objetivos',
+      in_progress: 'En curso', open_tasks: 'Tareas abiertas', records: 'Registros', lessons: 'Lecciones',
+      lessons_in: 'lecciones en LESSONS.md', resume: 'Frase para retomar', readme: 'Ruta del README',
+      no_open: 'Sin tareas abiertas.', no_records: 'Aún no hay registros.', no_objs: 'Sin objetivos listados.',
+      no_inprog: 'Nada en curso.', other_obj: 'Otros', wip: 'En curso (WIP)', task: 'tarea',
+      not_found: 'Este trabajo no está en los datos.', done_of: '{d} de {t} hechas',
+      w_title: 'Últimos 7 días', w_done: 'Tareas hechas', w_records: 'Registros', w_decisions: 'Decisiones',
+      w_empty: 'Sin actividad en los últimos 7 días.', w_export: 'Exportar en palabras sencillas', w_head: 'Resumen de la semana',
+      w_doc: 'Documentado', w_dec: 'Decisiones', w_doneplain: 'Hecho',
+      data_error: 'No se pudieron leer los datos de esta página.',
+      ph_continue: 'seguimos con {slug}, tarea {id} {name}',
+      ph_review: 'eres el arquitecto, revisa {slug}',
+      ph_resume: 'seguimos con {slug}',
+      dow: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
+      months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+      dateFmt: function (dow, d, m) { return dow + ' ' + d + '-' + m; }
+    }
+  };
+  function T(lang) { return I18N[lang] || I18N.en; }
+  function fill(s, o) { return s.replace(/\{(\w+)\}/g, function (_, k) { return o[k] === undefined ? '' : String(o[k]); }); }
+
+  // ---------------------------------------------------------------- dates (ISO strings in, days out)
+  function dnum(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : null;
+  }
+  function diff(a, b) { var x = dnum(a), y = dnum(b); return x === null || y === null ? null : y - x; }   // b - a, in days
+  function addDays(iso, n) {
+    var x = dnum(iso); if (x === null) return null;
+    var d = new Date((x + n) * 864e5);
+    return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+  }
+  function dayLabel(iso, lang) {
+    var x = dnum(iso); if (x === null) return '';
+    var t = T(lang), d = new Date(x * 864e5);
+    return t.dateFmt(t.dow[d.getUTCDay()], ('0' + d.getUTCDate()).slice(-2), ('0' + (d.getUTCMonth() + 1)).slice(-2), t.months[d.getUTCMonth()]);
+  }
+  // kind "due": future is "in N days", past is "overdue N days"; kind "past": "N days ago"
+  function friendly(iso, today, lang, kind) {
+    var n = diff(today, iso), t = T(lang);
+    if (n === null) return { label: '', rel: '', delta: null };
+    var rel;
+    if (n === 0) rel = t.today;
+    else if (kind === 'past') rel = n < 0 ? (n === -1 ? t.ago1 : fill(t.ago, { n: -n })) : fill(t.in_days, { n: n });
+    else if (n > 0) rel = n === 1 ? t.tomorrow : fill(t.in_days, { n: n });
+    else rel = n === -1 ? t.overdue1 : fill(t.overdue, { n: -n });
+    return { label: dayLabel(iso, lang), rel: rel, delta: n, text: dayLabel(iso, lang) + ' · ' + rel };
+  }
+
+  // ---------------------------------------------------------------- text helpers
+  function stripMd(s) {
+    return String(s == null ? '' : s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*([^*]*)\*\*/g, '$1').replace(/`([^`]*)`/g, '$1').replace(/~~/g, '');
+  }
+  // tiny markdown subset -> tokens; links keep only their label, nothing is ever turned into a URL
+  function mdTokens(s) {
+    s = String(s == null ? '' : s);
+    var out = [], re = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]*)\]\(([^)]*)\)/g, i = 0, m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > i) out.push({ k: 'text', s: s.slice(i, m.index) });
+      if (m[1] !== undefined) out.push({ k: 'bold', s: m[1] });
+      else if (m[2] !== undefined) out.push({ k: 'code', s: m[2] });
+      else out.push({ k: 'text', s: m[3] });
+      i = m.index + m[0].length;
+    }
+    if (i < s.length) out.push({ k: 'text', s: s.slice(i) });
+    return out;
+  }
+  function plain(s) {   // for the export: no ids, no paths, no markdown
+    return stripMd(s).replace(/\S*\/\S*/g, ' ').replace(/\b\d+(\.\d+)+\b/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
+  }
+  function idParts(id) { return String(id).split('.').map(function (x) { return /^\d+$/.test(x) ? +x : x; }); }
+  function cmpId(a, b) {
+    var x = idParts(a), y = idParts(b), n = Math.max(x.length, y.length);
+    for (var i = 0; i < n; i++) {
+      if (x[i] === undefined) return -1;
+      if (y[i] === undefined) return 1;
+      if (x[i] === y[i]) continue;
+      if (typeof x[i] === 'number' && typeof y[i] === 'number') return x[i] - y[i];
+      return String(x[i]) < String(y[i]) ? -1 : 1;
+    }
+    return 0;
+  }
+  function cmpStr(a, b) { a = String(a || ''); b = String(b || ''); return a < b ? -1 : a > b ? 1 : 0; }
+  function workName(w) { return w.title || w.slug || w.id; }
+
+  // ---------------------------------------------------------------- works and tasks
+  function isLive(w) { return !w.status || w.status === 'active' || w.status === 'paused'; }
+  function isClosed(w) { return w.status === 'closed' || w.status === 'dropped'; }
+  function isOpenTask(t) { return (t.state === 'open' || t.state === 'doing') && t.section !== 'Dropped'; }
+  function tasksOf(w) { return (w.roadmap && w.roadmap.tasks) || []; }
+  function findWork(data, path) { var ws = data.works || []; for (var i = 0; i < ws.length; i++) if (ws[i].path === path) return ws[i]; return null; }
+  function phrase(lang, kind, w, t) {
+    var s = T(lang);
+    if (kind === 'continue') return fill(s.ph_continue, { slug: w.slug, id: t.id, name: t.name });
+    if (kind === 'review') return fill(s.ph_review, { slug: w.slug });
+    return fill(s.ph_resume, { slug: w.slug });
+  }
+  function same(a, b) { return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase(); }
+
+  // ---------------------------------------------------------------- view model: Hoy
+  function viewHoy(data, today) {
+    var lang = data.language, owner = data.owner, exe = data.executor_word, dorm = data.dormant_days || 15;
+    var teToca = [], resultados = [], delegado = [], byWho = {}, dormidos = [], incoh = [];
+    (data.works || []).forEach(function (w) {
+      if (!isLive(w)) return;
+      tasksOf(w).forEach(function (t) {
+        if (!isOpenTask(t) || !t.waiting) return;
+        var who = t.waiting.who, date = t.waiting.date || null;
+        if (owner && same(who, owner)) {
+          var f = date ? friendly(date, today, lang, 'due') : null;
+          teToca.push({ work: w, task: t, date: date, due: f, kind: !f ? 'undated' : f.delta < 0 ? 'overdue' : f.delta === 0 ? 'today' : 'soon', phrase: phrase(lang, 'continue', w, t) });
+        } else if (exe && same(who, exe)) {
+          var recs = (w.records || []).filter(function (r) { return r.task === t.id; });
+          var res = recs.filter(function (r) { return r.state === 'done'; })[0];
+          if (res) resultados.push({ work: w, task: t, record: res, phrase: phrase(lang, 'review', w, t) });
+          else {
+            var dates = recs.map(function (r) { return r.date; }).filter(Boolean).sort();
+            var since = dates.length ? diff(dates[0], today) : null;
+            delegado.push({ work: w, task: t, brief: dates[0] || null, since: since, phrase: phrase(lang, 'review', w, t) });
+          }
+        } else {
+          (byWho[who] = byWho[who] || []).push({ work: w, task: t, date: date, due: date ? friendly(date, today, lang, 'due') : null, phrase: phrase(lang, 'continue', w, t) });
+        }
+      });
+      if (w.status !== 'paused' && w.days_idle !== null && w.days_idle !== undefined && w.days_idle >= dorm)
+        dormidos.push({ work: w, days: w.days_idle, phrase: phrase(lang, 'resume', w) });
+    });
+    var dated = teToca.filter(function (x) { return x.date; }).sort(function (a, b) {
+      return cmpStr(a.date, b.date) || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id);
+    });
+    var undated = teToca.filter(function (x) { return !x.date; }).sort(function (a, b) {
+      return cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id);
+    });
+    var groups = [], lastPath = null;
+    undated.forEach(function (x) {
+      if (x.work.path !== lastPath) { groups.push({ work: x.work, items: [] }); lastPath = x.work.path; }
+      groups[groups.length - 1].items.push(x);
+    });
+    var esperando = Object.keys(byWho).sort(function (a, b) { return byWho[b].length - byWho[a].length || cmpStr(a, b); }).map(function (who) {
+      return { who: who, items: byWho[who].sort(function (a, b) { return cmpStr(a.date || '9999', b.date || '9999') || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id); }) };
+    });
+    resultados.sort(function (a, b) { return cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id); });
+    delegado.sort(function (a, b) { return (b.since === null ? -1 : b.since) - (a.since === null ? -1 : a.since) || cmpStr(a.work.slug, b.work.slug); });
+    dormidos.sort(function (a, b) { return b.days - a.days || cmpStr(a.work.slug, b.work.slug); });
+    var checks = (data.check || []).slice().sort(function (a, b) { return (a.level === 'ERROR' ? 0 : 1) - (b.level === 'ERROR' ? 0 : 1); });
+    checks.forEach(function (c) { incoh.push({ level: c.level, path: c.path, message: c.message, work: null }); });
+    (data.works || []).forEach(function (w) {
+      if (!isClosed(w)) return;
+      var doing = tasksOf(w).filter(function (t) { return t.state === 'doing'; }).length;
+      if (doing > 0 || (w.in_progress || []).length > 0)
+        incoh.push({ level: 'WARN', path: w.path, message: T(lang).closed_doing, work: w });
+    });
+    var nEsp = esperando.reduce(function (n, g) { return n + g.items.length; }, 0);
+    return {
+      lang: lang, today: today,
+      counts: { teToca: teToca.length, resultados: resultados.length, delegado: delegado.length, esperando: nEsp, dormidos: dormidos.length, incoherencias: incoh.length },
+      teToca: { dated: dated, groups: groups, total: teToca.length },
+      resultados: resultados, delegado: delegado, esperando: esperando, dormidos: dormidos, incoherencias: incoh
+    };
+  }
+
+  // ---------------------------------------------------------------- view model: Cartera
+  function viewCartera(data, today, f) {
+    f = f || {};
+    var ctx = f.context || '', st = f.status || 'live', q = String(f.q || '').toLowerCase().trim();
+    var sort = f.sort || 'idle', dir = f.dir === 'desc' ? -1 : 1;
+    var contexts = [];
+    (data.works || []).forEach(function (w) { if (contexts.indexOf(w.context) < 0) contexts.push(w.context); });
+    contexts.sort();
+    var rows = (data.works || []).filter(function (w) {
+      if (ctx && w.context !== ctx) return false;
+      if (st === 'live' && !isLive(w)) return false;
+      if (st === 'active' && !(w.status === 'active' || !w.status)) return false;
+      if (st === 'paused' && w.status !== 'paused') return false;
+      if (st === 'closed' && !isClosed(w)) return false;
+      if (q) {
+        var hay = [w.title, w.slug, w.type, w.status, w.goal, (w.tickets || []).join(' ')].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).map(function (w) {
+      return { work: w, title: workName(w), idle: w.days_idle === undefined ? null : w.days_idle, inProgress: w.in_progress || [], next: (w.next_steps || [])[0] || '', tickets: w.tickets || [], created: w.date || w.last_change || '' };
+    });
+    function key(r) { return sort === 'date' ? r.created : r.idle; }
+    rows.sort(function (a, b) {
+      var x = key(a), y = key(b);
+      if (x === null || x === '') { if (y !== null && y !== '') return 1; }
+      else if (y === null || y === '') return -1;
+      else if (x !== y) return (x < y ? -1 : 1) * dir;
+      return cmpStr(a.title, b.title);
+    });
+    var groups = [];
+    contexts.forEach(function (c) {
+      var rs = rows.filter(function (r) { return r.work.context === c; });
+      if (rs.length) groups.push({ context: c, rows: rs });
+    });
+    return { lang: data.language, contexts: contexts, groups: groups, total: rows.length };
+  }
+
+  // ---------------------------------------------------------------- view model: Ficha
+  function viewFicha(data, path, today) {
+    var w = findWork(data, path);
+    if (!w) return null;
+    var lang = data.language, tasks = tasksOf(w).filter(function (t) { return t.section !== 'Dropped' && t.state !== 'dropped'; });
+    function inObj(t, id) { return id.indexOf('.') < 0 ? t.objective === id : (t.id === id || t.id.indexOf(id + '.') === 0); }
+    var objectives = (w.objectives || []).map(function (o) {
+      var ts = tasks.filter(function (t) { return inObj(t, o.id); }), d = ts.filter(function (t) { return t.state === 'done'; }).length;
+      return { id: o.id, name: o.name, criterion: o.criterion, done: d, total: ts.length, pct: ts.length ? Math.round(100 * d / ts.length) : 0, sub: o.id.indexOf('.') >= 0 };
+    });
+    var known = {};
+    objectives.forEach(function (o) { if (!o.sub) known[o.id] = o.name; });
+    var open = tasks.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); }), groups = [];
+    Object.keys(known).sort(cmpId).forEach(function (id) {
+      var ts = open.filter(function (t) { return t.objective === id; });
+      if (ts.length) groups.push({ objective: id, name: known[id], tasks: ts });
+    });
+    var rest = open.filter(function (t) { return !t.objective || !(t.objective in known); });
+    if (rest.length) groups.push({ objective: '', name: T(lang).other_obj, tasks: rest });
+    var records = (w.records || []).slice().sort(function (a, b) { return cmpStr(b.date || '', a.date || '') || cmpStr(b.file, a.file); });
+    return {
+      lang: lang, work: w, name: workName(w), objectives: objectives, inProgress: w.in_progress || [], open: groups, openCount: open.length,
+      records: records, lessons: w.lessons || 0, phrase: phrase(lang, 'resume', w), readmePath: w.path + '/README.md'
+    };
+  }
+
+  // ---------------------------------------------------------------- view model: Semana
+  function viewSemana(data, today) {
+    var lang = data.language, from = addDays(today, -6), works = data.works || [];
+    function inWin(d) { return !!d && d >= from && d <= today; }
+    function owner(entry) {   // commit trailer "<slug> <id> <name>" -> the work with the longest matching slug
+      var best = null;
+      works.forEach(function (w) {
+        [w.slug, w.id].forEach(function (k) {
+          if (k && entry.indexOf(k + ' ') === 0 && (!best || k.length > best.k.length)) best = { w: w, k: k };
+        });
+      });
+      if (!best) return null;
+      var rest = entry.slice(best.k.length + 1).trim(), m = /^(\S+)\s*(.*)$/.exec(rest);
+      return m ? { work: best.w, id: m[1], name: m[2] } : null;
+    }
+    var by = {};
+    function slot(w) { return by[w.path] || (by[w.path] = { work: w, done: [], records: [], decisions: [] }); }
+    function addDone(w, id, name) {
+      var s = slot(w);
+      if (s.done.some(function (x) { return x.id === id; })) return;
+      var t = tasksOf(w).filter(function (x) { return x.id === id; })[0];
+      s.done.push({ id: id, name: (t && t.name) || name || id });
+    }
+    (data.commits || []).forEach(function (c) {
+      if (!inWin(c.date)) return;
+      (c.tasks || []).forEach(function (e) { var o = owner(e); if (o) addDone(o.work, o.id, o.name); });
+    });
+    works.forEach(function (w) {
+      var doneIds = {};
+      tasksOf(w).forEach(function (t) { if (t.state === 'done') doneIds[t.id] = t; });
+      (w.records || []).forEach(function (r) {
+        if (!inWin(r.date)) return;
+        var isDec = /^decision/i.test(r.slug || '');
+        (isDec ? slot(w).decisions : slot(w).records).push({ title: r.title || r.slug, date: r.date, task: r.task, state: r.state, file: r.file });
+        if (r.task && doneIds[r.task] && r.state === 'done') addDone(w, r.task, doneIds[r.task].name);
+      });
+    });
+    var list = Object.keys(by).map(function (k) { return by[k]; });
+    list.forEach(function (s) {
+      s.done.sort(function (a, b) { return cmpId(a.id, b.id); });
+      s.records.sort(function (a, b) { return cmpStr(b.date, a.date); });
+      s.decisions.sort(function (a, b) { return cmpStr(b.date, a.date); });
+    });
+    list = list.filter(function (s) { return s.done.length || s.records.length || s.decisions.length; });
+    list.sort(function (a, b) { return cmpStr(workName(a.work).toLowerCase(), workName(b.work).toLowerCase()); });
+    return { lang: lang, from: from, to: today, works: list };
+  }
+  function exportPlain(vm) {   // text without ids, paths or markdown, grouped by work title
+    var t = T(vm.lang), out = [t.w_head + ' (' + dayLabel(vm.from, vm.lang) + ' - ' + dayLabel(vm.to, vm.lang) + ')', ''];
+    vm.works.forEach(function (s) {
+      out.push(plain(workName(s.work)));
+      if (s.done.length) out.push('- ' + t.w_doneplain + ': ' + s.done.map(function (x) { return plain(x.name); }).filter(Boolean).join('; '));
+      if (s.records.length) out.push('- ' + t.w_doc + ': ' + s.records.map(function (x) { return plain(x.title); }).filter(Boolean).join('; '));
+      if (s.decisions.length) out.push('- ' + t.w_dec + ': ' + s.decisions.map(function (x) { return plain(x.title); }).filter(Boolean).join('; '));
+      out.push('');
+    });
+    if (!vm.works.length) out.push(t.w_empty);
+    return out.join('\n').trim() + '\n';
+  }
+
+  var logic = {
+    I18N: I18N, fill: fill, dnum: dnum, diff: diff, addDays: addDays, friendly: friendly, dayLabel: dayLabel,
+    stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed,
+    viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, exportPlain: exportPlain, phrase: phrase
+  };
+
+  // ================================================================ render layer (browser only)
+  // Data is only ever put in the page with createElement + textContent / createTextNode (never as markup).
+  var data = null, lang = 'en', today = '', root, toastTimer;
+  var RELOAD_MS = 60000, loadedAt = Date.now();
+
+  function el(tag, props, kids) {
+    var e = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v === undefined || v === null || v === false) return;
+      if (k === 'class') e.className = v;
+      else if (k.slice(0, 2) === 'on') e[k] = v;
+      else e.setAttribute(k, v === true ? '' : String(v));
+    });
+    (kids || []).forEach(function (c) { if (c === null || c === undefined || c === false) return; e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function md(s) {
+    return mdTokens(s).map(function (t) {
+      if (t.k === 'bold') return el('strong', null, [t.s]);
+      if (t.k === 'code') return el('code', null, [t.s]);
+      return t.s;
+    });
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'toast';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast hidden'; }, 2200);
+  }
+  function copyText(text) {
+    var s = T(lang);
+    function legacy() {
+      var ta = el('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px' });
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? s.copied : s.copy_fail);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(s.copied); }, legacy);
+    } else legacy();
+  }
+  function copyBtn(text, label) {
+    var s = T(lang);
+    return el('button', { type: 'button', title: text, 'aria-label': (label || s.copy) + ': ' + text, onclick: function () { copyText(text); } }, [label || s.copy]);
+  }
+  function workLink(w) { return el('a', { href: '#w/' + encodeURIComponent(w.path) }, [workName(w)]); }
+  function idBadge(id) { return el('span', { class: 'id' }, [id]); }
+  function waitBadge(t) {
+    if (!t.waiting) return null;
+    return el('span', { class: 'badge b-info' }, ['⇢ ' + T(lang).waiting_on + ' ' + t.waiting.who]);
+  }
+  function dueBadge(f) {
+    if (!f) return null;
+    var cls = f.delta < 0 ? 'b-bad' : f.delta === 0 ? 'b-warn' : 'b-info', icon = f.delta < 0 ? '▲ ' : f.delta === 0 ? '● ' : '';
+    return el('span', { class: 'badge ' + cls }, [icon + f.text]);
+  }
+  function days(n) { var s = T(lang); return n + ' ' + (n === 1 ? s.day : s.days); }
+  function empty(msg) { return el('p', { class: 'empty' }, [msg]); }
+
+  // open state of the Hoy sections survives a reload
+  function store(k, v) { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(k)); sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } return null; }
+  function section(key, title, count, openDefault, body) {
+    var st = store('board.open') || {}, open = key in st ? st[key] : openDefault;
+    var d = el('details', { class: 'sec', id: 'sec-' + key }, [
+      el('summary', null, [title, el('span', { class: 'count' }, [String(count)])]),
+      el('div', { class: 'body' }, [body])
+    ]);
+    if (open) d.setAttribute('open', '');
+    d.addEventListener('toggle', function () { var s2 = store('board.open') || {}; s2[key] = d.open; store('board.open', s2); });
+    return d;
+  }
+  function row(kids) { return el('li', null, kids); }
+
+  function renderHoy(vm) {
+    var s = T(lang), frag = [];
+    var keys = ['teToca', 'resultados', 'delegado', 'esperando', 'dormidos', 'incoherencias'];
+    frag.push(el('div', { class: 'summary' }, keys.map(function (k) {
+      var n = vm.counts[k];
+      return el('button', { type: 'button', class: n === 0 ? 'zero' : '', onclick: function () {
+        var d = document.getElementById('sec-' + k); if (!d) return;
+        d.setAttribute('open', ''); d.scrollIntoView({ block: 'start' }); d.querySelector('summary').focus();
+      } }, [el('span', { class: 'n' }, [String(n)]), el('span', { class: 'l' }, [s['s_' + k] + (n === 0 ? ' ✓' : '')])]);
+    })));
+    function taskLine(x, extra) {
+      return row([
+        idBadge(x.task.id),
+        el('span', { class: 'grow' }, [el('strong', null, [x.task.name]), ' · ', workLink(x.work), ' ', extra || null]),
+        copyBtn(x.phrase)
+      ]);
+    }
+    // Te toca
+    var tt = vm.teToca, body;
+    if (!tt.total) body = empty(s.e_teToca);
+    else {
+      body = el('div', null, []);
+      if (tt.dated.length) body.appendChild(el('ul', { class: 'rows' }, tt.dated.map(function (x) { return taskLine(x, dueBadge(x.due)); })));
+      tt.groups.forEach(function (g, i) {
+        if (i === 0) body.appendChild(el('p', { class: 'who' }, [s.undated]));
+        body.appendChild(el('p', { class: 'small muted' }, [workLink(g.work)]));
+        body.appendChild(el('ul', { class: 'rows' }, g.items.map(function (x) { return taskLine(x, null); })));
+      });
+    }
+    frag.push(section('teToca', s.s_teToca, vm.counts.teToca, true, body));
+    // Resultados
+    frag.push(section('resultados', s.s_resultados, vm.counts.resultados, true, vm.resultados.length
+      ? el('ul', { class: 'rows' }, vm.resultados.map(function (x) {
+          return taskLine(x, el('span', { class: 'badge b-ok' }, ['✓ ' + (x.record.title || x.record.slug)]));
+        }))
+      : empty(s.e_resultados)));
+    // Delegado
+    frag.push(section('delegado', s.s_delegado, vm.counts.delegado, true, vm.delegado.length
+      ? el('ul', { class: 'rows' }, vm.delegado.map(function (x) {
+          return taskLine(x, x.since !== null ? el('span', { class: 'badge b-warn' }, [s.brief_since + ': ' + friendly(x.brief, vm.today, lang, 'past').text]) : null);
+        }))
+      : empty(s.e_delegado)));
+    // Esperando
+    var eb = vm.esperando.length ? el('div', null, []) : empty(s.e_esperando);
+    vm.esperando.forEach(function (g) {
+      eb.appendChild(el('p', { class: 'who' }, [g.who + ' ', el('span', { class: 'count' }, [String(g.items.length)])]));
+      eb.appendChild(el('ul', { class: 'rows' }, g.items.map(function (x) { return taskLine(x, dueBadge(x.due)); })));
+    });
+    frag.push(section('esperando', s.s_esperando, vm.counts.esperando, false, eb));
+    // Dormidos
+    frag.push(section('dormidos', s.s_dormidos, vm.counts.dormidos, false, vm.dormidos.length
+      ? el('ul', { class: 'rows' }, vm.dormidos.map(function (x) {
+          return row([el('span', { class: 'grow' }, [workLink(x.work), ' ', el('span', { class: 'badge b-warn' }, ['● ' + s.idle + ' ' + days(x.days)]), ' ', el('span', { class: 'muted small' }, [s.sleep_q])]), copyBtn(x.phrase)]);
+        }))
+      : empty(s.e_dormidos)));
+    // Incoherencias
+    frag.push(section('incoherencias', s.s_incoherencias, vm.counts.incoherencias, true, vm.incoherencias.length
+      ? el('ul', { class: 'rows' }, vm.incoherencias.map(function (c) {
+          return row([
+            el('span', { class: 'badge ' + (c.level === 'ERROR' ? 'b-bad' : 'b-warn') }, [(c.level === 'ERROR' ? '✖ ' : '▲ ') + (s['level_' + c.level] || c.level)]),
+            el('span', { class: 'grow' }, [c.path ? el('code', null, [c.path]) : null, c.path ? ' ' : null, c.message])
+          ]);
+        }))
+      : empty(s.e_incoherencias)));
+    return frag;
+  }
+
+  var FILTERS = { context: '', status: 'live', q: '', sort: 'idle', dir: 'asc' };
+  function renderCartera() {
+    var s = T(lang), saved = store('board.filters');
+    if (saved) Object.keys(FILTERS).forEach(function (k) { if (saved[k] !== undefined) FILTERS[k] = saved[k]; });
+    var out = el('div'), list = el('div');
+    function draw() {
+      store('board.filters', FILTERS);
+      list.textContent = '';
+      var vm = viewCartera(data, today, FILTERS);
+      list.appendChild(el('p', { class: 'muted small', role: 'status' }, [fill(s.works_n, { n: vm.total })]));
+      if (!vm.total) list.appendChild(empty(s.none));
+      vm.groups.forEach(function (g) {
+        var tb = el('tbody');
+        g.rows.forEach(function (r) {
+          var w = r.work, detail = el('tr', { class: 'hidden' }, [el('td', { colspan: '7' }, [el('ul', null, r.inProgress.map(function (i) { return el('li', null, md(i)); }))])]);
+          var btn = r.inProgress.length
+            ? el('button', { type: 'button', 'aria-expanded': 'false', title: s.c_inprog, onclick: function () {
+                var o = detail.className === 'hidden'; detail.className = o ? '' : 'hidden'; btn.setAttribute('aria-expanded', o ? 'true' : 'false');
+              } }, [String(r.inProgress.length)])
+            : el('span', { class: 'muted' }, ['0']);
+          tb.appendChild(el('tr', null, [
+            el('td', null, [workLink(w)]),
+            el('td', null, [w.type || '']),
+            el('td', null, [el('span', { class: 'badge ' + (w.status === 'paused' ? 'b-warn' : isClosed(w) ? 'b-info' : 'b-ok') }, [(w.status === 'paused' ? '⏸ ' : isClosed(w) ? '■ ' : '● ') + (w.status || 'active')])]),
+            el('td', { class: 'num' }, [r.idle === null ? '—' : String(r.idle)]),
+            el('td', { class: 'num' }, [btn]),
+            el('td', { class: 'clip' }, md(stripMd(r.next))),
+            el('td', { class: 'clip' }, [r.tickets.join(', ')])
+          ]));
+          tb.appendChild(detail);
+        });
+        list.appendChild(el('table', null, [
+          el('caption', null, [g.context]),
+          el('thead', null, [el('tr', null, [s.c_title, s.c_type, s.c_status, s.c_idle, s.c_inprog, s.c_next, s.c_tickets].map(function (h) { return el('th', { scope: 'col' }, [h]); }))]),
+          tb
+        ]));
+      });
+    }
+    function sel(label, key, opts) {
+      var sl = el('select', { onchange: function () { FILTERS[key] = sl.value; draw(); } }, opts.map(function (o) {
+        var op = el('option', { value: o[0] }, [o[1]]); if (FILTERS[key] === o[0]) op.setAttribute('selected', ''); return op;
+      }));
+      return el('label', null, [label, sl]);
+    }
+    var ctxs = viewCartera(data, today, { status: 'all' }).contexts;
+    var q = el('input', { type: 'text', value: FILTERS.q, 'aria-label': s.search, placeholder: s.search, oninput: function () { FILTERS.q = q.value; draw(); } });
+    out.appendChild(el('div', { class: 'toolbar' }, [
+      sel(s.context, 'context', [['', s.all_ctx]].concat(ctxs.map(function (c) { return [c, c]; }))),
+      sel(s.status, 'status', [['live', s.st_live], ['active', s.st_active], ['paused', s.st_paused], ['closed', s.st_closed], ['all', s.st_all]]),
+      sel(s.sort, 'sort', [['idle', s.sort_idle], ['date', s.sort_date]]),
+      sel('↕', 'dir', [['asc', s.sort_asc], ['desc', s.sort_desc]]),
+      q
+    ]));
+    out.appendChild(list);
+    draw();
+    return [out];
+  }
+
+  function renderFicha(vm) {
+    var s = T(lang), w = vm.work, out = [];
+    out.push(el('p', null, [el('a', { href: '#cartera' }, ['← ' + s.back])]));
+    out.push(el('h2', null, [vm.name]));
+    out.push(el('p', { class: 'muted small' }, [[w.context, w.type, w.status, (w.tickets || []).join(', ')].filter(Boolean).join(' · ')]));
+    out.push(el('div', { class: 'toolbar' }, [
+      copyBtn(vm.phrase, s.resume), el('code', null, [vm.phrase]),
+      copyBtn(vm.readmePath, s.copy_path), el('code', null, [vm.readmePath])
+    ]));
+    if (w.goal) out.push(el('p', null, [el("strong", null, [s.goal + ": "])].concat(md(w.goal))));
+    if (w.status_text) out.push(el('p', null, [el('strong', null, [s.status_text + ': '])].concat(md(w.status_text))));
+    out.push(el('h3', null, [s.objectives]));
+    if (!vm.objectives.length) out.push(empty(s.no_objs));
+    else out.push(el('ul', { class: 'rows' }, vm.objectives.map(function (o) {
+      var dnum2 = el('button', { type: 'button', class: 'link', 'aria-label': fill(s.done_of, { d: o.done, t: o.total }), onclick: function () {
+        var g = document.getElementById('obj-' + o.id.split('.')[0]); if (g) g.scrollIntoView({ block: 'start' });
+      } }, [o.done + ' / ' + o.total]);
+      return row([idBadge(o.id), el('span', { class: 'grow' }, [o.name]),
+        o.sub ? null : el('span', { class: 'bar', role: 'img', 'aria-label': o.pct + '%' }, [el('span', { style: 'width:' + o.pct + '%' })]),
+        dnum2, el('span', { class: 'muted small' }, [o.pct + '%'])]);
+    })));
+    out.push(el('h3', null, [s.in_progress]));
+    out.push(vm.inProgress.length ? el('ul', null, vm.inProgress.map(function (i) { return el('li', null, md(i)); })) : empty(s.no_inprog));
+    out.push(el('h3', null, [s.open_tasks + ' (' + vm.openCount + ')']));
+    if (!vm.open.length) out.push(empty(s.no_open));
+    vm.open.forEach(function (g) {
+      out.push(el('p', { class: 'who', id: 'obj-' + g.objective }, [(g.objective ? g.objective + ' · ' : '') + g.name]));
+      out.push(el('ul', { class: 'rows' }, g.tasks.map(function (t) {
+        return row([idBadge(t.id), el('span', { class: 'grow' }, [el('strong', null, [t.name]), t.state === 'doing' ? ' ▶' : '', ' ', waitBadge(t), ' ', t.waiting && t.waiting.date ? dueBadge(friendly(t.waiting.date, today, lang, 'due')) : null]),
+          copyBtn(phrase(lang, 'continue', w, t))]);
+      })));
+    });
+    out.push(el('h3', null, [s.records + ' (' + vm.records.length + ')']));
+    out.push(vm.records.length ? el('ul', { class: 'rows' }, vm.records.map(function (r) {
+      return row([el('span', { class: 'small muted' }, [r.date ? friendly(r.date, today, lang, 'past').text : '']),
+        el('span', { class: 'grow' }, [r.title || r.slug]),
+        r.task ? el('span', { class: 'id', title: s.task }, [r.task]) : null,
+        r.state === 'WIP' ? el('span', { class: 'badge b-warn' }, ['● ' + s.wip]) : null]);
+    })) : empty(s.no_records));
+    out.push(el('h3', null, [s.lessons]));
+    out.push(el('p', null, [vm.lessons + ' ' + s.lessons_in]));
+    return out;
+  }
+
+  function renderSemana(vm) {
+    var s = T(lang), out = [el('h2', null, [s.w_title + ' · ' + dayLabel(vm.from, lang) + ' → ' + dayLabel(vm.to, lang)])];
+    out.push(el('div', { class: 'toolbar' }, [el('button', { type: 'button', class: 'primary', onclick: function () { copyText(exportPlain(vm)); } }, [s.w_export])]));
+    if (!vm.works.length) out.push(empty(s.w_empty));
+    vm.works.forEach(function (x) {
+      var lists = [];
+      function block(title, items, f) {
+        if (!items.length) return;
+        lists.push(el('p', { class: 'who' }, [title + ' ', el('span', { class: 'count' }, [String(items.length)])]));
+        lists.push(el('ul', { class: 'rows' }, items.map(f)));
+      }
+      block(s.w_done, x.done, function (d) { return row([idBadge(d.id), el('span', { class: 'grow' }, [d.name])]); });
+      block(s.w_records, x.records, function (r) { return row([el('span', { class: 'small muted' }, [friendly(r.date, vm.to, lang, 'past').text]), el('span', { class: 'grow' }, [r.title]), r.task ? idBadge(r.task) : null, r.state === 'WIP' ? el('span', { class: 'badge b-warn' }, ['● ' + s.wip]) : null]); });
+      block(s.w_decisions, x.decisions, function (r) { return row([el('span', { class: 'small muted' }, [friendly(r.date, vm.to, lang, 'past').text]), el('span', { class: 'grow' }, [r.title])]); });
+      out.push(el('details', { class: 'sec', open: true }, [el('summary', null, [workName(x.work)]), el('div', { class: 'body' }, lists)]));
+    });
+    return out;
+  }
+
+  function route() {
+    var h = decodeURIComponent((location.hash || '#hoy').slice(1));
+    if (h.indexOf('w/') === 0) return { name: 'ficha', arg: h.slice(2) };
+    if (h === 'cartera' || h === 'semana') return { name: h };
+    return { name: 'hoy' };
+  }
+  function renderHeader(r) {
+    var s = T(lang), hd = document.getElementById('top'), meta = [];
+    hd.textContent = '';
+    var g = data.generated_at || '';
+    meta.push(data.repo.name || '');
+    meta.push(s.generated + ' ' + g.slice(11, 16));
+    if (data.repo.commit) meta.push(s.commit + ' ' + data.repo.commit);
+    if (data.owner) meta.push(s.owner + ' ' + data.owner);
+    hd.appendChild(el('h1', null, [s.title]));
+    hd.appendChild(el('span', { class: 'meta' }, [meta.filter(Boolean).join(' · ')]));
+    var age = diff(String(g).slice(0, 10), today);
+    if (age !== null && age >= 1) hd.appendChild(el('span', { class: 'badge b-warn' }, ['▲ ' + s.stale]));
+    hd.appendChild(el('button', { type: 'button', onclick: function () { doReload(); } }, ['↻ ' + s.reload]));
+    var cur = r.name === 'ficha' ? 'cartera' : r.name;
+    hd.appendChild(el('nav', { class: 'tabs', 'aria-label': s.title }, [['hoy', s.nav_hoy], ['cartera', s.nav_cartera], ['semana', s.nav_semana]].map(function (t) {
+      return el('a', { href: '#' + t[0], 'aria-current': cur === t[0] ? 'page' : null }, [t[1]]);
+    })));
+  }
+  function render(keepScroll) {
+    var r = route(), main = document.getElementById('main');
+    document.title = T(lang).title + ' · ' + (data.repo.name || '');
+    renderHeader(r);
+    main.textContent = '';
+    var kids;
+    if (r.name === 'cartera') kids = renderCartera();
+    else if (r.name === 'semana') kids = renderSemana(viewSemana(data, today));
+    else if (r.name === 'ficha') { var vm = viewFicha(data, r.arg, today); kids = vm ? renderFicha(vm) : [el('p', null, [T(lang).not_found]), el('a', { href: '#cartera' }, [T(lang).back])]; }
+    else kids = renderHoy(viewHoy(data, today));
+    kids.forEach(function (k) { main.appendChild(k); });
+    var sc = store('board.scroll');
+    if (keepScroll && sc && sc.hash === (location.hash || '#hoy')) window.scrollTo(0, sc.y); else window.scrollTo(0, 0);
+  }
+  function doReload() { store('board.scroll', { hash: location.hash || '#hoy', y: window.scrollY }); location.reload(); }
+  function typing() { var a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); }
+  function boot() {
+    try { data = JSON.parse(document.getElementById('board-data').textContent); } catch (e) { data = null; }
+    if (!data) { document.getElementById('main').textContent = T('en').data_error; return; }
+    lang = I18N[data.language] ? data.language : 'en';
+    document.documentElement.lang = lang;
+    today = data.today || String(data.generated_at || '').slice(0, 10);
+    document.getElementById('foot').textContent = T(lang).title + ' · ' + (data.repo.name || '') + ' · ' + (data.generated_at || '');
+    render(true);
+    window.addEventListener('hashchange', function () { render(false); });
+    // reload only while the tab is visible and nobody is typing; keeps the screen (hash) and the scroll
+    setInterval(function () { if (document.visibilityState === 'visible' && !typing()) doReload(); }, RELOAD_MS);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - loadedAt > RELOAD_MS) doReload(); });
+  }
+  logic.boot = boot;
+  return logic;
+})();
+if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = Board; } else Board.boot();
+</script>
+</body>
+</html>

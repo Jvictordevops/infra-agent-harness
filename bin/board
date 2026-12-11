@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
-# Read-only dashboard data for the works repository: one JSON document on stdout.
-# Usage: bin/board --json          (the HTML dashboard comes in a later stage; without --json: usage, exit 2)
-#        bin/board --json --no-check   (skip the check-work pass: "check" is [])
+# Read-only dashboard of the works repository: one static HTML page (default) or its JSON data (--json).
+# Usage: bin/board                 write the page to ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/index.html
+#        bin/board --out FILE      write the page to FILE instead
+#        bin/board --open          also open it (WSL: explorer.exe, macOS: open, else xdg-open; never fails)
+#        bin/board --json          print the JSON document on stdout instead of writing the page
+#        bin/board --no-check      skip the check-work pass ("check" is [])
 #        bin/board -h | --help
 # Repository: $IAH_REPO, else the git repository of the current directory (same as bin/check-work).
 # Read-only mirror: it reads the works repo (files, `git log`) and runs bin/check-work next to it; it
-# writes nothing there and sends nothing anywhere. Needs only bash, jq, awk and git (git is optional).
+# writes nothing there and sends nothing anywhere. The page is one self-contained file (assets/board/board.html
+# with the JSON inside): no server, no network. Needs only bash, jq, awk and git (git is optional).
 # IAH_TODAY=YYYY-MM-DD overrides today's date (tests).
-#
 # JSON (schema 1):
 #   schema, generated_at (local ISO 8601), today, repo{name,branch,commit,commit_date}, owner, language,
 #   executor_word, dormant_days (15, the threshold the consumer applies to days_idle), works[], commits[], check[]
 #   works[]: path, context, id, slug, date, title, type, status, updated, tickets[], repos[], goal,
 #     status_text, in_progress[], next_steps[], objectives[{id,name,criterion}],
-#     roadmap{file, tasks[{id,name,text,state(open|doing|done),section,objective,waiting{who,date}|null}]}|null,
+#     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date}|null}]}|null,
 #     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle
 #   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
 #   check[]: level (ERROR|WARN), path, message   (parsed output of check-work)
 # Beyond the basic shape: roadmap.tasks only holds the sections Carried, New, Blocked, Dropped and any other
-# section except "What landed since ..." and "Risks"; an unstruck item under Dropped has state "open" and
+# section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
 # section "Dropped"; text has the [~] marker and the strike-through ~~ removed.
 # Unknown values are null or empty; nothing here fails because a work is incomplete.
 # shellcheck disable=SC2016
@@ -30,23 +33,30 @@ HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" &&
 
 usage() {
   cat <<'USAGE'
-usage: board --json [--no-check]
-  --no-check skips the check-work pass (the slow part: "check" is then []).
-  Print one JSON document describing the works repository (read-only; nothing is written or sent).
+usage: board [--json] [--no-check] [--out FILE] [--open]
+  Default: write one self-contained HTML page (the dashboard) to
+  $XDG_STATE_HOME/infra-agent-harness/board/index.html (dir 700, file 600, atomic) and print its path.
+  --out FILE   write the page to FILE instead.
+  --open       open the page afterwards (WSL: explorer.exe, macOS: open, else xdg-open; never fails).
+  --json       print the JSON document on stdout instead of writing a page.
+  --no-check   skip the check-work pass (the slow part: "check" is then []).
+  Read-only on the works repository; nothing is sent anywhere.
   Repository: $IAH_REPO, else the git repository of the current directory.
 USAGE
 }
 
-JSON=0; NOCHECK=0
-for a in "$@"; do
-  case "$a" in
+JSON=0; NOCHECK=0; OPEN=0; OUT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
     -h|--help) usage; exit 0 ;;
     --json) JSON=1 ;;
     --no-check) NOCHECK=1 ;;
+    --open) OPEN=1 ;;
+    --out) if [ $# -lt 2 ] || [ -z "$2" ]; then usage >&2; exit 2; fi; OUT="$2"; shift ;;
     *) usage >&2; exit 2 ;;
   esac
+  shift
 done
-[ "$JSON" = 1 ] || { usage >&2; exit 2; }
 command -v jq >/dev/null 2>&1 || { echo "board: jq is required" >&2; exit 1; }
 
 ROOT="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
@@ -156,8 +166,9 @@ function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, 
   id = substr(rest, 3, RLENGTH - 4); after = substr(rest, RLENGTH + 1)
   if (id !~ /^[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$/) return
   state = struck ? "done" : "open"
+  if (secname == "Dropped") state = "dropped"
   text = trim(after)
-  if (substr(text, 1, 3) == "[~]") { if (!struck) state = "doing"; text = trim(substr(text, 4)) }
+  if (substr(text, 1, 3) == "[~]") { if (!struck && secname != "Dropped") state = "doing"; text = trim(substr(text, 4)) }
   if (struck) { p = index(text, "~~"); if (p > 0) text = substr(text, 1, p - 1) substr(text, p + 2) }
   name = text
   n2 = 4; ws[1] = ". "; ws[2] = " → "; ws[3] = " — "; ws[4] = " ⇢ "
@@ -302,6 +313,7 @@ TWORDS="Task|Tarea"
 WORKLIST=""
 for d in "${DIRS[@]+"${DIRS[@]}"}"; do WORKLIST="$WORKLIST|work/${d#"$ROOT"/work/}"; done
 
+collect() {
 {
   for d in "${DIRS[@]+"${DIRS[@]}"}"; do printf 'DIR\twork/%s\n' "${d#"$ROOT"/work/}"; done
   if [ "${#FILES[@]}" -gt 0 ]; then
@@ -378,3 +390,46 @@ for d in "${DIRS[@]+"${DIRS[@]}"}"; do WORKLIST="$WORKLIST|work/${d#"$ROOT"/work
       commits: [$rows[] | select(.[0] == "C") | {hash: .[1], date: .[2], subject: .[3], tasks: ((.[4] // "") | if . == "" then [] else split("\u001f") end)}],
       check: [$rows[] | select(.[0] == "K") | {level: .[1], path: .[2], message: .[3]}]
     }'
+}
+
+if [ "$JSON" = 1 ]; then collect; exit $?; fi
+
+# --- the page: template + data ---------------------------------------------------------------------
+TPL="$HERE/../assets/board/board.html"
+[ -f "$TPL" ] || { echo "board: template not found: $TPL" >&2; exit 1; }
+MARK="$(grep -n '^__BOARD_DATA__$' "$TPL" | head -n 1 | cut -d: -f1)"
+[ -n "$MARK" ] || { echo "board: template has no data marker" >&2; exit 1; }
+if [ -z "$OUT" ]; then
+  OUT="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/index.html"
+  DEFAULT_OUT=1
+else
+  DEFAULT_OUT=0
+fi
+umask 077
+OUTDIR="$(dirname "$OUT")"
+mkdir -p "$OUTDIR" || { echo "board: cannot create $OUTDIR" >&2; exit 1; }
+[ "$DEFAULT_OUT" = 1 ] && chmod 700 "$OUTDIR" 2>/dev/null
+TMPDATA=""; TMPOUT=""
+trap 'rm -f "$TMPDATA" "$TMPOUT"' EXIT
+TMPDATA="$(mktemp "$OUTDIR/.board-data.XXXXXX")" || { echo "board: cannot create a temporary file" >&2; exit 1; }
+TMPOUT="$(mktemp "$OUTDIR/.board.XXXXXX")" || { echo "board: cannot write in $OUTDIR" >&2; exit 1; }
+# The data sits inside <script type="application/json">: nothing in it may close the tag or open a comment
+# (</ and <!-- become JSON escapes), and U+2028/U+2029 are written as escapes.
+collect | jq -r 'tojson | gsub("</"; "<\\/") | gsub("<!--"; "\\u003c!--") | gsub("(?i)<(?=script)"; "\\u003c") | gsub(" "; "\\u2028") | gsub(" "; "\\u2029")' > "$TMPDATA" \
+  || { echo "board: could not build the data" >&2; exit 1; }
+[ -s "$TMPDATA" ] || { echo "board: could not build the data" >&2; exit 1; }
+{ head -n $((MARK - 1)) "$TPL"; cat "$TMPDATA"; tail -n +$((MARK + 1)) "$TPL"; } > "$TMPOUT" || exit 1
+chmod 600 "$TMPOUT"
+mv -f "$TMPOUT" "$OUT" || { echo "board: cannot write $OUT" >&2; exit 1; }
+printf '%s\n' "$OUT"
+
+if [ "$OPEN" = 1 ]; then
+  if grep -qi microsoft /proc/version 2>/dev/null && command -v explorer.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
+    explorer.exe "$(wslpath -w "$OUT")" >/dev/null 2>&1 || true   # explorer.exe exits 1 even when it works
+  elif [ "$(uname -s)" = Darwin ] && command -v open >/dev/null 2>&1; then
+    open "$OUT" >/dev/null 2>&1 || true
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$OUT" >/dev/null 2>&1 || true
+  fi
+fi
+exit 0
