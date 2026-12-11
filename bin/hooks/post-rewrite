@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# After a pull --rebase: refresh the installed harness. Never blocks.
+# After a pull --rebase: refresh the installed harness, then rebuild the dashboard in the background when
+# the repo has board=auto. Never blocks.
 [ "${1:-}" = "rebase" ] || exit 0
 HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
 "$HERE/../link-harness" --quiet || true
+"$HERE/../board-auto" || true
