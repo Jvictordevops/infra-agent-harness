@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+This release adds Copilot CLI: `copilot plugin install Jvictordevops/infra-agent-harness` gives Copilot the three guards and the skills, as Claude Code has them (tested on macOS with Copilot CLI 1.0.124). It also adds a read-only AWS session for the agent (`bin/aws-scoped`, tested on a real account) and moves `credential-guard` entirely onto the common command parser.
+
 ### Added
 
 - `bin/aws-scoped`: a `credential_process` helper that gives the agent a read-only AWS session cut out of your own, with the STS operation `get-scoped-credentials` and the policy `packs/aws/scoped-readonly.json` (describe, list and get calls of 29 named services, because STS rejects a wildcard service such as `*:Describe*`; no secret values, API Gateway key values, object contents, tokens or `AssumeRole`). The source profile must be an SSO or role session: STS refuses access keys and the root user. The region is required, nothing is cached or written to disk, and the refusals of STS (access keys, root, a malformed policy, an expired login, a CLI without the operation) come with what to do. A policy with a wildcard service is refused before calling AWS. `link-harness` does not write `~/.aws/config`: the guide shows the three lines to copy. Keep read-only mode on: with it off the agent can still use the source profile. Kubernetes is not covered (EKS sees the same role ARN). Tested on a real account with AWS CLI 2.43.5 and an SSO administrator role: same identity, writes refused (`UnauthorizedOperation` on a `--dry-run`), reads allowed, secret values, object contents, SSM parameters and `AssumeRole` refused (table in `docs/architecture.md`).
@@ -29,6 +33,12 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 - `credential-guard` let a secret reach the screen when the command that prints it came after a wrapper with options or through a shell: `sudo -u root gh auth token`, `nice -n 5 …`, `timeout -s KILL 5 …`, `env -u X …`, `stdbuf -o0 …`, `echo $(case x in x) gh auth token;; esac)`, `echo "gh auth token" | bash`, `bash <<< "gh auth token"`, `find . -exec gh auth token \;`, `su -c "gh auth token" root`, `gh auth token | (cat)` and a pipe continued on the next line. They are blocked now; piping it into the tool that uses it, or keeping it in a variable, still passes.
 - Security: the three guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) read only the input format of Claude Code (`tool_name`, `tool_input`). In the format of Copilot CLI (`toolName: "bash"`, `toolArgs` as a JSON string or an object, `toolInput`) the command came out empty and the guard let everything through without a word. They now read both formats with one call to `jq` (`hooks/lib/input.sh`; Copilot's `bash`, `view` and `grep` are `Bash`, `Read` and `Grep`), and a shell tool call in Copilot's format whose command cannot be found (`toolArgs` that is not JSON, or has no command) is blocked with "unrecognised hook input"; so is any Copilot tool call whose `toolArgs` string is not JSON, and a `view` call without a path (a `grep` without a path passes). A call in Claude Code's format with an empty command still passes, as before. Registering the guards in Copilot CLI is not part of this change.
 - `tests/doctor-security.sh` compared the output of `wc -l` as text; the `wc` of macOS pads it with spaces, so the macOS job failed on the `v0.2.0` tag. Only the test changes; the plugin is the same as in 0.2.0.
+
+### Known limits
+
+- The guards need `gawk` or the `awk` of macOS. With `mawk` as `awk` (the default on Debian and Ubuntu) they cannot read commands and block every one (they fail closed): install `gawk`.
+- Copilot CLI warns that installing a plugin straight from a repository is deprecated and that only `plugin@marketplace` installs will be supported later.
+- If a skill of the plugin also exists, with the same name, in `~/.copilot/skills` (for example a link left by an earlier manual install), Copilot shows only one of them: remove the old one.
 
 ## [0.2.0] - 2026-11-16
 
