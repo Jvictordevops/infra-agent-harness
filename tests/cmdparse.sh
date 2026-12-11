@@ -79,6 +79,58 @@ if ! parse "$(nest 5)" | grep -q '^5 deep opaque '; then echo "FAIL: 5 levels of
 t '' ''
 t $'ls\naws s3 ls' $'0 top data ls\n0 top opaque aws s3 ls'
 
+# A case inside $( … ): the ')' of its pattern does not close it; a word 'case' that is no keyword does not open one
+t 'echo $(case x in x) aws s3 ls;; esac) ls' $'0 top data echo $() ls\n1 sub data case x in x\n1 sub opaque aws s3 ls\n1 sub data esac'
+t 'echo $(grep case foo) ls' $'0 top data echo $() ls\n1 sub data grep case foo'
+t 'echo $(echo case x) ls' $'0 top data echo $() ls\n1 sub data echo case x'
+# Output routing (CMDP_ROUTE=1): 'node id parent kept out' before each command; out is - screen, > file, 0 /dev/null,
+# |N piped into node N, w the word of the parent, @N where node N's output goes
+rt() { # <command> <expected>
+  local got
+  got="$(printf '%s\n' "$1" | CMDP_ROUTE=1 CMDP_DATAFILE="${DATAFILE:-$LIB/cmdparse-data.txt}" "${AWKBIN:-awk}" -f "$LIB/cmdparse.awk" -f "$SINK")"
+  if [ "$got" != "$2" ]; then
+    echo "FAIL (route): $(printf '%s' "$1" | tr '\n' '~')"
+    printf '  want:\n%s\n  got:\n%s\n' "$(printf '%s' "$2" | sed 's/^/    /')" "$(printf '%s' "$got" | sed 's/^/    /')"
+    fail=1
+  fi
+}
+! grep -q '^node' <<<"$(parse 'gh a | cat > f; echo $(gh b)')" || { echo "FAIL: the routing is reported without CMDP_ROUTE=1"; fail=1; }
+rt 'gh a' $'node 1 0 0 -\n0 top opaque gh a'
+rt 'gh a | gh b' $'node 1 0 0 |2\n0 top opaque gh a\nnode 2 0 0 -\n0 top opaque gh b'
+rt 'gh a | gh b | gh c' $'node 1 0 0 |2\n0 top opaque gh a\nnode 2 0 0 |3\n0 top opaque gh b\nnode 3 0 0 -\n0 top opaque gh c'
+rt 'gh a |& gh b' $'node 1 0 0 |2\n0 top opaque gh a\nnode 2 0 0 -\n0 top opaque gh b'
+rt $'gh a |\n  gh b' $'node 1 0 0 |2\n0 top opaque gh a\nnode 2 0 0 -\n0 top opaque gh b'
+rt 'gh a > f; gh b >> f; gh c &> f; gh d >| f; gh e 1> f; gh f >&g' $'node 1 0 0 >\n0 top opaque gh a\nnode 2 0 0 >\n0 top opaque gh b\nnode 3 0 0 >\n0 top opaque gh c\nnode 4 0 0 >\n0 top opaque gh d\nnode 5 0 0 >\n0 top opaque gh e\nnode 6 0 0 >\n0 top opaque gh f'
+rt 'gh a > /dev/null; gh b 1>/dev/null; gh c &>/dev/null' $'node 1 0 0 0\n0 top opaque gh a\nnode 2 0 0 0\n0 top opaque gh b\nnode 3 0 0 0\n0 top opaque gh c'
+rt 'gh a 2>/dev/null; gh b 2>f; gh c 2>&1; gh d >&2; gh e < f' $'node 1 0 0 -\n0 top opaque gh a\nnode 2 0 0 -\n0 top opaque gh b\nnode 3 0 0 -\n0 top opaque gh c\nnode 4 0 0 -\n0 top opaque gh d\nnode 5 0 0 -\n0 top opaque gh e'
+rt 'gh a > f | gh b' $'node 1 0 0 >\n0 top opaque gh a\nnode 2 0 0 -\n0 top opaque gh b'
+rt 'gh a >/dev/null | gh b' $'node 1 0 0 0\n0 top opaque gh a\nnode 2 0 0 -\n0 top opaque gh b'
+rt 'sudo -u x nice -n 5 gh a | cat' $'node 1 0 0 |2\n0 top opaque gh a\nnode 2 0 0 -\n0 top data cat'
+rt 'echo x $(gh a)' $'node 1 0 0 -\n0 top data echo x $()\nnode 2 1 0 w\n1 sub opaque gh a'
+rt 'echo "`gh a`" > f' $'node 1 0 0 >\n0 top data echo $()\nnode 2 1 0 w\n1 sub opaque gh a'
+rt 'echo $(gh a | cat)' $'node 1 0 0 -\n0 top data echo $()\nnode 2 1 0 |3\n1 sub opaque gh a\nnode 3 1 0 w\n1 sub data cat'
+rt 'echo $(echo $(gh a))' $'node 1 0 0 -\n0 top data echo $()\nnode 2 1 0 w\n1 sub data echo $()\nnode 3 2 0 w\n2 sub opaque gh a'
+rt 'T=$(gh a) echo hi' $'node 1 0 0 -\n0 top data echo hi\nnode 2 1 1 w\n1 sub opaque gh a'
+rt 'T=$(gh a)' $'node 1 0 0 -\nnode 2 1 1 w\n1 sub opaque gh a'
+rt 'export T=$(gh a)' $'node 1 0 0 -\n0 top data export T=$()\nnode 2 1 0 w\n1 sub opaque gh a'
+rt 'echo T=$(gh a)' $'node 1 0 0 -\n0 top data echo T=$()\nnode 2 1 0 w\n1 sub opaque gh a'
+rt 'cat < <(gh a)' $'node 1 0 0 -\n0 top data cat\nnode 2 1 0 w\n1 sub opaque gh a'
+rt 'tee >(gh a)' $'node 1 0 0 -\n0 top data tee $()\nnode 2 1 0 -\n1 sub opaque gh a'
+rt 'echo $(case x in x) gh a;; esac)' $'node 1 0 0 -\n0 top data echo $()\nnode 2 1 0 w\n1 sub data case x in x\nnode 3 1 0 w\n1 sub opaque gh a\nnode 4 1 0 w\n1 sub data esac'
+rt 'echo $(case x in (x) gh a;; y) gh b;; esac; gh c) | cat' $'node 1 0 0 |2\n0 top data echo $()\nnode 2 0 0 -\n0 top data cat\nnode 3 1 0 w\n1 sub data case x in\nnode 4 1 0 w\n1 sub opaque x\nnode 5 1 0 w\n1 sub opaque gh a\nnode 6 1 0 w\n1 sub opaque y\nnode 7 1 0 w\n1 sub opaque gh b\nnode 8 1 0 w\n1 sub data esac\nnode 9 1 0 w\n1 sub opaque gh c'
+rt 'bash -c "gh a" > f' $'node 1 0 0 >\n0 top opaque bash -c gh a\nnode 2 1 0 @1\n1 sh opaque gh a'
+rt 'bash -c "gh a | cat" | gh b' $'node 1 0 0 |2\n0 top opaque bash -c gh a | cat\nnode 2 0 0 -\n0 top opaque gh b\nnode 3 1 0 |4\n1 sh opaque gh a\nnode 4 1 0 @1\n1 sh data cat'
+rt 'bash -c "bash -c \"gh a\"" > /dev/null' $'node 1 0 0 0\n0 top opaque bash -c bash -c "gh a"\nnode 2 1 0 @1\n1 sh opaque bash -c gh a\nnode 3 2 0 @2\n2 sh opaque gh a'
+rt 'eval "gh a" | cat' $'node 1 0 0 |2\n0 top opaque eval gh a\nnode 2 0 0 -\n0 top data cat\nnode 3 1 0 @1\n1 eval opaque gh a'
+rt 'ssh h gh a > f' $'node 1 0 0 >\n0 top opaque ssh h gh a\nnode 2 1 0 @1\n1 ssh opaque gh a'
+rt 'su -c "gh a" root | cat' $'node 1 0 0 |2\n0 top opaque su -c gh a root\nnode 2 0 0 -\n0 top data cat\nnode 3 1 0 @1\n1 su opaque gh a'
+rt 'watch gh a | cat' $'node 1 0 0 |2\nnode 2 0 0 -\n0 top data cat\nnode 3 1 0 @1\n1 watch opaque gh a'
+rt 'find . -exec gh a \; > f' $'node 1 0 0 >\n0 top opaque find . -exec gh a ;\nnode 2 1 0 @1\n1 exec opaque gh a'
+rt 'echo "gh a" | bash > f' $'node 1 0 0 |2\n0 top data echo gh a\nnode 2 0 0 >\n0 top opaque bash\nnode 3 2 0 @2\n1 pipe opaque gh a'
+rt 'bash <<< "gh a"' $'node 1 0 0 -\n0 top opaque bash\nnode 2 1 0 @1\n1 herestring opaque gh a'
+rt $'bash <<EOF > f\ngh a\nEOF' $'node 1 0 0 >\n0 top opaque bash\nnode 2 1 0 @1\n1 heredoc opaque gh a'
+rt $'cat <<EOF | gh b\nx\nEOF' $'node 2 0 0 -\n0 top opaque gh b\nnode 1 0 0 |2\n0 top data cat'
+
 # The list of data commands is needed: without it the parser fails (exit 2), and so the guard blocks
 DATAFILE="$ROOT/does-not-exist" parse 'ls' >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] || { echo "FAIL: a missing list of data commands should make the parser exit 2, got $rc"; fail=1; }
