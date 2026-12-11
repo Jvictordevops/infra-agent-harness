@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# Tests for bin/board (read-only collector and static HTML page of the works repository), in a throwaway repository.
+# Checks are strings evaluated by check(): single quotes and variables used only there are intended.
+# shellcheck disable=SC2016,SC2034
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source-path=SCRIPTDIR source=lib/portable.sh
+. "$ROOT/tests/lib/portable.sh"   # snap
+TMP="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'rm -rf "$TMP"' EXIT
+unset IAH_LANG IAH_REPO IAH_METHOD IAH_OWNER IAH_TODAY
+export GIT_AUTHOR_NAME="Dana Doe" GIT_AUTHOR_EMAIL="dana@example.com"
+export GIT_COMMITTER_NAME="Dana Doe" GIT_COMMITTER_EMAIL="dana@example.com"
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+export IAH_TODAY=2030-02-01
+export XDG_STATE_HOME="$TMP/state"   # the real state is never touched
+fail=0
+check() { if eval "$2"; then :; else echo "FAIL: $1"; fail=1; fi; }
+
+R="$TMP/repo"; git init -q "$R"; mkdir -p "$R/contexts/acme"
+printf 'owner=alice\n' > "$R/.harness.conf"
+(cd "$R" && "$ROOT/bin/new-work" acme prj demo --date 2030-01-02 --title "Demo work" >/dev/null)
+W="$R/work/acme/2030-01-02.demo"
+board() { (cd "$R" && "$ROOT/bin/board" --json "$@" 2>/dev/null); }
+J() { board | jq -r "$1"; }   # one jq filter over the document
+JC() { board --check | jq -r "$1"; }   # the same, running check-work now
+
+# ROADMAP with every kind of task line
+cat > "$W/ROADMAP/2030-01-02.md" <<'RM'
+# Roadmap
+
+## What landed since 2030-01-01
+
+- **9.9** Not a task of this revision. ⇢ nobody
+
+## Carried
+
+- ~~**1.1** Finish the base~~ → [r](../RECORD/x.md)
+- **1.2** [~] Inventory the clusters. Then the rest. ⇢ alice (2030-01-20)
+
+## New
+
+### 2 · Second
+
+- **2.1** Ask the vendor. ⇢ josé_2-ops
+- **2.2** Define the `⇢ <who>` marker. Plain text.
+- **2.3.1** Third level task
+- **2.4** Bad marker. ⇢ al.ice (2030-01-20)
+
+## Blocked
+
+- **2.5** Waiting for the key. ⇢ bob (2030-02-03)
+
+## Dropped
+
+- ~~**2.6** Old idea~~ — not needed
+- **2.7** Unstruck dropped. ⇢ alice
+RM
+cat > "$W/README.md" <<'RD'
+---
+id: 2030-01-02.demo
+type: prj
+company: acme
+status: active
+tickets: [ACME-1, "ACME-2"]
+repos:
+  - acme/app
+  - acme/infra
+updated: 2030-01-15
+---
+# Demo work
+
+## Goal
+
+First paragraph of the goal
+on two lines.
+
+Second paragraph.
+
+## Objectives
+
+| Id | Objective | Done when |
+|---|---|---|
+| **1** | Base | **1.1** Base finished |
+| **2** | Vendor | **2.1** Answer received |
+| **2.1** | Sub objective | **2.2** x |
+
+## Status
+
+Old status paragraph.
+
+Last status paragraph,
+wrapped.
+
+## In progress
+
+- **1.2** Inventory the clusters
+  with a continuation
+  - a sub item that is not top level
+- Second item
+
+## Next steps
+
+- **2.1** Ask the vendor
+- **2.5** Unblock
+
+## Constraints
+
+- none
+RD
+mkdir -p "$W/RECORD"
+printf '# Cluster inventory\n\n**Task:** 1.2 Inventory the clusters\n\nbody\n' > "$W/RECORD/2030-01-10.inventory.WIP.md"
+printf '# Vendor answer\r\n\r\nno task line here\r\n' > "$W/RECORD/2030-01-12.vendor.done.md"
+printf -- '- one\n- two\n  - nested\n- three\n' > "$W/LESSONS.md"
+
+# a second, minimal work without README sections, ROADMAP or records, plus a legacy one with CRLF
+(cd "$R" && "$ROOT/bin/new-work" acme inc bare --date 2029-12-01 >/dev/null 2>&1)
+B="$R/work/acme/2029-12-01.bare"; rm -rf "$B/ROADMAP" "$B/RECORD"; printf -- '---\nstatus: closed\nupdated: 2029-12-05\n---\n# Bare\n' > "$B/README.md"
+mkdir -p "$R/work/acme/legacy-thing"; printf -- '---\r\nstatus: paused\r\n---\r\n# Legacy\r\n\r\n## Goal\r\n\r\nDo it.\r\n\r\n## In progress\r\n\r\n- Nothing yet.\r\n- Nothing.\r\n- NADA.\r\n- Nada todavía\r\n- Ninguno\r\n\r\n## Next steps\r\n\r\n- —\r\n- Nothing\r\n' > "$R/work/acme/legacy-thing/README.md"
+
+# ---- without git history (frontmatter fallback) -------------------------------------------
+check "json: valid"                  'board | jq -e . >/dev/null'
+check "top: schema and today"        '[ "$(J ".schema, .today" | tr "\n" " ")" = "1 2030-02-01 " ]'
+check "top: owner, language, executor word, dormant" '[ "$(J "[.owner,.language,.executor_word,.dormant_days]|join(\",\")")" = "alice,en,executor,15" ]'
+check "top: generated_at ISO with offset" 'J .generated_at | grep -Eq "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}(Z|[+-][0-9]{2}:[0-9]{2})$"'
+check "repo: no commits -> nulls"    '[ "$(J "[.repo.name,(.repo.commit|tostring),(.repo.commit_date|tostring)]|join(\",\")")" = "repo,null,null" ]'
+check "works: three, no commits"     '[ "$(J ".works|length")" = 3 ] && [ "$(J ".commits|length")" = 0 ]'
+check "work: path, context, slug, date" '[ "$(J ".works[]|select(.slug==\"demo\")|[.path,.context,.id,.date]|join(\",\")")" = "work/acme/2030-01-02.demo,acme,2030-01-02.demo,2030-01-02" ]'
+check "work: title, type, status, updated" '[ "$(J ".works[]|select(.slug==\"demo\")|[.title,.type,.status,.updated]|join(\",\")")" = "Demo work,prj,active,2030-01-15" ]'
+check "work: tickets and repos (flow and block lists)" '[ "$(J ".works[]|select(.slug==\"demo\")|(.tickets+.repos)|join(\",\")")" = "ACME-1,ACME-2,acme/app,acme/infra" ]'
+check "work: goal is the first paragraph" '[ "$(J ".works[]|select(.slug==\"demo\")|.goal")" = "First paragraph of the goal on two lines." ]'
+check "work: status_text is the last paragraph" '[ "$(J ".works[]|select(.slug==\"demo\")|.status_text")" = "Last status paragraph, wrapped." ]'
+check "work: in_progress top-level items only" '[ "$(J ".works[]|select(.slug==\"demo\")|.in_progress|join(\"|\")")" = "**1.2** Inventory the clusters with a continuation|Second item" ]'
+check "work: next_steps"             '[ "$(J ".works[]|select(.slug==\"demo\")|.next_steps|length")" = 2 ]'
+check "in_progress: placeholders (Nothing, Nothing., Nada, Ninguno...) skipped" '[ "$(J ".works[]|select(.id==\"legacy-thing\")|(.in_progress|length)+(.next_steps|length)")" = 0 ]'
+check "objectives: table rows, ids without **" '[ "$(J ".works[]|select(.slug==\"demo\")|.objectives|map(.id)|join(\",\")")" = "1,2,2.1" ] && [ "$(J ".works[]|select(.slug==\"demo\")|.objectives[0]|[.name,.criterion]|join(\"|\")")" = "Base|**1.1** Base finished" ]'
+T() { J ".works[]|select(.slug==\"demo\")|.roadmap.tasks[]|select(.id==\"$1\")|$2"; }
+check "roadmap: file"                '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.file")" = "ROADMAP/2030-01-02.md" ]'
+check "tasks: landed section skipped" '[ "$(T 9.9 .id)" = "" ]'
+check "tasks: struck is done, name, no ~~" '[ "$(T 1.1 "[.state,.name,.section]|join(\",\")")" = "done,Finish the base,Carried" ] && ! T 1.1 .text | grep -q "~~"'
+check "tasks: [~] is doing, no marker in text" '[ "$(T 1.2 "[.state,.name]|join(\",\")")" = "doing,Inventory the clusters" ] && ! T 1.2 .text | grep -q "\[~\]"'
+check "tasks: text keeps markdown"   '[ "$(T 1.1 .text)" = "Finish the base → [r](../RECORD/x.md)" ]'
+check "tasks: objective from id"     '[ "$(T 2.3.1 .objective)" = 2 ] && [ "$(T 2.3.1 .state)" = open ]'
+check "waiting: with date"           '[ "$(T 1.2 "[.waiting.who,.waiting.date]|join(\",\")")" = "alice,2030-01-20" ]'
+check "waiting: no date -> null, accented who" '[ "$(T 2.1 "[.waiting.who,(.waiting.date|tostring)]|join(\",\")")" = "josé_2-ops,null" ]'
+check "waiting: marker in a code span is none" '[ "$(T 2.2 ".waiting|tostring")" = null ]'
+check "waiting: invalid who -> null"  '[ "$(T 2.4 ".waiting|tostring")" = null ]'
+check "waiting: Blocked section"     '[ "$(T 2.5 "[.section,.waiting.who,.waiting.date]|join(\",\")")" = "Blocked,bob,2030-02-03" ]'
+check "waiting: done task has none"  '[ "$(T 1.1 ".waiting|tostring")" = null ]'
+check "tasks: Dropped keeps its section" '[ "$(T 2.6 "[.section,.state]|join(\",\")")" = "Dropped,dropped" ] && [ "$(T 2.7 "[.section,.state,(.waiting|tostring)]|join(\",\")")" = "Dropped,dropped,null" ]'
+check "tasks: nine in the revision" '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.tasks|length")" = 9 ]'
+R2() { J ".works[]|select(.slug==\"demo\")|.records[]|select(.slug==\"$1\")|$2"; }
+check "records: WIP with task line"  '[ "$(R2 inventory "[.file,.date,.state,.title,.task]|join(\",\")")" = "RECORD/2030-01-10.inventory.WIP.md,2030-01-10,WIP,Cluster inventory,1.2" ]'
+check "records: done, CRLF, no task"  '[ "$(R2 vendor "[.state,.title,(.task|tostring)]|join(\",\")")" = "done,Vendor answer,null" ]'
+check "lessons: top-level items"     '[ "$(J ".works[]|select(.slug==\"demo\")|.lessons")" = 3 ] && [ "$(J ".works[]|select(.slug==\"bare\")|.lessons")" = 0 ]'
+check "missing sections: nulls and empties" '[ "$(J ".works[]|select(.slug==\"bare\")|[(.roadmap|tostring),(.records|length),.goal,.status_text,(.objectives|length)]|join(\",\")")" = "null,0,,,0" ]'
+check "legacy folder: CRLF, no date"  '[ "$(J ".works[]|select(.id==\"legacy-thing\")|[.slug,(.date|tostring),.status,.title,.goal]|join(\",\")")" = "legacy-thing,null,paused,Legacy,Do it." ]'
+check "no git: last_change from updated" '[ "$(J ".works[]|select(.slug==\"demo\")|[.last_change,.days_idle]|join(\",\")")" = "2030-01-15,17" ]'
+check "no git: no updated -> null"   '[ "$(J ".works[]|select(.id==\"legacy-thing\")|[(.last_change|tostring),(.days_idle|tostring)]|join(\",\")")" = "null,null" ]'
+check "check: parsed from check-work" '[ "$(JC ".check|type")" = array ] && [ "$(JC "[.check[]|select(.level!=\"ERROR\" and .level!=\"WARN\")]|length")" = 0 ] && [ "$(JC ".check|length")" -ge 1 ]'
+check "check: waiting warning included" 'JC ".check[]|select(.level==\"WARN\")|.message" | grep -q "must be followed by one <who>"'
+
+# ---- with git ------------------------------------------------------------------------------
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-20T10:00:00" GIT_COMMITTER_DATE="2030-01-20T10:00:00" git commit -q -m "Open the works" -m "Task: demo 1.1 Finish the base
+Tarea: demo 1.2 Inventory the clusters")
+echo "more" >> "$W/LESSONS.md"
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-28T10:00:00" GIT_COMMITTER_DATE="2030-01-28T10:00:00" git commit -q -m "Plain commit, no trailer")
+printf '\nextra\n' >> "$B/README.md"
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2029-12-20T10:00:00" GIT_COMMITTER_DATE="2029-12-20T10:00:00" git commit -q -m "Old commit")
+check "git: valid and repo fields"   'board | jq -e . >/dev/null && [ "$(J ".repo.commit_date")" = 2029-12-20 ] && [ -n "$(J .repo.commit)" ] && [ "$(J .repo.branch)" != null ]'
+check "git: last_change and days_idle" '[ "$(J ".works[]|select(.slug==\"demo\")|[.last_change,.days_idle]|join(\",\")")" = "2030-01-28,4" ] && [ "$(J ".works[]|select(.slug==\"bare\")|[.last_change,.days_idle]|join(\",\")")" = "2029-12-20,43" ]'
+check "git: commits in the window, newest first" '[ "$(J ".commits|map(.date)|join(\",\")")" = "2030-01-28,2030-01-20" ]'
+check "git: trailers (both words)"   '[ "$(J ".commits[1].tasks|join(\"|\")")" = "demo 1.1 Finish the base|demo 1.2 Inventory the clusters" ] && [ "$(J ".commits[0].tasks|length")" = 0 ] && [ "$(J ".commits[1].subject")" = "Open the works" ]'
+check "git: window follows IAH_TODAY" '[ "$(IAH_TODAY=2030-03-30 J ".commits|length")" = 0 ] && [ "$(IAH_TODAY=2030-03-30 J ".works[]|select(.slug==\"demo\")|.days_idle")" = 61 ]'
+printf 'language=es\n' >> "$R/.harness.conf"
+check "language: es word and trailers" '[ "$(J ".language + \",\" + .executor_word")" = "es,ejecutor" ] && [ "$(J ".commits[1].tasks|length")" = 2 ]'
+sed -i.bak '/^language=/d' "$R/.harness.conf" && rm -f "$R/.harness.conf.bak"
+
+# ---- read-only, usage, resolution ----------------------------------------------------------
+before="$(snap "$R")"; board >/dev/null; after="$(snap "$R")"
+check "read-only: nothing written in the repo" '[ "$before" = "$after" ]'
+check "usage: unknown option -> exit 2"  '(cd "$R" && "$ROOT/bin/board" --nope >/dev/null 2>&1; [ $? = 2 ])'
+check "usage: --out needs a value -> exit 2" '(cd "$R" && "$ROOT/bin/board" --out >/dev/null 2>&1; [ $? = 2 ])'
+check "usage: --help -> exit 0"        '(cd "$R" && "$ROOT/bin/board" --help 2>&1 | grep -q "^usage: board ")'
+check "IAH_REPO resolves the repo"     '[ "$(cd "$TMP" && IAH_REPO="$R" "$ROOT/bin/board" --json | jq -r .repo.name)" = repo ]'
+check "cwd resolves the repo"          '[ "$(cd "$W/RECORD" && "$ROOT/bin/board" --json | jq -r .repo.name)" = repo ]'
+E="$TMP/empty"; mkdir -p "$E"
+check "empty folder: valid, no works"  '[ "$(IAH_REPO="$E" "$ROOT/bin/board" --json | jq -e ".works|length")" = 0 ]'
+check "git failing is not fatal"       '(cd "$R" && PATH="$TMP/nogit:$PATH" "$ROOT/bin/board" --json | jq -e . >/dev/null)'
+check "--no-check: check is empty"      '[ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -e ".check|length")" = 0 ]'
+check "board survives check-work errors" '(printf "x\n" > "$R/work/acme/2030-01-02.demo/stray-file.md"; board --check | jq -e ".check|map(select(.level==\"ERROR\"))|length>0" >/dev/null)'
+
+# ---- check-work apart: the stored review ------------------------------------------------------
+CF="$XDG_STATE_HOME/infra-agent-harness/board/check.json"
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+CI() { board "$@" | jq -c '.check_info|[.source,.stale]'; }
+check "review: --check writes check.json, file 600, dir 700" '[ -s "$CF" ] && [ "$(mode "$CF")" = 600 ] && [ "$(mode "$(dirname "$CF")")" = 700 ] && [ "$(ls -A "$(dirname "$CF")" | grep -c "^\.check\.")" = 0 ]'
+check "review: cache content (schema, root, commit, check)" 'jq -e --arg r "$R" ".schema==1 and .repo_root==\$r and (.generated_at|test(\"^[0-9]{4}-\")) and (.check|length>0) and (.commit|test(\"^[0-9a-f]{40}\$\"))" "$CF" >/dev/null'
+check "review: --check info is source run" '[ "$(CI --check)" = "[\"run\",false]" ] || [ "$(CI --check)" = "[\"run\",true]" ]'
+check "review: default reads the cache, no check-work" '[ "$(board | jq -r ".check_info.source")" = cache ] && [ "$(board | jq ".check|length")" = "$(jq ".check|length" "$CF")" ] && [ "$(board | jq -r ".check_info.at")" = "$(jq -r .generated_at "$CF")" ]'
+check "review: default does not run check-work" '(cp "$CF" "$TMP/cf.bak"; PATH="$TMP/nocw:$PATH"; mkdir -p "$TMP/nocw"; board | jq -e ".check|length>0" >/dev/null && cmp -s "$CF" "$TMP/cf.bak")'
+(cd "$R" && git add -A && GIT_AUTHOR_DATE="2030-01-29T10:00:00" GIT_COMMITTER_DATE="2030-01-29T10:00:00" git commit -q -m "Settle the stray file")
+check "review: --check on a clean tree is not stale" '[ "$(CI --check)" = "[\"run\",false]" ] && [ "$(CI)" = "[\"cache\",false]" ]'
+printf 'y\n' > "$R/work/acme/2030-01-02.demo/NOTES-old.txt"; sleep 1; board --check >/dev/null
+check "review: untracked file older than the review is not stale" '[ "$(CI)" = "[\"cache\",false]" ]'
+sleep 1; printf 'y\n' > "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt"
+check "review: file changed after the review is stale" '[ "$(CI)" = "[\"cache\",true]" ]'
+sleep 1; rm -f "$R/work/acme/2030-01-02.demo/NOTES-tmp.txt" "$R/work/acme/2030-01-02.demo/NOTES-old.txt"; board --check >/dev/null
+check "review: fresh again after a new review" '[ "$(CI)" = "[\"cache\",false]" ]'
+(cd "$R" && git commit -q --allow-empty -m "Empty commit after the review")
+check "review: a commit without file changes is not stale" '[ "$(CI)" = "[\"cache\",false]" ] && [ "$(board | jq -r ".check_info.commit")" != "$(cd "$R" && git rev-parse HEAD)" ]'
+check "review: --no-check is source off, no data" '[ "$(CI --no-check)" = "[\"off\",false]" ] && [ "$(board --no-check | jq ".check|length")" = 0 ]'
+check "review: --no-check leaves the cache alone" '[ "$(jq -r .commit "$CF")" != "$(cd "$R" && git rev-parse HEAD)" ]'
+cp "$CF" "$TMP/cf.good"
+jq '.repo_root="/elsewhere/repo"' "$TMP/cf.good" > "$CF"
+check "review: repo_root mismatch is ignored" '[ "$(board | jq -c "[.check_info.source,(.check|length)]")" = "[\"none\",0]" ]'
+printf 'not json {' > "$CF"
+check "review: invalid cache is ignored, no failure" '[ "$(board | jq -c "[.check_info.source,(.check|length)]")" = "[\"none\",0]" ] && (cd "$R" && "$ROOT/bin/board" --out "$TMP/bad.html" >/dev/null 2>&1; [ $? = 0 ])'
+printf '{"repo_root":"%s","check":"nope"}' "$R" > "$CF"
+check "review: cache with a wrong shape is ignored" '[ "$(board | jq -r ".check_info.source")" = none ]'
+rm -f "$CF"
+check "review: no cache -> source none, empty check" '[ "$(board | jq -c "[.check_info.source,.check_info.at,(.check|length)]")" = "[\"none\",null,0]" ]'
+check "review: --check recreates a missing cache" '(board --check >/dev/null; [ "$(mode "$CF")" = 600 ])'
+check "usage: --check is documented" '(cd "$R" && "$ROOT/bin/board" --help 2>&1 | grep -q -- "--check")'
+rm -f "$CF"
+
+# ---- the HTML page ---------------------------------------------------------------------------
+D="$XDG_STATE_HOME/infra-agent-harness/board"; H="$D/index.html"
+page() { (cd "$R" && "$ROOT/bin/board" --no-check "$@" 2>/dev/null); }
+json_of() { sed -n '/<script type="application\/json" id="board-data">/,/<\/script>/p' "$1" | sed '1d;$d'; }
+# a work whose title tries to close the script tag, plus the two JS line separators
+mkdir -p "$R/work/acme/2030-01-09.xss"
+printf -- '---\nstatus: active\n---\n# </script><script>alert(1)</script> <!-- x \xe2\x80\xa8 y \xe2\x80\xa9 z\n' > "$R/work/acme/2030-01-09.xss/README.md"
+check "page: default path is printed and written" '[ "$(page)" = "$H" ] && [ -s "$H" ]'
+check "page: dir 700, file 600"       '[ "$(mode "$D")" = 700 ] && [ "$(mode "$H")" = 600 ] && [ "$(mode "$XDG_STATE_HOME/infra-agent-harness")" = 700 ]'
+check "page: no temp files left"      '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l)" = 1 ]'
+check "page: data is valid JSON, same as --json" '[ "$(json_of "$H" | jq -S -c "del(.generated_at)")" = "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -S -c "del(.generated_at)")" ]'
+check "page: hostile title cannot close the tag" '[ "$(grep -c "</script>" "$H")" = 2 ] && ! grep -q "<script>alert" "$H" && ! grep -q "<!-- x" "$H"'
+check "page: hostile title survives intact in the data" '[ "$(json_of "$H" | jq -r ".works[]|select(.slug==\"xss\")|.title" | cut -c1-41)" = "</script><script>alert(1)</script> <!-- x" ]'
+check "page: U+2028/2029 are escaped"  '! grep -q "$(printf "\xe2\x80\xa8")" "$H" && ! grep -q "$(printf "\xe2\x80\xa9")" "$H"'
+check "page: CSP meta present"         'grep -q "http-equiv=\"Content-Security-Policy\" content=\"default-src '"'"'none'"'"'; style-src '"'"'unsafe-inline'"'"'; script-src '"'"'unsafe-inline'"'"'; img-src data:; base-uri '"'"'none'"'"'; form-action '"'"'none'"'"'\"" "$H"'
+check "template: no http(s) URLs"      '! grep -Eq "https?://" "$ROOT/assets/board/board.html"'
+check "template: no dangerous DOM sinks" '! grep -Eq "innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function" "$ROOT/assets/board/board.html"'
+check "template: JS reload and visibility" 'grep -q "setTimeout\|setInterval" "$ROOT/assets/board/board.html" && grep -q "visibilityState" "$ROOT/assets/board/board.html" && ! grep -qi "http-equiv=.refresh" "$ROOT/assets/board/board.html"'
+echo OLD > "$H"; chmod 644 "$H"
+check "page: rewrite replaces the old file, mode back to 600" 'page >/dev/null && ! grep -q OLD "$H" && [ "$(mode "$H")" = 600 ]'
+check "page: read-only on the works repo" 'b2="$(snap "$R")"; page >/dev/null; [ "$b2" = "$(snap "$R")" ]'
+O="$TMP/other/dir/page.html"
+check "--out: writes there and prints it" '[ "$(page --out "$O")" = "$O" ] && [ -s "$O" ] && [ "$(mode "$O")" = 600 ] && [ "$(mode "$TMP/other/dir")" = 700 ]'
+check "--out: nothing new in the default dir" '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l)" = 1 ]'
+check "--json still prints JSON, writes no page" 'rm -f "$O"; [ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -r .schema)" = 1 ] && [ ! -e "$O" ]'
+check "--check on a page: check data in the page" '(cd "$R" && "$ROOT/bin/board" --check --out "$TMP/c.html" >/dev/null 2>&1; json_of "$TMP/c.html" | jq -e "(.check|length>0) and .check_info.source==\"run\"" >/dev/null)'
+# --open with stub openers that fail: never fails; and with none at all
+mkdir -p "$TMP/stubs"
+for s in explorer.exe open xdg-open; do printf '#!/bin/sh\necho "$@" >> "%s/opened"\nexit 1\n' "$TMP" > "$TMP/stubs/$s"; chmod +x "$TMP/stubs/$s"; done
+printf '#!/bin/sh\necho "C:\\\\fake"\n' > "$TMP/stubs/wslpath"; chmod +x "$TMP/stubs/wslpath"
+check "--open: failing opener is not an error" '(cd "$R" && PATH="$TMP/stubs:$PATH" "$ROOT/bin/board" --no-check --open --out "$TMP/o.html" >/dev/null 2>&1; [ $? = 0 ]) && [ -s "$TMP/opened" ]'
+mkdir -p "$TMP/min"
+for c in bash jq awk git date sed grep head tail cat cut mktemp mkdir chmod mv rm dirname basename readlink uname tr sort printf ls wc; do p="$(command -v "$c" 2>/dev/null)"; [ -n "$p" ] && ln -sf "$p" "$TMP/min/$c"; done
+check "--open: no opener at all is not an error" '(cd "$R" && PATH="$TMP/min" "$(command -v bash)" "$ROOT/bin/board" --no-check --open --out "$TMP/n.html" >/dev/null 2>&1; [ $? = 0 ]) && [ -s "$TMP/n.html" ]'
+
+if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi

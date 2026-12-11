@@ -1,0 +1,488 @@
+#!/usr/bin/env bash
+# Read-only dashboard of the works repository: one static HTML page (default) or its JSON data (--json).
+# Usage: bin/board                 write the page to ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/index.html
+#        bin/board --out FILE      write the page to FILE instead
+#        bin/board --open          also open it (WSL: explorer.exe, macOS: open, else xdg-open; never fails)
+#        bin/board --json          print the JSON document on stdout instead of writing the page
+#        bin/board --check         run check-work now (slow, ~20 s), store the review, use it for this build
+#        bin/board --no-check      neither run nor read the review ("check" is [], check_info.source "off")
+#        bin/board -h | --help
+# Repository: $IAH_REPO, else the git repository of the current directory (same as bin/check-work).
+# Read-only mirror: it reads the works repo (files, `git log`); it writes nothing there and sends nothing anywhere.
+# check-work runs apart from the page build: only --check runs it and stores the result in
+# ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/check.json (dir 700, file 600, atomic); every
+# other build just reads that file (ignored if missing, invalid or from another repository), so it takes ~1 s. The page is one self-contained file (assets/board/board.html
+# with the JSON inside): no server, no network. Needs only bash, jq, awk and git (git is optional).
+# IAH_TODAY=YYYY-MM-DD overrides today's date (tests).
+# JSON (schema 1):
+#   schema, generated_at (local ISO 8601), today, repo{name,branch,commit,commit_date}, owner, language,
+#   executor_word, dormant_days (15, the threshold the consumer applies to days_idle), works[], commits[], check[],
+#   check_info
+#   works[]: path, context, id, slug, date, title, type, status, updated, tickets[], repos[], goal,
+#     status_text, in_progress[], next_steps[], objectives[{id,name,criterion}],
+#     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date}|null}]}|null,
+#     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle
+#   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
+#   check[]: level (ERROR|WARN), path, message   (parsed output of check-work)
+#   check_info: source (cache|run|none|off), at (ISO of the review or null), commit (works repo HEAD when it ran
+#     or null), stale (true when a file or folder under work/ changed after the review)
+#   check.json: schema 1, generated_at, repo_root, commit, check[]
+# Beyond the basic shape: roadmap.tasks only holds the sections Carried, New, Blocked, Dropped and any other
+# section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
+# section "Dropped"; text has the [~] marker and the strike-through ~~ removed.
+# Unknown values are null or empty; nothing here fails because a work is incomplete.
+# shellcheck disable=SC2016
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
+# shellcheck source-path=SCRIPTDIR source=lib/vocab.sh
+. "$HERE/lib/vocab.sh"   # also loads lib/conf.sh
+
+usage() {
+  cat <<'USAGE'
+usage: board [--json] [--check|--no-check] [--out FILE] [--open]
+  Default: write one self-contained HTML page (the dashboard) to
+  $XDG_STATE_HOME/infra-agent-harness/board/index.html (dir 700, file 600, atomic) and print its path.
+  --out FILE   write the page to FILE instead.
+  --open       open the page afterwards (WSL: explorer.exe, macOS: open, else xdg-open; never fails).
+  --json       print the JSON document on stdout instead of writing a page.
+  --check      run check-work now (slow), store the review and use it. Without it the last stored review
+               ($XDG_STATE_HOME/infra-agent-harness/board/check.json) is read, if any.
+  --no-check   neither run nor read the review ("check" is then []).
+  Read-only on the works repository; nothing is sent anywhere.
+  Repository: $IAH_REPO, else the git repository of the current directory.
+USAGE
+}
+
+JSON=0; NOCHECK=0; DOCHECK=0; OPEN=0; OUT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --json) JSON=1 ;;
+    --no-check) NOCHECK=1; DOCHECK=0 ;;
+    --check) DOCHECK=1; NOCHECK=0 ;;
+    --open) OPEN=1 ;;
+    --out) if [ $# -lt 2 ] || [ -z "$2" ]; then usage >&2; exit 2; fi; OUT="$2"; shift ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
+command -v jq >/dev/null 2>&1 || { echo "board: jq is required" >&2; exit 1; }
+
+ROOT="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+ROOT="$(cd "$ROOT" 2>/dev/null && pwd)" || { echo "board: no repository" >&2; exit 1; }
+vocab_load "$ROOT" 2>/dev/null
+OWNER="$(conf_owner "$ROOT")"
+TODAY="${IAH_TODAY:-$(date +%Y-%m-%d)}"
+case "$TODAY" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo "board: IAH_TODAY must be YYYY-MM-DD" >&2; exit 2 ;; esac
+Z="$(date +%z)"; case "$Z" in [+-][0-9][0-9][0-9][0-9]) Z="${Z%??}:${Z#???}" ;; esac
+NOW="$(date +%Y-%m-%dT%H:%M:%S)$Z"
+WINDOW=30
+CUTOFF="$(jq -n -r --arg t "$TODAY" --argjson w "$WINDOW" '(($t + "T00:00:00Z") | fromdate) - $w * 86400 | strftime("%Y-%m-%d")' 2>/dev/null)"
+[ -n "$CUTOFF" ] || CUTOFF="0000-00-00"
+
+# --- git ---------------------------------------------------------------------------------------
+INGIT=0; BRANCH=""; COMMIT=""; CDATE=""
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  INGIT=1
+  BRANCH="$(git -C "$ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
+  head="$(git -C "$ROOT" log -1 --format='%h	%cd' --date=short 2>/dev/null || true)"
+  COMMIT="${head%%	*}"; CDATE="${head#*	}"; [ -n "$head" ] || CDATE=""
+fi
+
+# --- work list ---------------------------------------------------------------------------------
+DIRS=()
+for d in "$ROOT"/work/*/*/; do
+  [ -d "$d" ] && DIRS+=("${d%/}")
+done
+
+FILES=()
+for d in "${DIRS[@]+"${DIRS[@]}"}"; do
+  r="work/${d#"$ROOT"/work/}"
+  [ -f "$d/README.md" ] && FILES+=("$r/README.md")
+  [ -f "$d/LESSONS.md" ] && FILES+=("$r/LESSONS.md")
+  latest=""
+  for f in "$d"/ROADMAP/*.md; do
+    b="${f##*/}"
+    case "$b" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md) latest="$b" ;; esac   # glob is sorted: the last wins
+  done
+  [ -n "$latest" ] && FILES+=("$r/ROADMAP/$latest")
+  for f in "$d"/RECORD/*.md; do
+    [ -f "$f" ] && FILES+=("$r/RECORD/${f##*/}")
+  done
+done
+
+# --- awk: works files -> TSV rows (tabs inside text become spaces, no newlines) ------------------
+read -r -d '' FILES_AWK <<'AWK_EOF'
+function clean(s) { gsub(/\r/, "", s); gsub(/\t/, " ", s); return s }
+function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+function emit(kind, a, b, c, d, e, f, g, h) {
+  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h)
+}
+function badwho(t,   u) {
+  if (t == "") return 1
+  if (t ~ /[^A-Za-z0-9_-]/) {
+    u = t; gsub(/[A-Za-z0-9_-]/, "", u)
+    if (u ~ /[]!"#$%&'()*+,.\/:;<=>?@\\^`{|}~[]/) return 1
+    if (index(t, "→") || index(t, "⇢") || index(t, "—") || index(t, "–") || index(t, "…")) return 1
+  }
+  return 0
+}
+function skipitem(s) { s = tolower(trim(s)); sub(/\.$/, "", s); return (s == "" || s == "—" || s == "-" || s == "nothing" || s == "nothing yet" || s == "nada" || s == "nada todavía" || s == "nada todavia" || s == "nada aún" || s == "nada aun" || s == "ninguno" || s == "ninguna") }
+function unquote(v) { if (v ~ /^".*"$/ || v ~ /^'.*'$/) v = substr(v, 2, length(v) - 2); return v }
+function flushitem() {
+  if (item != "") {
+    if (sec == "In progress" && !skipitem(item)) emit("INP", wp, trim(item))
+    else if (sec == "Next steps" && !skipitem(item)) emit("NXT", wp, trim(item))
+  }
+  item = ""
+}
+function flushpara() {
+  if (para != "") last = para
+  para = ""
+}
+function endsec() {
+  if (sec == "In progress" || sec == "Next steps") flushitem()
+  else if (sec == "Status") { flushpara(); if (last != "") emit("STA", wp, last); last = "" }
+  else if (sec == "Goal" && goal != "") emit("GOA", wp, goal)
+  goal = ""; goaldone = 0; para = ""; last = ""; item = ""
+}
+function endfile() {
+  if (kind == "readme") endsec()
+  else if (kind == "record") emit("REC", wp, rfile, rdate, rslug, rstate, title, rtask)
+  else if (kind == "lessons") emit("LES", wp, nles)
+  kind = ""
+}
+function startfile(   n, p, b) {
+  n = split(FILENAME, p, "/")
+  wp = p[1] "/" p[2] "/" p[3]; b = p[4]
+  sec = ""; goal = ""; goaldone = 0; para = ""; last = ""; item = ""
+  infm = 0; fmdone = 0; curkey = ""; title = ""; nles = 0; rtask = ""
+  if (b == "README.md" && n == 4) kind = "readme"
+  else if (b == "LESSONS.md" && n == 4) kind = "lessons"
+  else if (b == "ROADMAP" && n == 5) { kind = "roadmap"; emit("RMF", wp, "ROADMAP/" p[5]) }
+  else if (b == "RECORD" && n == 5) {
+    kind = "record"; rfile = "RECORD/" p[5]; rdate = ""; rslug = ""; rstate = ""
+    if (match(p[5], /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\..+\.(WIP|done)\.md$/)) {
+      rdate = substr(p[5], 1, 10); rstate = (p[5] ~ /\.WIP\.md$/) ? "WIP" : "done"
+      rslug = substr(p[5], 12); sub(/\.(WIP|done)\.md$/, "", rslug)
+    } else { rslug = p[5]; sub(/\.md$/, "", rslug) }
+  } else kind = ""
+}
+function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, s, t, p, state, bare, i, n2, ws) {
+  rest = substr(line, 3); struck = 0
+  if (substr(rest, 1, 2) == "~~") { struck = 1; rest = substr(rest, 3) }
+  if (!match(rest, /^\*\*[^*]+\*\*/)) return
+  id = substr(rest, 3, RLENGTH - 4); after = substr(rest, RLENGTH + 1)
+  if (id !~ /^[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$/) return
+  state = struck ? "done" : "open"
+  if (secname == "Dropped") state = "dropped"
+  text = trim(after)
+  if (substr(text, 1, 3) == "[~]") { if (!struck && secname != "Dropped") state = "doing"; text = trim(substr(text, 4)) }
+  if (struck) { p = index(text, "~~"); if (p > 0) text = substr(text, 1, p - 1) substr(text, p + 2) }
+  name = text
+  n2 = 4; ws[1] = ". "; ws[2] = " → "; ws[3] = " — "; ws[4] = " ⇢ "
+  for (i = 1; i <= n2; i++) { d = ws[i]; if (d == "") continue; p = index(name, d); if (p > 0) name = substr(name, 1, p - 1) }
+  name = trim(name); while (name ~ /\.$/) name = substr(name, 1, length(name) - 1)
+  who = ""; dt = ""
+  if (!struck && secname != "Dropped") {
+    s = $0; gsub(/`[^`]*`/, "", s)
+    p = index(s, "⇢")
+    if (p > 0) {
+      s = substr(s, p + length("⇢")); t = s; sub(/^[ \t]+/, "", t); sub(/[ \t].*$/, "", t)
+      if (!badwho(t)) {
+        who = t; q = s; sub(/^[ \t]+/, "", q); q = substr(q, length(t) + 1)
+        if (match(q, /^[ \t]*\([ \t]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*\)/)) {
+          dt = substr(q, RSTART, RLENGTH); gsub(/[^0-9-]/, "", dt)
+        }
+      }
+    }
+  }
+  emit("TSK", wp, id, name, text, state, secname, who, dt)
+}
+BEGIN { nw = split(twords, tw, "|") }
+FILENAME != cur { if (cur != "") endfile(); cur = FILENAME; startfile() }
+{ sub(/\r$/, "") }
+kind == "readme" {
+  if (FNR == 1 && $0 == "---") { infm = 1; next }
+  if (infm) {
+    if ($0 == "---") { infm = 0; fmdone = 1; next }
+    if (match($0, /^[A-Za-z_][A-Za-z0-9_]*:/)) {
+      k = substr($0, 1, RLENGTH - 1); v = substr($0, RLENGTH + 1); sub(/[ \t]+#.*$/, "", v); v = trim(v); curkey = ""
+      if (v == "") curkey = k
+      else if (v ~ /^\[.*\]$/) {
+        v = substr(v, 2, length(v) - 2); n = split(v, parts, ",")
+        for (i = 1; i <= n; i++) { x = unquote(trim(parts[i])); if (x != "") emit("FML", wp, k, x) }
+      } else emit("FM", wp, k, unquote(v))
+    } else if (curkey != "" && match($0, /^[ \t]*-[ \t]+/)) {
+      x = unquote(trim(substr($0, RLENGTH + 1))); if (x != "") emit("FML", wp, curkey, x)
+    }
+    next
+  }
+  if (title == "" && substr($0, 1, 2) == "# ") { title = trim(substr($0, 3)); emit("TTL", wp, title); next }
+  if (substr($0, 1, 3) == "## ") { endsec(); sec = trim(substr($0, 4)); next }
+  if (sec == "Goal") {
+    if (goaldone) next
+    if (trim($0) == "") { if (goal != "") goaldone = 1; next }
+    goal = (goal == "" ? "" : goal " ") trim($0)
+  } else if (sec == "Status") {
+    if (trim($0) == "") flushpara(); else para = (para == "" ? "" : para " ") trim($0)
+  } else if (sec == "In progress" || sec == "Next steps") {
+    if (substr($0, 1, 2) == "- ") { flushitem(); item = substr($0, 3) }
+    else if (item != "" && $0 ~ /^[ \t]+[^ \t]/ && $0 !~ /^[ \t]+[-*] /) item = item " " trim($0)
+  } else if (sec == "Objectives") {
+    if ($0 ~ /^\|[ \t]*\*\*/) {
+      n = split($0, c, "|"); id = trim(c[2]); gsub(/\*\*/, "", id)
+      if (id ~ /^[0-9]+(\.[0-9]+)?$/) emit("OBJ", wp, id, trim(c[3]), trim(c[4]))
+    }
+  }
+  next
+}
+kind == "roadmap" {
+  if (substr($0, 1, 3) == "## ") {
+    h = trim(substr($0, 4)); secname = h
+    split(h, w, " ")
+    if (w[1] == "Carried" || w[1] == "New" || w[1] == "Blocked" || w[1] == "Dropped") secname = w[1]
+    skipsec = (w[1] == "What" || w[1] == "Risks")
+    next
+  }
+  if (!skipsec && secname != "" && substr($0, 1, 2) == "- ") parse_task($0)
+  next
+}
+kind == "record" {
+  if (title == "" && substr($0, 1, 2) == "# ") { title = trim(substr($0, 3)); next }
+  if (rtask == "") {
+    for (i = 1; i <= nw; i++) {
+      pre = "**" tw[i] ":**"
+      if (index($0, pre) == 1) {
+        t = trim(substr($0, length(pre) + 1)); sub(/[ \t].*$/, "", t)
+        if (t ~ /^[0-9]+(\.[0-9]+)*$/) rtask = t
+      }
+    }
+  }
+  next
+}
+kind == "lessons" { if (substr($0, 1, 2) == "- ") nles++; next }
+END { if (cur != "") endfile() }
+AWK_EOF
+
+# --- awk: git log -> window commits and last change per work -----------------------------------
+# `git log` prints, per commit: @@C@@<hash> TAB <date> TAB <subject>, then the trailers, then the touched files.
+# It stops early once every work was seen and the commits are older than the window.
+read -r -d '' GIT_AWK <<'AWK_EOF'
+function clean(s) { gsub(/\r/, "", s); gsub(/\t/, " ", s); return s }
+function flush(   i) {
+  if (hash == "") return
+  if (cdate >= cutoff) print "C\t" hash "\t" cdate "\t" clean(subj) "\t" clean(tasks)
+  hash = ""
+}
+BEGIN {
+  n = split(works, w, "|"); for (i = 1; i <= n; i++) if (w[i] != "") { want[w[i]] = 1; total++ }
+  nt = split(tws, tw, "|")
+}
+index($0, "@@C@@") == 1 {
+  flush()
+  s = substr($0, 6); p = index(s, "\t"); hash = substr(s, 1, p - 1); s = substr(s, p + 1)
+  p = index(s, "\t"); cdate = substr(s, 1, p - 1); subj = substr(s, p + 1); tasks = ""
+  if (cdate < cutoff && seen >= total) { hash = ""; exit }
+  next
+}
+hash == "" { next }
+{
+  for (i = 1; i <= nt; i++) {
+    pre = tw[i] ": "
+    if (index($0, pre) == 1) { tasks = tasks (tasks == "" ? "" : "\037") substr($0, length(pre) + 1); next }
+  }
+  if (substr($0, 1, 5) == "work/") {
+    m = split($0, q, "/")
+    if (m >= 4) {
+      k = q[1] "/" q[2] "/" q[3]
+      if ((k in want) && !(k in got)) { got[k] = 1; seen++; print "L\t" k "\t" cdate }
+    }
+  }
+}
+END { flush() }
+AWK_EOF
+
+# --- check-work, parsed --------------------------------------------------------------------------
+read -r -d '' CHECK_AWK <<'AWK_EOF'
+{
+  sub(/\r$/, "")
+  if (match($0, /^(ERROR|WARN) +/)) {
+    lvl = substr($0, 1, index($0, " ") - 1); rest = substr($0, RLENGTH + 1)
+    p = index(rest, ": ")
+    if (p > 0) { path = substr(rest, 1, p - 1); msg = substr(rest, p + 2) } else { path = ""; msg = rest }
+    gsub(/\t/, " ", path); gsub(/\t/, " ", msg)
+    print "K\t" lvl "\t" path "\t" msg
+  }
+}
+AWK_EOF
+
+# --- check-work: run apart (--check) or read the stored review ------------------------------------------------
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board"
+CACHE="$STATE_DIR/check.json"
+HEADFULL=""; DIRTY=0
+if [ "$INGIT" = 1 ]; then
+  HEADFULL="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+fi
+CHECK_JSON='[]'; CHECK_INFO='{"source":"off","at":null,"commit":null,"stale":false}'
+if [ "$DOCHECK" = 1 ]; then
+  CHECK_JSON="$(IAH_REPO="$ROOT" "$HERE/check-work" 2>/dev/null | awk "$CHECK_AWK" \
+    | jq -R -s 'split("\n") | map(select(length > 0) | split("\t")) | map({level: .[1], path: .[2], message: .[3]})' 2>/dev/null)"   # check-work exits 1 on errors: not a failure
+  [ -n "$CHECK_JSON" ] || CHECK_JSON='[]'
+  CHECK_INFO="$(jq -n -c --arg at "$NOW" --arg c "$HEADFULL" '{source: "run", at: $at, commit: ($c | if . == "" then null else . end), stale: false}')"
+  umask 077
+  if mkdir -p "$STATE_DIR" 2>/dev/null; then
+    chmod 700 "$STATE_DIR" 2>/dev/null
+    TMPCACHE="$(mktemp "$STATE_DIR/.check.XXXXXX" 2>/dev/null)" || TMPCACHE=""
+    if [ -n "$TMPCACHE" ] \
+       && jq -n --arg at "$NOW" --arg root "$ROOT" --arg c "$HEADFULL" --argjson k "$CHECK_JSON" \
+            '{schema: 1, generated_at: $at, repo_root: $root, commit: ($c | if . == "" then null else . end), check: $k}' > "$TMPCACHE" 2>/dev/null \
+       && chmod 600 "$TMPCACHE" && mv -f "$TMPCACHE" "$CACHE"; then :
+    else
+      [ -z "$TMPCACHE" ] || rm -f "$TMPCACHE"
+      echo "board: could not store the review in $CACHE" >&2
+    fi
+  else
+    echo "board: could not create $STATE_DIR" >&2
+  fi
+elif [ "$NOCHECK" = 0 ]; then
+  CHECK_INFO='{"source":"none","at":null,"commit":null,"stale":false}'
+  if [ -f "$CACHE" ]; then
+    # stale = something under work/ changed on disk after the review (what check-work reads), committed or not
+    [ -z "$(find "$ROOT/work" -newer "$CACHE" -print 2>/dev/null | head -n 1)" ] || DIRTY=1
+    got="$(jq -c --arg root "$ROOT" 'if type == "object" and .repo_root == $root and (.check | type) == "array" and (.check | all(type == "object")) then . else empty end' "$CACHE" 2>/dev/null)"
+    if [ -n "$got" ]; then
+      CHECK_JSON="$(printf '%s' "$got" | jq -c '.check | map({level: (.level | tostring), path: (.path | tostring), message: (.message | tostring)})')"
+      CHECK_INFO="$(printf '%s' "$got" | jq -c --argjson dirty "$DIRTY" \
+        '(.commit | if type == "string" and . != "" then . else null end) as $c
+         | {source: "cache", at: (.generated_at | if type == "string" then . else null end), commit: $c,
+            stale: ($dirty == 1)}')"
+    fi
+  fi
+fi
+
+TWORDS="Task|Tarea"
+[ -n "${VOC_TASK:-}" ] && TWORDS="$VOC_TASK|Task|Tarea"
+WORKLIST=""
+for d in "${DIRS[@]+"${DIRS[@]}"}"; do WORKLIST="$WORKLIST|work/${d#"$ROOT"/work/}"; done
+
+collect() {
+{
+  for d in "${DIRS[@]+"${DIRS[@]}"}"; do printf 'DIR\twork/%s\n' "${d#"$ROOT"/work/}"; done
+  if [ "${#FILES[@]}" -gt 0 ]; then
+    (cd "$ROOT" && awk -v twords="$TWORDS" "$FILES_AWK" "${FILES[@]}") 2>/dev/null
+  fi
+  if [ "$INGIT" = 1 ] && [ -n "$COMMIT" ]; then
+    git -C "$ROOT" -c core.quotepath=off log --relative --date=short --name-only \
+      --format='@@C@@%h%x09%cd%x09%s%n%(trailers:only,unfold)' -- . 2>/dev/null \
+      | awk -v cutoff="$CUTOFF" -v works="$WORKLIST" -v tws="$TWORDS" "$GIT_AWK"
+  fi
+} | jq -n -R \
+    --arg now "$NOW" --arg today "$TODAY" --arg name "$(basename "$ROOT")" --arg branch "$BRANCH" \
+    --arg commit "$COMMIT" --arg cdate "$CDATE" --arg owner "$OWNER" --arg lang "${VOC_LANG:-en}" \
+    --arg exe "${VOC_EXECUTOR:-executor}" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" \
+    '
+  def nn: if . == "" or . == null then null else . end;
+  def days($a; $b): try ((((($b + "T00:00:00Z") | fromdate) - (($a + "T00:00:00Z") | fromdate)) / 86400) | floor) catch null;
+  def clamp: if . == null then null elif . < 0 then 0 else . end;
+  [inputs | split("\t")] as $rows
+  | ($rows | map(select(.[0] == "DIR") | .[1])) as $dirs
+  | ($rows | map(select(.[0] != "DIR" and .[0] != "C" and .[0] != "L" and .[0] != "K"))
+      | group_by(.[1]) | map({key: .[0][1], value: .}) | from_entries) as $by
+  | ($rows | map(select(.[0] == "L") | {key: .[1], value: .[2]}) | from_entries) as $last
+  | {
+      schema: 1,
+      generated_at: $now,
+      today: $today,
+      repo: { name: $name, branch: ($branch | nn), commit: ($commit | nn), commit_date: ($cdate | nn) },
+      owner: $owner,
+      language: $lang,
+      executor_word: $exe,
+      dormant_days: 15,
+      works: [ $dirs[] as $p
+        | ($by[$p] // []) as $r
+        | ($p | split("/")) as $seg
+        | ($seg[2]) as $id
+        | ($id | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}\\.")) as $dated
+        | ([$r[] | select(.[0] == "FM" and .[2] == "updated") | .[3]] | first // "") as $upd
+        | ([$r[] | select(.[0] == "RMF") | .[2]] | first // null) as $rf
+        | (($last[$p] // null) // ($upd | nn)) as $lc
+        | {
+            path: $p,
+            context: $seg[1],
+            id: $id,
+            slug: (if $dated then $id[11:] else $id end),
+            date: (if $dated then $id[0:10] else null end),
+            title: ([$r[] | select(.[0] == "TTL") | .[2]] | first // null),
+            type: ([$r[] | select(.[0] == "FM" and .[2] == "type") | .[3]] | first // null),
+            status: ([$r[] | select(.[0] == "FM" and .[2] == "status") | .[3]] | first // null),
+            updated: ($upd | nn),
+            tickets: [$r[] | select(.[0] == "FML" and .[2] == "tickets") | .[3]],
+            repos: [$r[] | select(.[0] == "FML" and .[2] == "repos") | .[3]],
+            goal: ([$r[] | select(.[0] == "GOA") | .[2]] | first // ""),
+            status_text: ([$r[] | select(.[0] == "STA") | .[2]] | first // ""),
+            in_progress: [$r[] | select(.[0] == "INP") | .[2]],
+            next_steps: [$r[] | select(.[0] == "NXT") | .[2]],
+            objectives: [$r[] | select(.[0] == "OBJ") | {id: .[2], name: .[3], criterion: .[4]}],
+            roadmap: (if $rf == null then null else {
+                  file: $rf,
+                  tasks: [$r[] | select(.[0] == "TSK") | {
+                    id: .[2], name: .[3], text: .[4], state: .[5], section: .[6],
+                    objective: (.[2] | split(".")[0] | if test("^[0-9]+$") then . else null end),
+                    waiting: (if .[7] == "" then null else {who: .[7], date: (.[8] | nn)} end)
+                  }]
+                } end),
+            records: [$r[] | select(.[0] == "REC") | {file: .[2], date: (.[3] | nn), slug: .[4], state: (.[5] | nn), title: (.[6] | nn), task: (.[7] | nn)}],
+            lessons: ([$r[] | select(.[0] == "LES") | .[2] | tonumber] | first // 0),
+            last_change: $lc,
+            days_idle: (if $lc == null then null else days($lc; $today) | clamp end)
+          }
+      ],
+      commits: [$rows[] | select(.[0] == "C") | {hash: .[1], date: .[2], subject: .[3], tasks: ((.[4] // "") | if . == "" then [] else split("\u001f") end)}],
+      check: $check,
+      check_info: $check_info
+    }'
+}
+
+if [ "$JSON" = 1 ]; then collect; exit $?; fi
+
+# --- the page: template + data ---------------------------------------------------------------------
+TPL="$HERE/../assets/board/board.html"
+[ -f "$TPL" ] || { echo "board: template not found: $TPL" >&2; exit 1; }
+MARK="$(grep -n '^__BOARD_DATA__$' "$TPL" | head -n 1 | cut -d: -f1)"
+[ -n "$MARK" ] || { echo "board: template has no data marker" >&2; exit 1; }
+if [ -z "$OUT" ]; then
+  OUT="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/index.html"
+  DEFAULT_OUT=1
+else
+  DEFAULT_OUT=0
+fi
+umask 077
+OUTDIR="$(dirname "$OUT")"
+mkdir -p "$OUTDIR" || { echo "board: cannot create $OUTDIR" >&2; exit 1; }
+[ "$DEFAULT_OUT" = 1 ] && chmod 700 "$OUTDIR" 2>/dev/null
+TMPDATA=""; TMPOUT=""
+trap 'rm -f "$TMPDATA" "$TMPOUT"' EXIT
+TMPDATA="$(mktemp "$OUTDIR/.board-data.XXXXXX")" || { echo "board: cannot create a temporary file" >&2; exit 1; }
+TMPOUT="$(mktemp "$OUTDIR/.board.XXXXXX")" || { echo "board: cannot write in $OUTDIR" >&2; exit 1; }
+# The data sits inside <script type="application/json">: nothing in it may close the tag or open a comment
+# (</ and <!-- become JSON escapes), and U+2028/U+2029 are written as escapes.
+collect | jq -r 'tojson | gsub("</"; "<\\/") | gsub("<!--"; "\\u003c!--") | gsub("(?i)<(?=script)"; "\\u003c") | gsub(" "; "\\u2028") | gsub(" "; "\\u2029")' > "$TMPDATA" \
+  || { echo "board: could not build the data" >&2; exit 1; }
+[ -s "$TMPDATA" ] || { echo "board: could not build the data" >&2; exit 1; }
+{ head -n $((MARK - 1)) "$TPL"; cat "$TMPDATA"; tail -n +$((MARK + 1)) "$TPL"; } > "$TMPOUT" || exit 1
+chmod 600 "$TMPOUT"
+mv -f "$TMPOUT" "$OUT" || { echo "board: cannot write $OUT" >&2; exit 1; }
+printf '%s\n' "$OUT"
+
+if [ "$OPEN" = 1 ]; then
+  if grep -qi microsoft /proc/version 2>/dev/null && command -v explorer.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
+    explorer.exe "$(wslpath -w "$OUT")" >/dev/null 2>&1 || true   # explorer.exe exits 1 even when it works
+  elif [ "$(uname -s)" = Darwin ] && command -v open >/dev/null 2>&1; then
+    open "$OUT" >/dev/null 2>&1 || true
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$OUT" >/dev/null 2>&1 || true
+  fi
+fi
+exit 0

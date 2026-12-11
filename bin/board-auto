@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# board-auto: rebuild the dashboard in the background after the works repo changes.
+# Called by the post-commit, post-merge and post-rewrite git hooks (bin/hooks/). It does nothing unless the
+# repository's .harness.conf has "board=auto". Then it starts `board --check` detached and returns at once:
+# a commit or a pull never waits for it, and it never fails.
+# One run at a time: a call while a run is going asks for one more run when it ends (the newest state wins).
+# Log of the last run: ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/auto.log (file 600).
+# Usage: board-auto            (from a hook or by hand, in the works repo or with IAH_REPO)
+set -u
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
+# shellcheck source-path=SCRIPTDIR source=lib/conf.sh
+. "$HERE/lib/conf.sh"
+
+# git sets GIT_DIR, GIT_INDEX_FILE and others for its hooks: the background run must read the repo as a
+# normal reader, so drop them all
+for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
+
+ROOT="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null)}"
+[ -n "$ROOT" ] && [ -d "$ROOT" ] || exit 0
+[ "$(conf_get "$ROOT" board)" = auto ] || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board"
+umask 077
+mkdir -p "$STATE" 2>/dev/null && chmod 700 "$STATE" 2>/dev/null || exit 0
+LOCK="$STATE/auto.lock"; AGAIN="$STATE/auto.again"; LOG="$STATE/auto.log"
+LIMIT="${IAH_BOARD_TIMEOUT:-300}"   # seconds for one build: a hung check-work must not live forever
+
+# take_lock: 0 when this process owns the lock now. A lock whose runner is gone is taken back; a lock
+# younger than a minute without a pid yet belongs to a runner that is starting.
+take_lock() {
+  mkdir "$LOCK" 2>/dev/null && return 0
+  local pid; pid="$(cat "$LOCK/pid" 2>/dev/null)"
+  if [ -n "$pid" ]; then kill -0 "$pid" 2>/dev/null && return 1
+  elif [ -n "$(find "$LOCK" -maxdepth 0 -mmin -1 2>/dev/null)" ]; then return 1
+  fi
+  rm -rf "$LOCK"; mkdir "$LOCK" 2>/dev/null
+}
+
+build() {
+  local t=()
+  if command -v timeout >/dev/null 2>&1; then t=(timeout "$LIMIT"); elif command -v gtimeout >/dev/null 2>&1; then t=(gtimeout "$LIMIT"); fi
+  {
+    printf 'board-auto: %s start (%s)\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$ROOT"
+    IAH_REPO="$ROOT" ${t[@]+"${t[@]}"} "$HERE/board" --check; local rc=$?
+    printf 'board-auto: %s exit %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$rc"
+  } > "$LOG.tmp" 2>&1
+  mv -f "$LOG.tmp" "$LOG"
+}
+
+if [ "${1:-}" = --run ]; then   # the detached runner: owns the lock until no more runs are asked
+  printf '%s\n' "$$" > "$LOCK/pid"
+  while :; do
+    while :; do rm -f "$AGAIN"; build; [ -e "$AGAIN" ] || break; done
+    rm -rf "$LOCK"
+    # a call that came between the last check and the unlock: run once more if nobody else took it
+    [ -e "$AGAIN" ] && take_lock && { printf '%s\n' "$$" > "$LOCK/pid"; continue; }
+    break
+  done
+  exit 0
+fi
+
+if take_lock; then
+  export IAH_REPO="$ROOT"
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$0" --run </dev/null >/dev/null 2>&1 &
+  else
+    nohup "$0" --run </dev/null >/dev/null 2>&1 &
+  fi
+  printf '%s\n' "$!" > "$LOCK/pid.tmp" 2>/dev/null && { [ -e "$LOCK/pid" ] || mv -f "$LOCK/pid.tmp" "$LOCK/pid"; }
+  rm -f "$LOCK/pid.tmp"
+else
+  : > "$AGAIN"
+fi
+exit 0
