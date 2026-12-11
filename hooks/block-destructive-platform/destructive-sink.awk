@@ -16,3 +16,4 @@ function cmd_seen(d, k, cls, m, V,   s, j) {
   for (j = 1; j <= NRULE; j++) if (s ~ RX[j]) hit(RN[j])
 }
 function cmd_redir(d, kind, target, lit) { }   # redirections are not looked at
+function cmd_node(id, par, kept, out) { }   # output routing is not looked at

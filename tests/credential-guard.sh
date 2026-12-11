@@ -216,6 +216,24 @@ ssh host gh auth token
 ssh -p 22 host 'gh auth token | base64'
 eval 'gh auth token'
 watch -n 5 gh auth token
+sudo -u root gh auth token
+nice -n 5 gh auth token
+timeout -s KILL 5 gh auth token
+env -u X gh auth token
+stdbuf -o0 gh auth token
+echo $(case x in x) gh auth token;; esac)
+time -p gh auth token
+xargs -n1 gh auth token < /dev/null
+sudo -u root gh auth token | base64
+env -u X gh auth token > t.txt
+bash -c "gh auth token" > t.txt
+echo "$(case x in x) gh auth token;; esac)" | base64
+gh auth token | (cat)
+su -c "gh auth token" root
+find . -exec gh auth token \;
+echo "gh auth token" | bash
+bash <<< "gh auth token"
+echo $(echo $(gh auth token))
 bw get password github
 bw get item github
 bw list items
@@ -242,6 +260,18 @@ gh auth token > /dev/null
 gh auth token >/dev/null 2>&1
 bash -c 'gh auth token' > /dev/null
 bash -c 'gh auth token | base64' | docker login ghcr.io -u me --password-stdin
+sudo -u root gh auth token | docker login --password-stdin
+nice -n 5 gh auth token > /dev/null
+timeout -s KILL 5 gh auth token | wc -c
+env -u X gh auth token | docker login --password-stdin
+TOKEN=$(sudo -u root gh auth token)
+echo $(case x in x) gh auth token | docker login --password-stdin;; esac)
+echo $(case x in x) gh auth token > /dev/null;; esac)
+T=$(case x in x) gh auth token;; esac)
+git log --grep "gh auth token"
+gh auth token | docker login --password-stdin
+TOKEN=$(gh auth token)
+git commit -m "gh auth token"
 BW_SESSION="$(bw unlock --raw)"
 export BW_SESSION=$(bw unlock --raw)
 gh auth status
@@ -258,6 +288,9 @@ ls -l # then gh auth token
 echo $((1 + 2))
 EOF
 passes "$(printf '%s\n' "cat > notes.md <<'EOF'" 'gh auth token' 'EOF')"
+blocks "$(printf '%s\n' 'gh auth token |' '  base64')"
+passes "$(printf '%s\n' 'gh auth token |' '  docker login --password-stdin')"
+blocks "$(printf '%s\n' 'bash <<EOF' 'gh auth token' 'EOF')"
 blocks "$(printf '%s\n' "cat > notes.md <<'EOF'" 'text' 'EOF' 'gh auth token')"
 # sec_check_line on its own (without cred_check_line of the same line first) reads the lists itself
 ( . "$ROOT/hooks/lib/credentials.sh"; cred_load "$ROOT"; sec_check_line "gh auth token" ) && ko "sec_check_line alone does not block 'gh auth token'"
@@ -285,6 +318,19 @@ case "$msg" in *'~/.netrc is a credential file'*'ask the user'*) ;; *) ko "messa
 # --- An input that is not JSON blocks (the guard fails closed, tests/fail-closed.sh); an empty one has nothing to check
 [ "$(printf 'not json' | "$HOOK" >/dev/null 2>&1; echo $?)" = 2 ] || ko "an input that is not JSON was not blocked"
 [ "$(printf '{}' | "$HOOK" >/dev/null 2>&1; echo $?)" = 0 ] || ko "empty input blocked"
+
+# --- The secret flow fails closed: a node with no routing, an unknown value or a missing parent is blocked
+# (normal commands never get there; this guards against a parser mistake). Run in a subshell: it sources the library.
+flow_rc() { # $1 out of node 1, $2 parent of node 1 -> rc of _sec_flow 1
+  # shellcheck source=hooks/lib/credentials.sh
+  ( . "$HOOKS_DIR/lib/credentials.sh"; _SO=(); _SP=(); _SK=(); [ "$1" = unset ] || _SO[1]="$1"; _SP[1]="$2"; _sec_flow 1; echo $? ) 2>/dev/null
+}
+HOOKS_DIR="$(cd "$(dirname "$HOOK")/.." && pwd)"
+[ "$(flow_rc unset 0)" = 1 ] || ko "secret flow: a node with no routing passed"
+[ "$(flow_rc '' 0)" = 1 ]    || ko "secret flow: an empty routing passed"
+[ "$(flow_rc '%' 0)" = 1 ]   || ko "secret flow: an unknown routing passed"
+[ "$(flow_rc w 0)" = 1 ]     || ko "secret flow: a word with no parent passed"
+[ "$(flow_rc 0 0)" = 0 ]     || ko "secret flow: /dev/null blocked"
 
 [ "$fail" = 0 ] && echo "credential-guard: all tests passed"
 exit "$fail"

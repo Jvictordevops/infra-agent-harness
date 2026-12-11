@@ -6,6 +6,9 @@
 #                                   plain; lit l = its * ? [ were all quoted or escaped (plain text, not a glob)
 #   S                               the end of the simple command
 #   R<TAB>flag<TAB>piece<TAB>lit    a piece of the target of '<' (read), same fields: blocks on its own
+#   N<TAB>node<TAB>par<TAB>kept<TAB>out
+#                                   the routing of a simple command (before its W lines; the format is in the header
+#                                   of hooks/lib/cmdparse.awk): where its output goes, for the secret-commands check
 #   K<TAB>line                      a line of the secret-commands files (SEC_FILES) whose anchor is in the
 #                                   command line (sec_check_line looks only at those)
 # The first argument of jq is a program, not a path: it is not reported (jq '.key' is not a *.key file). The
@@ -68,6 +71,8 @@ function cmd_seen(d, k, cls, n, V,   j, w) {
 }
 # Only '<' reads. Output targets (> >> &>) and descriptor copies are not arguments.
 function cmd_redir(d, kind, target, lit) { if (kind == "in") pieces(lit, -1, 1) }
+# Where the output of each simple command goes (the parser reports it with CMDP_ROUTE=1): N<TAB>node<TAB>par<TAB>kept<TAB>out
+function cmd_node(id, par, kept, out) { print "N\t" id "\t" par "\t" kept "\t" out }
 
 END {
   # First the lines of the secret-commands files (SEC_FILES, one path per line) whose anchor, their longest

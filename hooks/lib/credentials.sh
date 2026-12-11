@@ -194,15 +194,17 @@ _cred_segment() {
 cred_check_line() {
   local kind a b c d out files=""
   local _CW=() _CI=() _CF=() _CP=() _CL=()
-  _sec_files; files="$_SEC_FILES"; SEC_LINES=(); SEC_PICKED="$1"
+  _sec_files; files="$_SEC_FILES"; SEC_LINES=(); SEC_PICKED="$1"; SEC_OUT=""; SEC_FAILED=0
   # A parser that fails must not look like a line with nothing in it: the caller blocks (CRED_WHAT says why)
-  if ! out="$(printf '%s\n' "$1" | SEC_FILES="$files" CRED_ANCHORS="$CRED_ANCHORS" CRED_HOME="$HOME" cmdparse_run "$_CRED_SINK" 2>/dev/null)"; then
-    CRED_HIT="(none)"; CRED_WHAT="the command could not be parsed by awk on this machine, so it is blocked"; return 1
+  if ! out="$(printf '%s\n' "$1" | CMDP_ROUTE=1 SEC_FILES="$files" CRED_ANCHORS="$CRED_ANCHORS" CRED_HOME="$HOME" cmdparse_run "$_CRED_SINK" 2>/dev/null)"; then
+    SEC_FAILED=1; CRED_HIT="(none)"; CRED_WHAT="the command could not be parsed by awk on this machine, so it is blocked"; return 1
   fi
+  SEC_OUT="$out"
   while IFS=$'\t' read -r kind a b c d; do
     case "$kind" in
       B) CRED_HIT="(none)"; CRED_WHAT="$a"; return 1 ;;
       K) SEC_LINES+=("$a") ;;
+      N) ;;   # the routing: sec_check_line reads it from SEC_OUT
       W) _CW[a]="$b" ;;
       C) _CI+=("$a"); _CF+=("$b"); _CP+=("$c"); _CL+=("$d") ;;
       R) # a target of '<': read, whatever the command
@@ -218,126 +220,27 @@ cred_check_line() {
 }
 
 # --- Commands that print a secret (the rule is: show, no; use, yes): where does their output go?
-# Parser: the command line on stdin -> 'W<TAB>node<TAB>index<TAB>word' per word and, when a simple command
-# (node) ends, 'N<TAB>node<TAB>parent<TAB>word<TAB>out'. parent/word: the node and the index of its word that
-# holds this node as $(…), `…` or <(…) (-1 at the top). out: where its standard output goes: |<node> piped to
-# that node, > a file, 0 /dev/null, - the screen (top) or the word of the parent. Quotes are honoured ($(…)
-# also inside double quotes); comments, heredoc bodies, here-strings and input redirections are not words.
-# A subshell ( … ) or >(…) is only a separator; a ')' of a case pattern inside $(…) closes it too early.
-# shellcheck disable=SC2016  # an awk program: its $ are awk's
-_SEC_AWK='
-function newnode(par, pw) { nid++; P[nid] = par; PW[nid] = pw; NW[nid] = 0; OUT[nid] = "-"; return nid }
-function endnode(pipe,   nx) {
-  if (inword) emit_word()
-  nx = newnode(P[cur], PW[cur])
-  if (pipe && OUT[cur] == "-") OUT[cur] = "|" nx
-  print "N\t" cur "\t" P[cur] "\t" PW[cur] "\t" OUT[cur]
-  cur = nx; pend = ""; skipw = 0
-}
-function emit_word(   w) {
-  w = word; word = ""; inword = 0
-  if (hdpend) { hdm = w; sub(/^-/, "", hdm); hdpend = 0; return }
-  if (pend != "") { if (pend == "1" || pend == "&") OUT[cur] = (w == "/dev/null") ? "0" : ">"; pend = ""; return }
-  if (skipw) { skipw = 0; return }
-  gsub(/[\t\n]/, " ", w)
-  print "W\t" cur "\t" NW[cur] "\t" w
-  NW[cur]++
-}
-# $(…), `…` or <(…): a new node whose output goes into the word being built in the current one
-function open_sub(t) {
-  sp++; ST[sp] = t; SC[sp] = cur; SQ[sp] = q; SWD[sp] = word; SPD[sp] = pend; SSK[sp] = skipw; SHD[sp] = hdpend
-  cur = newnode(cur, NW[cur]); word = ""; inword = 0; q = ""; pend = ""; skipw = 0; hdpend = 0
-}
-function close_sub() {
-  if (inword) emit_word()
-  print "N\t" cur "\t" P[cur] "\t" PW[cur] "\t" OUT[cur]
-  cur = SC[sp]; q = SQ[sp]; word = SWD[sp]; pend = SPD[sp]; skipw = SSK[sp]; hdpend = SHD[sp]; sp--
-  inword = 1
-}
-function backtick() { if (sp > 0 && ST[sp] == "b") close_sub(); else open_sub("b") }
-{ buf = buf (NR > 1 ? "\n" : "") $0 }
-END {
-  L = length(buf); q = ""; word = ""; inword = 0; pend = ""; skipw = 0; hdpend = 0; hdm = ""; sp = 0; nid = 0
-  cur = newnode(-1, -1)
-  for (i = 1; i <= L; i++) {
-    c = substr(buf, i, 1); d = substr(buf, i + 1, 1)
-    if (q == "\047") { if (c == "\047") q = ""; else word = word c; continue }
-    if (q == "\"") {
-      if (c == "\\" && i < L && d ~ /["\\$`]/) { word = word d; i++; continue }
-      if (c == "\"") { q = ""; continue }
-      if (c == "$" && d == "(") { i++; open_sub("s"); continue }
-      if (c == "`") { backtick(); continue }
-      word = word c; continue
-    }
-    if (c == "\\" && i < L) { i++; if (d != "\n") { word = word d; inword = 1 }; continue }
-    if (c == "\047" || c == "\"") { q = c; inword = 1; continue }
-    if (c == "#" && !inword) { while (i < L && substr(buf, i + 1, 1) != "\n") i++; continue }
-    if (c == " " || c == "\t") { if (inword) emit_word(); continue }
-    if (c == "\n") {
-      endnode(0)
-      if (hdm != "") {   # skip the heredoc body, up to the line that is the marker (tabs allowed before it)
-        while (i < L) {
-          j = index(substr(buf, i + 1), "\n"); line = (j ? substr(buf, i + 1, j - 1) : substr(buf, i + 1))
-          i = j ? i + j : L
-          sub(/^\t+/, "", line)
-          if (line == hdm) break
-        }
-        hdm = ""
-      }
-      continue
-    }
-    if (c == "`") { backtick(); continue }
-    if (c == "$" && d == "(") { i++; open_sub("s"); continue }
-    if (c == "(") { if (inword) emit_word(); sp++; ST[sp] = "g"; endnode(0); continue }
-    if (c == ")") {
-      if (sp > 0 && ST[sp] == "s") { close_sub(); continue }
-      if (sp > 0 && ST[sp] == "g") sp--
-      endnode(0); continue
-    }
-    if (c == "|") { if (d == "|") { i++; endnode(0); continue }; if (d == "&") i++; endnode(1); continue }
-    if (c == "&") {
-      if (d == "&") { i++; endnode(0); continue }
-      if (d == ">") { if (inword) emit_word(); i++; if (substr(buf, i + 1, 1) == ">") i++; pend = "&"; continue }
-      endnode(0); continue
-    }
-    if (c == ";") { endnode(0); continue }
-    if (c == "<") {
-      if (inword && word ~ /^[0-9]+$/) { word = ""; inword = 0 } else if (inword) emit_word()
-      if (d == "<") {
-        if (substr(buf, i + 2, 1) == "<") { i += 2; skipw = 1; continue }   # <<< here-string: data
-        i++; hdpend = 1; continue                                           # << heredoc: marker
-      }
-      if (d == "(") { i++; open_sub("s"); continue }
-      if (d == "&") i++
-      skipw = 1; continue
-    }
-    if (c == ">") {
-      fd = "1"
-      if (inword && word ~ /^[0-9]+$/) { fd = word; word = ""; inword = 0 } else if (inword) emit_word()
-      if (d == ">" || d == "|") { i++; d = substr(buf, i + 1, 1) }
-      if (d == "&") { i++; skipw = 1; continue }                     # >&2, 2>&1: a copy of a descriptor
-      if (d == "(") { i++; sp++; ST[sp] = "g"; endnode(0); continue }  # >(…): a separate command
-      pend = fd; continue
-    }
-    word = word c; inword = 1
-  }
-  if (inword) emit_word()
-  while (sp > 0) { if (ST[sp] != "g") close_sub(); else sp-- }
-  print "N\t" cur "\t" P[cur] "\t" PW[cur] "\t" OUT[cur]
-}'
+# The same awk run that finds the credential paths also reports, per simple command, 'N<TAB>node<TAB>parent<TAB>
+# kept<TAB>out' (the format is in the header of hooks/lib/cmdparse.awk): where its standard output goes (the screen,
+# a file, /dev/null, piped into a node, the word of the node that holds it as $(…), or where the command that runs
+# it goes, for bash -c, eval, ssh…) and whether it is a VAR=$(…) kept in a variable. The prefixes (sudo -u x, VAR=,
+# timeout 5…) are already dropped from the words. cred_check_line keeps that output in SEC_OUT and sec_check_line
+# follows it for the commands of the secret-commands lists.
 
-_sec_words() { # $1 node -> _CW (its words) and _SEC_S (index of the command, after prefixes such as sudo, VAR=)
-  local n="$1" k m="${_SNW[$1]:-0}"
-  _CW=()
-  for ((k = 0; k < m; k++)); do _CW[k]="${_SW[$((n * 100000 + k))]-}"; done
-  _SEC_S=0
-  while [ "$_SEC_S" -lt "${#_CW[@]}" ]; do
-    case "${_CW[$_SEC_S]}" in
-      [A-Za-z_]*=*|sudo|env|command|exec|time|nohup|nice|xargs|'{'|'}'|'!'|if|then|else|elif|do|while|until|-*) _SEC_S=$((_SEC_S + 1)) ;;
-      timeout) _SEC_S=$((_SEC_S + 2)) ;;
-      *) break ;;
+_sec_load() { # SEC_OUT -> _SN (the nodes), _SP parent, _SK kept, _SO out, _SW words (node * 100000 + index), _SNW count
+  local kind a b c d node=0
+  while IFS=$'\t' read -r kind a b c d; do
+    case "$kind" in
+      N) node="$a"; _SN+=("$a"); _SP[a]="$b"; _SK[a]="$c"; _SO[a]="$d" ;;
+      W) _SW[node * 100000 + a]="$b"; _SNW[node]=$((a + 1)) ;;
     esac
-  done
+  done <<<"$SEC_OUT"
+}
+
+_sec_words() { # $1 node -> _CW (its words, the command first: the parser has dropped sudo, VAR=…) and _SEC_S=0
+  local n="$1" k m="${_SNW[$1]:-0}"
+  _CW=(); _SEC_S=0
+  for ((k = 0; k < m; k++)); do _CW[k]="${_SW[$((n * 100000 + k))]-}"; done
 }
 
 _sec_files() { # -> _SEC_FILES: the secret-commands files of the core and the packs of CRED_HARNESS, one per line
@@ -387,39 +290,13 @@ _sec_carrier() { # $1 node -> 0 if it passes the secret on to its output: a read
   _cred_is_reader "$_SEC_S"
 }
 
-_sec_inner() { # _CW/_SEC_S of a node -> 0 and _SEC_INNER if it runs a command line given as text (bash -c,
-  # eval, watch, ssh <host> …): its output is the output of that line
-  local k cmd="${_CW[$_SEC_S]-}"
-  cmd="${cmd##*/}"; _SEC_INNER=""
-  case "$cmd" in
-    bash|sh|zsh|dash|ksh)
-      for ((k = _SEC_S + 1; k < ${#_CW[@]}; k++)); do
-        case "${_CW[$k]}" in -*c) _SEC_INNER="${_CW[$((k + 1))]-}"; break ;; -*) ;; *) break ;; esac
-      done ;;
-    eval) _SEC_INNER="$(_cred_join $((_SEC_S + 1)))" ;;
-    watch)
-      for ((k = _SEC_S + 1; k < ${#_CW[@]}; k++)); do
-        case "${_CW[$k]}" in -n|--interval) k=$((k + 1)) ;; -*) ;; *) break ;; esac
-      done
-      _SEC_INNER="$(_cred_join "$k")" ;;
-    ssh)
-      for ((k = _SEC_S + 1; k < ${#_CW[@]}; k++)); do
-        case "${_CW[$k]}" in
-          -[BbcDEeFIiJLlmOoPpQRSWw]) k=$((k + 1)) ;;
-          -*) ;;
-          *) _SEC_INNER="$(_cred_join $((k + 1)))"; break ;;
-        esac
-      done ;;
-  esac
-  [ -n "$_SEC_INNER" ]
-}
-
 _sec_flow() { # $1 node whose output carries a secret -> 0 used (a tool that is not a reader, a variable,
-  # /dev/null); 1 written to a file; 2 reaches the output of the whole line (the screen, at the top).
-  # Sets CRED_WHAT.
-  local n="$1" o p w via=""
+  # /dev/null); 1 shown or written: on the screen, to a file, or through a reader/echo/tee. Sets CRED_WHAT.
+  local n="$1" o p via="" hops=0
   while :; do
-    o="${_SO[$n]--}"
+    # a node without routing, an unknown value or a loop is not followed: shown, so blocked (fail closed)
+    o="${_SO[$n]--}"; hops=$((hops + 1))
+    [ "$hops" -le 64 ] || o="?"
     case "$o" in
       0) return 0 ;;
       '>')
@@ -430,17 +307,18 @@ _sec_flow() { # $1 node whose output carries a secret -> 0 used (a tool that is 
         _sec_carrier "$n" || return 0
         if [ "$_SEC_TEE" = 1 ]; then CRED_WHAT="written to a file by 'tee'"; return 1; fi
         via="$_SEC_CMD"; continue ;;
+      '@'*) n="${o#@}"; continue ;;   # a text run by bash -c, eval, ssh…: out where the command that runs it goes
+      -|'')
+        if [ -n "$via" ]; then CRED_WHAT="shown through '$via'"; else CRED_WHAT="shown on the screen"; fi
+        return 1 ;;
+      w) ;;
+      *) CRED_WHAT="where its output goes could not be followed, so blocked"; return 1 ;;
     esac
-    p="${_SP[$n]--1}"
-    if [ "$p" -lt 0 ]; then
-      if [ -n "$via" ]; then CRED_WHAT="shown through '$via'"; else CRED_WHAT="shown on the screen"; fi
-      return 2
-    fi
-    w="${_SPW[$n]}"
-    _sec_words "$p"
-    # VAR=$(…) before the command is kept in a variable (TOKEN=$(…) echo done shows nothing). After it, the
-    # command decides: export/local VAR=$(…) are not carriers, echo VAR=$(…) is
-    case "${_CW[$w]-}" in [A-Za-z_]*=*) [ "$w" -lt "$_SEC_S" ] && return 0 ;; esac
+    # w: the word of the parent. VAR=$(…) before the command is kept in a variable (TOKEN=$(…) echo done shows
+    # nothing). After it, the command decides: export/local VAR=$(…) are not carriers, echo VAR=$(…) is
+    p="${_SP[$n]-0}"
+    [ "$p" -gt 0 ] 2>/dev/null || { CRED_WHAT="where its output goes could not be followed, so blocked"; return 1; }
+    [ "${_SK[$n]-0}" != 1 ] || return 0
     _sec_carrier "$p" || return 0
     if [ "$_SEC_TEE" = 1 ]; then CRED_WHAT="written to a file by 'tee'"; return 1; fi
     via="$_SEC_CMD"; n="$p"
@@ -448,38 +326,19 @@ _sec_flow() { # $1 node whose output carries a secret -> 0 used (a tool that is 
 }
 
 sec_check_line() {
-  local depth="${2:-0}" kind a b c d out n rc l
-  # The candidate lines (SEC_LINES) come from cred_check_line of this same line, which reads the lists in the awk
-  # it runs anyway: no process of its own for a command line without one. The lines run by bash -c, eval or
-  # ssh are part of it.
-  if [ "$depth" = 0 ] && [ "${SEC_PICKED-}" != "$1" ]; then cred_check_line "$1" || true; fi
+  local n
+  # The candidate lines (SEC_LINES) and the routing (SEC_OUT) come from cred_check_line of this same line, which
+  # reads the lists in the awk it runs anyway: no process of its own. The lines run by bash -c, eval or ssh are
+  # part of it.
+  if [ "${SEC_PICKED-}" != "$1" ]; then cred_check_line "$1" || true; fi
+  if [ "${SEC_FAILED-0}" = 1 ]; then CRED_HIT="(none)"; CRED_WHAT="not parsed by awk on this machine, so blocked"; return 1; fi
   [ "${#SEC_LINES[@]}" -gt 0 ] || return 0
-  local _SW=() _SNW=() _SP=() _SPW=() _SO=() _SN=() _CW=() _SEC_S=0 _SEC_CMD="" _SEC_TEE=0 _SEC_INNER=""
-  if ! out="$(printf '%s\n' "$1" | awk "$_SEC_AWK" 2>/dev/null)"; then
-    CRED_HIT="(none)"; CRED_WHAT="not parsed by awk on this machine, so blocked"; return 1
-  fi
-  while IFS=$'\t' read -r kind a b c d; do
-    case "$kind" in
-      W) _SW[a * 100000 + b]="$c"; _SNW[a]=$((b + 1)) ;;
-      N) _SN+=("$a"); _SP[a]="$b"; _SPW[a]="$c"; _SO[a]="$d" ;;
-    esac
-  done <<<"$out"
+  local _SW=() _SNW=() _SP=() _SK=() _SO=() _SN=() _CW=() _SEC_S=0 _SEC_CMD="" _SEC_TEE=0
+  _sec_load
   for n in ${_SN[@]+"${_SN[@]}"}; do
     _sec_words "$n"
-    if _sec_is_secret; then
-      :
-    elif [ "$depth" -lt 4 ] && _sec_inner; then
-      sec_check_line "$_SEC_INNER" $((depth + 1)); rc=$?
-      [ "$rc" = 1 ] && return 1
-      [ "$rc" = 2 ] || continue
-    else
-      continue
-    fi
-    _sec_flow "$n"; rc=$?
-    case "$rc" in
-      1) return 1 ;;
-      2) [ "$depth" = 0 ] && return 1; return 2 ;;
-    esac
+    _sec_is_secret || continue
+    _sec_flow "$n" || return 1
   done
   return 0
 }

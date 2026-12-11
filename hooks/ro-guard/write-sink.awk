@@ -42,6 +42,7 @@ function protected(raw,   p, i) {
 }
 function chk(raw, how,   w) { w = protected(raw); if (w != "") hit(how " " w) }
 function cmd_redir(d, kind, target, lit) { if (kind == "out") chk(target, "redirection to") }
+function cmd_node(id, par, kept, out) { }   # output routing is not looked at
 function cmd_seen(d, k, cls, m, V,   b, j, inplace) {
   if (k == "deep") return
   b = base(V[1])
