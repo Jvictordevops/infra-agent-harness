@@ -118,7 +118,7 @@ function badwho(t,   u) {
   }
   return 0
 }
-function skipitem(s) { s = trim(s); return (s == "" || s == "—" || s == "-" || s ~ /^(Nothing yet|Nada todav[ií]a|Nada a[uú]n|Ninguna?)\.?$/) }
+function skipitem(s) { s = tolower(trim(s)); sub(/\.$/, "", s); return (s == "" || s == "—" || s == "-" || s == "nothing" || s == "nothing yet" || s == "nada" || s == "nada todavía" || s == "nada todavia" || s == "nada aún" || s == "nada aun" || s == "ninguno" || s == "ninguna") }
 function unquote(v) { if (v ~ /^".*"$/ || v ~ /^'.*'$/) v = substr(v, 2, length(v) - 2); return v }
 function flushitem() {
   if (item != "") {

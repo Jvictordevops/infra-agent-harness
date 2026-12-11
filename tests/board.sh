@@ -115,7 +115,7 @@ printf -- '- one\n- two\n  - nested\n- three\n' > "$W/LESSONS.md"
 # a second, minimal work without README sections, ROADMAP or records, plus a legacy one with CRLF
 (cd "$R" && "$ROOT/bin/new-work" acme inc bare --date 2029-12-01 >/dev/null 2>&1)
 B="$R/work/acme/2029-12-01.bare"; rm -rf "$B/ROADMAP" "$B/RECORD"; printf -- '---\nstatus: closed\nupdated: 2029-12-05\n---\n# Bare\n' > "$B/README.md"
-mkdir -p "$R/work/acme/legacy-thing"; printf -- '---\r\nstatus: paused\r\n---\r\n# Legacy\r\n\r\n## Goal\r\n\r\nDo it.\r\n\r\n## In progress\r\n\r\n- Nothing yet.\r\n\r\n## Next steps\r\n\r\n- —\r\n' > "$R/work/acme/legacy-thing/README.md"
+mkdir -p "$R/work/acme/legacy-thing"; printf -- '---\r\nstatus: paused\r\n---\r\n# Legacy\r\n\r\n## Goal\r\n\r\nDo it.\r\n\r\n## In progress\r\n\r\n- Nothing yet.\r\n- Nothing.\r\n- NADA.\r\n- Nada todavía\r\n- Ninguno\r\n\r\n## Next steps\r\n\r\n- —\r\n- Nothing\r\n' > "$R/work/acme/legacy-thing/README.md"
 
 # ---- without git history (frontmatter fallback) -------------------------------------------
 check "json: valid"                  'board | jq -e . >/dev/null'
@@ -131,7 +131,7 @@ check "work: goal is the first paragraph" '[ "$(J ".works[]|select(.slug==\"demo
 check "work: status_text is the last paragraph" '[ "$(J ".works[]|select(.slug==\"demo\")|.status_text")" = "Last status paragraph, wrapped." ]'
 check "work: in_progress top-level items only" '[ "$(J ".works[]|select(.slug==\"demo\")|.in_progress|join(\"|\")")" = "**1.2** Inventory the clusters with a continuation|Second item" ]'
 check "work: next_steps"             '[ "$(J ".works[]|select(.slug==\"demo\")|.next_steps|length")" = 2 ]'
-check "in_progress: placeholders skipped" '[ "$(J ".works[]|select(.id==\"legacy-thing\")|(.in_progress|length)+(.next_steps|length)")" = 0 ]'
+check "in_progress: placeholders (Nothing, Nothing., Nada, Ninguno...) skipped" '[ "$(J ".works[]|select(.id==\"legacy-thing\")|(.in_progress|length)+(.next_steps|length)")" = 0 ]'
 check "objectives: table rows, ids without **" '[ "$(J ".works[]|select(.slug==\"demo\")|.objectives|map(.id)|join(\",\")")" = "1,2,2.1" ] && [ "$(J ".works[]|select(.slug==\"demo\")|.objectives[0]|[.name,.criterion]|join(\"|\")")" = "Base|**1.1** Base finished" ]'
 T() { J ".works[]|select(.slug==\"demo\")|.roadmap.tasks[]|select(.id==\"$1\")|$2"; }
 check "roadmap: file"                '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.file")" = "ROADMAP/2030-01-02.md" ]'
