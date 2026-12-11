@@ -47,6 +47,15 @@ cat > "$W/ROADMAP/2030-01-02.md" <<'RM'
 - **2.2** Define the `⇢ <who>` marker. Plain text.
 - **2.3.1** Third level task
 - **2.4** Bad marker. ⇢ al.ice (2030-01-20)
+- **3.1** Antigüedad de las esperas. Días de cada `⇢ <quién>` sin respuesta → [decisión](x.md)
+- **3.2** [~] Screen. Only exceptions. ⇢ alice · needs: look at it and approve (minutes)
+- **3.3** Buttons. Copy orders → [d](x.md) · needs: build it and show it (one session)
+- **3.4** No size. · needs: an answer
+- **3.5** Bad size. · needs: something (soon)
+- **3.6** Code span. Write `· needs: x (minutes)` in the docs.
+- **3.7** Twice. · needs: first (minutes) · needs: second (several days)
+- **3.8** With date. ⇢ bob (2030-02-03) · needs: reply (several days)
+- **3.9** In Spanish. · falta: verla (una sesión)
 
 ## Blocked
 
@@ -149,7 +158,7 @@ check "waiting: invalid who -> null"  '[ "$(T 2.4 ".waiting|tostring")" = null ]
 check "waiting: Blocked section"     '[ "$(T 2.5 "[.section,.waiting.who,.waiting.date]|join(\",\")")" = "Blocked,bob,2030-02-03" ]'
 check "waiting: done task has none"  '[ "$(T 1.1 ".waiting|tostring")" = null ]'
 check "tasks: Dropped keeps its section" '[ "$(T 2.6 "[.section,.state]|join(\",\")")" = "Dropped,dropped" ] && [ "$(T 2.7 "[.section,.state,(.waiting|tostring)]|join(\",\")")" = "Dropped,dropped,null" ]'
-check "tasks: nine in the revision" '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.tasks|length")" = 9 ]'
+check "tasks: eighteen in the revision" '[ "$(J ".works[]|select(.slug==\"demo\")|.roadmap.tasks|length")" = 18 ]'
 R2() { J ".works[]|select(.slug==\"demo\")|.records[]|select(.slug==\"$1\")|$2"; }
 check "records: WIP with task line"  '[ "$(R2 inventory "[.file,.date,.state,.title,.task]|join(\",\")")" = "RECORD/2030-01-10.inventory.WIP.md,2030-01-10,WIP,Cluster inventory,1.2" ]'
 check "records: done, CRLF, no task"  '[ "$(R2 vendor "[.state,.title,(.task|tostring)]|join(\",\")")" = "done,Vendor answer,null" ]'
@@ -175,6 +184,22 @@ check "git: trailers (both words)"   '[ "$(J ".commits[1].tasks|join(\"|\")")" =
 check "git: window follows IAH_TODAY" '[ "$(IAH_TODAY=2030-03-30 J ".commits|length")" = 0 ] && [ "$(IAH_TODAY=2030-03-30 J ".works[]|select(.slug==\"demo\")|.days_idle")" = 61 ]'
 printf 'language=es\n' >> "$R/.harness.conf"
 check "language: es word and trailers" '[ "$(J ".language + \",\" + .executor_word")" = "es,ejecutor" ] && [ "$(J ".commits[1].tasks|length")" = 2 ]'
+sed -i.bak '/^language=/d' "$R/.harness.conf" && rm -f "$R/.harness.conf.bak"
+
+# ---- code spans and the needs field ----------------------------------------------------------
+check "codespan: ⇢ in a span is not a marker, text complete" '[ "$(T 3.1 ".waiting|tostring")" = null ] && [ "$(T 3.1 .name)" = "Antigüedad de las esperas" ] && [ "$(T 3.1 .text)" = "Antigüedad de las esperas. Días de cada \`⇢ <quién>\` sin respuesta → [decisión](x.md)" ] && [ "$(T 3.1 ".needs|tostring")" = null ]'
+check "needs: with marker and size"  '[ "$(T 3.2 "[.waiting.who,.needs.text,.needs.size,.state]|join(\"|\")")" = "alice|look at it and approve|minutes|doing" ]'
+check "needs: not left in the text"  '[ "$(T 3.2 .text)" = "Screen. Only exceptions. ⇢ alice" ] && [ "$(T 3.3 .text)" = "Buttons. Copy orders → [d](x.md)" ] && ! T 3.4 .text | grep -q "needs:" && ! T 3.8 .text | grep -q "needs:"'
+check "needs: with link, one session" '[ "$(T 3.3 "[(.waiting|tostring),.needs.text,.needs.size]|join(\"|\")")" = "null|build it and show it|session" ]'
+check "needs: without size is null"  '[ "$(T 3.4 "[.needs.text,(.needs.size|tostring)]|join(\"|\")")" = "an answer|null" ] && [ "$(T 3.4 .name)" = "No size" ]'
+check "needs: unknown size stays in the text, size null" '[ "$(T 3.5 "[.needs.text,(.needs.size|tostring)]|join(\"|\")")" = "something (soon)|null" ]'
+check "needs: field inside a code span is text" '[ "$(T 3.6 ".needs|tostring")" = null ] && T 3.6 .text | grep -q "needs: x"'
+check "needs: last occurrence wins"  '[ "$(T 3.7 "[.needs.text,.needs.size]|join(\"|\")")" = "second|days" ] && [ "$(T 3.7 .text)" = "Twice. · needs: first (minutes)" ]'
+check "needs: waiting date kept"     '[ "$(T 3.8 "[.waiting.who,.waiting.date,.needs.text,.needs.size]|join(\"|\")")" = "bob|2030-02-03|reply|days" ]'
+check "needs: tasks without the field have null" '[ "$(T 1.2 ".needs|tostring")" = null ] && [ "$(T 1.1 ".needs|tostring")" = null ]'
+check "needs: en repository ignores the es word" '[ "$(T 3.9 ".needs|tostring")" = null ]'
+printf 'language=es\n' >> "$R/.harness.conf"
+check "needs: es word and size key"  '[ "$(T 3.9 "[.needs.text,.needs.size]|join(\"|\")")" = "verla|session" ] && [ "$(T 3.9 .text)" = "In Spanish." ] && [ "$(T 3.3 ".needs|tostring")" = null ]'
 sed -i.bak '/^language=/d' "$R/.harness.conf" && rm -f "$R/.harness.conf.bak"
 
 # ---- read-only, usage, resolution ----------------------------------------------------------

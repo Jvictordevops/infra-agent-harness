@@ -20,19 +20,19 @@ cat > "$TMP/fixture.json" <<'JSON'
   "works": [
     {"path": "work/acme/2030-01-02.demo", "context": "acme", "id": "2030-01-02.demo", "slug": "demo", "date": "2030-01-02",
      "title": "Demo work", "type": "prj", "status": "active", "tickets": ["ACME-1"], "goal": "Goal.", "status_text": "",
-     "in_progress": ["**1.2** Inventory"], "next_steps": ["**2.1** Ask [the vendor](https://example.com/x)"],
+     "in_progress": ["**1.2** Inventory. Listing the hosts, half done", "**2.3** Not the one"], "next_steps": ["**2.1** Ask [the vendor](https://example.com/x)"],
      "objectives": [{"id": "1", "name": "Base", "criterion": "x"}, {"id": "2", "name": "Vendor", "criterion": "y"}],
      "roadmap": {"file": "ROADMAP/2030-01-02.md", "tasks": [
        {"id": "1.1", "name": "Finish the base", "text": "", "state": "done", "section": "Carried", "objective": "1", "waiting": null},
        {"id": "1.2", "name": "Inventory", "text": "Inventory: list every `host` ⇢ alice (2030-01-30)", "state": "doing", "section": "Carried", "objective": "1", "waiting": {"who": "alice", "date": "2030-01-30"}},
-       {"id": "2.1", "name": "Ask the vendor", "text": "", "state": "open", "section": "New", "objective": "2", "waiting": {"who": "alice", "date": "2030-02-01"}},
-       {"id": "2.2", "name": "Sign off", "text": "", "state": "open", "section": "New", "objective": "2", "waiting": {"who": "ALICE", "date": "2030-02-04"}},
-       {"id": "2.3", "name": "Undated one", "text": "Undated one. Do it with **care** and see [the doc](https://example.com/d) ⇢ alice", "state": "open", "section": "New", "objective": "2", "waiting": {"who": "alice", "date": null}},
+       {"id": "2.1", "name": "Ask the vendor", "text": "", "state": "open", "section": "New", "objective": "2", "waiting": {"who": "alice", "date": "2030-02-01"}, "needs": {"text": "call them and confirm (`host`)", "size": "minutes"}},
+       {"id": "2.2", "name": "Sign off", "text": "", "state": "open", "section": "New", "objective": "2", "waiting": {"who": "ALICE", "date": "2030-02-04"}, "needs": {"text": "build it", "size": "session"}},
+       {"id": "2.3", "name": "Undated one", "text": "Undated one. Do it with **care** and see [the doc](https://example.com/d) ⇢ alice", "state": "open", "section": "New", "objective": "2", "waiting": {"who": "alice", "date": null}, "needs": {"text": "write the guide", "size": "days"}},
        {"id": "3.1", "name": "Delegated done", "text": "", "state": "open", "section": "New", "objective": "3", "waiting": {"who": "executor", "date": null}},
        {"id": "3.2", "name": "Delegated waiting", "text": "", "state": "doing", "section": "New", "objective": "3", "waiting": {"who": "executor", "date": null}},
        {"id": "3.3", "name": "Delegated nothing", "text": "", "state": "open", "section": "New", "objective": "3", "waiting": {"who": "executor", "date": null}},
        {"id": "4.1", "name": "Bob one", "text": "", "state": "open", "section": "Blocked", "objective": "4", "waiting": {"who": "bob", "date": "2030-02-10"}},
-       {"id": "4.2", "name": "Bob two", "text": "", "state": "open", "section": "Blocked", "objective": "4", "waiting": {"who": "bob", "date": null}},
+       {"id": "4.2", "name": "Bob two", "text": "", "state": "open", "section": "Blocked", "objective": "4", "waiting": {"who": "bob", "date": null}, "needs": {"text": "an answer", "size": null}},
        {"id": "4.3", "name": "Carol one", "text": "", "state": "open", "section": "Blocked", "objective": "4", "waiting": {"who": "carol", "date": null}},
        {"id": "5.1", "name": "Dropped idea", "text": "", "state": "dropped", "section": "Dropped", "objective": "5", "waiting": null},
        {"id": "5.2", "name": "Dropped open", "text": "", "state": "dropped", "section": "Dropped", "objective": "5", "waiting": {"who": "alice", "date": null}}
@@ -131,6 +131,24 @@ check('inconsistencies: ERROR first, then WARN, then closed with doing', JSON.st
 check('alerts: one list, inconsistencies then results, delegated, sleeping', hoy.avisos.map(a => a.kind).join() === 'incoh,incoh,incoh,incoh,result,deleg,deleg,dorm', hoy.avisos.map(a => a.kind));
 check('closed work with only "Nothing." in progress is not inconsistent', !hoy.incoherencias.some(x => x.work && x.work.slug === 'calm'));
 check('inconsistency explained with the work title', hoy.incoherencias[0].plain.length > 0 && B.viewHoy(Object.assign({}, data, { check: [{ level: 'WARN', path: 'work/acme/2030-01-02.demo/prompts', message: 'legacy folder (kept)' }] }), today).incoherencias[0].work.title === 'Demo work');
+// needs field: line, size, fallback, filter
+const byId = Object.fromEntries(dm0.items.map(i => [i.task.id, i]));
+check('needs: own field, size key kept', byId['2.1'].needs.text === 'call them and confirm (`host`)' && byId['2.1'].needs.size === 'minutes' && byId['2.2'].needs.size === 'session' && byId['2.3'].needs.size === 'days' && byId['4.2'].needs.size === null, byId['2.1'].needs);
+check('needs: none for a task without field that is not in progress', byId['2.3'].needs !== null && byId['4.1'].needs === null && byId['3.1'].needs === null);
+check('needs: in progress without field falls back to the README line, id and name stripped, no size', JSON.stringify(byId['1.2'].needs) === '{"text":"Listing the hosts, half done","size":null,"fallback":true}', byId['1.2'].needs);
+check('needs: fallback only for state doing and an exact id', byId['3.2'].needs === null && B.needsOf({ in_progress: ['**2.3** Not the one'], objectives: [] }, { id: '2.30', name: 'x', state: 'doing' }) === null && B.needsOf({ in_progress: ['**2.3** Not the one'] }, { id: '2.3', name: 'x', state: 'open' }) === null);
+check('needs: fallback drops the [~] mark too', B.needsOf({ in_progress: ['**1.2** [~] Inventory. Rest of it'] }, { id: '1.2', name: 'Inventory', state: 'doing' }).text === 'Rest of it');
+check('needs: its own field wins over the README line', B.needsOf({ in_progress: ['**1.2** Inventory. other'] }, { id: '1.2', name: 'Inventory', state: 'doing', needs: { text: 'mine', size: 'days' } }).text === 'mine');
+const nv = (n, lg) => JSON.stringify(B.needsView(n, lg));
+check('needs: words en and es, label first', nv({ text: 'x', size: 'minutes' }, 'en') === '{"label":"Needs","text":"x","size":"minutes","sizeLabel":"minutes"}' && nv({ text: 'x', size: 'session' }, 'en').includes('"sizeLabel":"one session"') && nv({ text: 'x', size: 'days' }, 'en').includes('"sizeLabel":"several days"') && nv({ text: 'x', size: 'minutes' }, 'es') === '{"label":"Falta","text":"x","size":"minutes","sizeLabel":"minutos"}' && nv({ text: 'x', size: 'session' }, 'es').includes('"sizeLabel":"una sesión"') && nv({ text: 'x', size: 'days' }, 'es').includes('"sizeLabel":"varios días"') && nv({ text: 'x', size: null }, 'es').includes('"sizeLabel":null') && B.needsView(null, 'es') === null);
+check('needs: search finds the needs text', B.viewProjects(data, today, { q: 'write the guide' }).active[0].items.map(i => i.task.id).join() === '2.3');
+check('description: a marker inside a code span is not the end of the text', B.taskDesc({ name: 'Age', text: 'Age. Days of each `⇢ <who>` without answer → [d](x.md)' }) === 'Days of each `⇢ <who>` without answer → [d](x.md)' && B.taskDesc({ name: 'Age', text: 'Age. About `⇢ x` ⇢ bob' }) === 'About `⇢ x`');
+const qk = B.viewProjects(data, today, { quick: true });
+check('quick wins: only tasks that need minutes, cards forced open and narrowed', qk.active.length === 1 && qk.active[0].forceOpen && qk.active[0].narrowed && qk.active[0].items.map(i => i.task.id).join() === '2.1' && qk.active[0].groups.length === 1 && qk.counts.tasks === 1 && qk.paused.length === 0, qk.active.map(c => c.items.length));
+check('quick wins: show all tasks drops the narrowing, keeps the card', B.viewProjects(data, today, { quick: true, showAll: { 'work/acme/2030-01-02.demo': true } }).active[0].items.length === 10);
+check('quick wins: combines with search and context', B.viewProjects(data, today, { quick: true, q: 'zzz' }).counts.projects === 0 && B.viewProjects(data, today, { quick: true, q: 'confirm' }).counts.tasks === 1 && B.viewProjects(data, today, { quick: true, ctx: ['other'] }).counts.projects === 0 && B.viewProjects(data, today, { quick: false }).active.length === 3);
+check('quick wins: no closed list', B.viewProjects(data, today, { quick: true, q: 'closed' }).closed.length === 0);
+check('quick wins: label en and es', B.I18N.en.f_quick === 'Quick wins: minutes' && B.I18N.es.f_quick === 'Lo que cuesta minutos');
 // Spanish
 const es = B.viewHoy(Object.assign({}, data, { language: 'es', executor_word: 'ejecutor' }), today);
 check('es: headline and plurals', B.headTitle(es) === 'Hoy, viernes 1 de febrero' && B.summaryText(es) === '3 proyectos abiertos · 2 tareas en curso · 3 con fecha esta semana (miércoles 30) · 6 tareas esperan a otros equipos', [B.headTitle(es), B.summaryText(es)]);

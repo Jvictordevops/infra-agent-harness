@@ -16,6 +16,7 @@
   --good: #0aac23; --good-ink: #006c10; --warn: #fbb315; --warn-ink: #0b0b0b; --serious: #f18a59; --crit: #dc3c3d; --crit-ink: #a62a2b;
   --neutral-bg: rgba(25,25,25,.06); --row-hover: #f2f5fa;
   --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647; --cn: #7c828d;
+  --sz1: #17806f; --sz2: #4a62b8; --sz3: #8a4fa0;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -23,6 +24,7 @@
     --accent: #519ced; --accent-h: #6aaaf0; --on-accent: #0b0b0b; --shadow: none;
     --good-ink: #0aac23; --crit-ink: #ee6a6b; --neutral-bg: rgba(255,255,255,.08); --row-hover: #1d1f24;
     --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263; --cn: #8b9099;
+    --sz1: #3fb7a2; --sz2: #8498e0; --sz3: #c08ad8;
   }
 }
 * { box-sizing: border-box; }
@@ -160,6 +162,18 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .ndoing::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .tdesc { font-size: 14px; color: var(--ink2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); line-clamp: var(--lines, 2); overflow: hidden; }
 .tdesc.open { display: block; }
+.trow .tdesc { font-size: 13px; color: var(--ink2); }
+.trow .tdesc.tneeds { font-size: 14px; line-height: 1.5; color: var(--ink); }
+.tneeds .nlbl { font-weight: 600; }
+.tneeds .nlbl::after { content: ":"; }
+.tneeds .sz { height: 20px; font-size: 12px; vertical-align: 1px; margin-left: 4px; }
+.tneeds code { color: var(--ink); }
+.chip.sz { font-weight: 500; color: var(--szc); background: color-mix(in srgb, var(--szc) 13%, transparent); }
+.chip.sz::before { content: ""; width: 14px; height: 6px; border-radius: 3px; flex: none; background: linear-gradient(90deg, var(--szc) var(--szfill, 33%), color-mix(in srgb, var(--szc) 30%, transparent) 0); }
+.chip.sz-minutes { --szc: var(--sz1); --szfill: 33%; } .chip.sz-session { --szc: var(--sz2); --szfill: 66%; } .chip.sz-days { --szc: var(--sz3); --szfill: 100%; }
+.sz-li { margin-top: 2px; font-size: 12px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.sz-li .nlbl { font-weight: 600; } .sz-li .nlbl::after { content: ":"; }
+.sz-li .sz { height: 18px; font-size: 11px; vertical-align: 1px; margin-left: 5px; }
 .tmain .linkbtn { align-self: flex-start; }
 .tdesc.none { font-style: italic; opacity: .85; }
 .tdesc strong { color: var(--ink); font-weight: 600; }
@@ -302,6 +316,7 @@ var Board = (function () {
       search_ph: 'Search project or task', search_label: 'Search projects and tasks',
       av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Delegated, no answer yet: {id} {name}',
       see_all: 'see all ({n})', show_less: 'show fewer', more: 'See more', less: 'See less', no_desc: 'No description in the ROADMAP',
+      needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
       idle: 'idle', days: 'days', day: 'day', brief_since: 'brief sent', sleep_q: 'Keep going, pause or close?',
       level_ERROR: 'Error', level_WARN: 'Warning',
@@ -361,6 +376,7 @@ var Board = (function () {
       search_ph: 'Buscar proyecto o tarea', search_label: 'Buscar proyectos y tareas',
       av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Delegado, sin respuesta: {id} {name}',
       see_all: 'ver todas ({n})', show_less: 'ver menos', more: 'Ver más', less: 'Ver menos', no_desc: 'Sin descripción en la ROADMAP',
+      needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
       idle: 'parado', days: 'días', day: 'día', brief_since: 'encargo enviado', sleep_q: '¿Seguir, pausar o cerrar?',
       level_ERROR: 'Error', level_WARN: 'Aviso',
@@ -515,9 +531,28 @@ var Board = (function () {
     return c.sort();
   }
   function ctxSlot(data, ctx) { var i = contextList(data).indexOf(ctx); return i < 0 || i >= 8 ? 0 : i + 1; }
+  // last index of ch in s outside `code spans` (-1 when none): a marker written in a code span is text
+  function lastOutside(s, ch) {
+    var m = s.replace(/`[^`]*`/g, function (x) { return new Array(x.length + 1).join('\u0001'); });
+    return m.lastIndexOf(ch);
+  }
+  var SIZES = { minutes: 'sz_minutes', session: 'sz_session', days: 'sz_days' };
+  // what is still missing: the task's own field, else (task in progress) its line of the README In progress
+  function needsOf(w, t) {
+    if (t.needs && t.needs.text) return { text: t.needs.text, size: SIZES[t.needs.size] ? t.needs.size : null };
+    if (t.state !== 'doing') return null;
+    var re = new RegExp('^\\*\\*' + String(t.id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\*\\*(\\s|$)'), name = String(t.name || '').trim();
+    var line = (w.in_progress || []).filter(function (x) { return re.test(String(x).trim()); })[0];
+    if (!line) return null;
+    var r = String(line).trim().replace(/^\*\*[^*]+\*\*\s*/, '');
+    r = r.replace(/^\[~\]\s*/, '');
+    if (name && r.toLowerCase().indexOf(name.toLowerCase()) === 0) r = r.slice(name.length);
+    r = r.replace(/^[\s.:;,—–-]+/, '').trim();
+    return r ? { text: r, size: null, fallback: true } : null;
+  }
   // the task text without its short name at the start and without the trailing waiting marker
   function taskDesc(t) {
-    var s = String(t.text == null ? '' : t.text).replace(/~~/g, '').trim(), k = s.lastIndexOf('⇢');
+    var s = String(t.text == null ? '' : t.text).replace(/~~/g, '').trim(), k = lastOutside(s, '⇢');
     if (k >= 0) s = s.slice(0, k).trim();
     var name = String(t.name || '').trim();
     if (name && s.indexOf(name) === 0) s = s.slice(name.length);
@@ -533,7 +568,7 @@ var Board = (function () {
     var who = t.waiting ? t.waiting.who : null, date = t.waiting && t.waiting.date ? t.waiting.date : null;
     return {
       work: w, task: t, who: who, date: date, due: date ? friendly(date, today, lang, 'due') : null,
-      mine: !!(owner && same(who, owner)), desc: taskDesc(t), objective: objOf(w, t), phrase: phrase(lang, 'continue', w, t)
+      mine: !!(owner && same(who, owner)), desc: taskDesc(t), needs: needsOf(w, t), objective: objOf(w, t), phrase: phrase(lang, 'continue', w, t)
     };
   }
   function cmpItems(a, b) {   // dated first by date, then undated, then by id
@@ -548,7 +583,7 @@ var Board = (function () {
   function terms(q) { return norm(q).split(/\s+/).filter(Boolean); }
   function hasAll(ts, hay) { return ts.every(function (t) { return hay.indexOf(t) >= 0; }); }   // every term must be in the text (AND)
   function workHay(w) { return norm([w.title, w.slug, w.id, w.context, w.goal, (w.tickets || []).join(' '), (w.repos || []).join(' ')].join(' ')); }
-  function taskHay(t) { return norm([t.id, t.name, t.text, t.waiting ? t.waiting.who : ''].join(' ')); }
+  function taskHay(t) { return norm([t.id, t.name, t.text, t.waiting ? t.waiting.who : '', t.needs ? t.needs.text : ''].join(' ')); }
   // text cut in pieces {s, hit}: hit pieces are the places where a search term appears (accent-insensitive)
   function hlParts(text, ts) {
     text = String(text == null ? '' : text);
@@ -617,7 +652,7 @@ var Board = (function () {
     });
     return out.sort(cmpCards);
   }
-  // The project list of Hoy. f: { q, ctx: [contexts], showAll: { path: true } }
+  // The project list of Hoy. f: { q, ctx: [contexts], showAll: { path: true }, quick: true }  (quick: only the tasks that need minutes)
   // A project is shown when it matches or any of its open tasks matches; when only tasks match, the card is
   // forced open and narrowed to those tasks (unless f.showAll[path]). Closed works are listed apart.
   function viewProjects(data, today, f) {
@@ -637,10 +672,17 @@ var Board = (function () {
         c = Object.assign({}, c, { projectMatch: pm, hits: hits.length, forceOpen: !pm });
         if (!pm && !showAll[c.path]) { c.narrowed = true; c.items = hits; c.groups = groupItems(c.work, hits, lang); }
       }
+      if (f.quick) {
+        var qs = c.items.filter(function (it) { return it.needs && it.needs.size === 'minutes'; });
+        if (!qs.length) return;
+        c = Object.assign({}, c, { forceOpen: true });
+        if (!showAll[c.path]) { c.narrowed = true; c.items = qs; c.groups = groupItems(c.work, qs, lang); }
+      }
       (c.paused ? paused : active).push(c);
     });
+    if (f.quick) nTasks = active.concat(paused).reduce(function (n, c) { return n + c.items.length; }, 0);
     var closed = [];
-    if (ts.length) (data.works || []).forEach(function (w) {
+    if (ts.length && !f.quick) (data.works || []).forEach(function (w) {
       if (!isClosed(w) || (ctx.length && ctx.indexOf(w.context) < 0)) return;
       var wh = workHay(w), pm = hasAll(ts, wh);
       var hits = tasksOf(w).filter(function (t) { var th = taskHay(t); return hasAll(ts, th) || (!pm && hasAll(ts, wh + ' ' + th)); });
@@ -858,7 +900,7 @@ var Board = (function () {
   var logic = {
     I18N: I18N, fill: fill, cnt: cnt, dnum: dnum, diff: diff, addDays: addDays, friendly: friendly, dayLabel: dayLabel, fullDay: fullDay, weekdayDay: weekdayDay,
     stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed, isNothing: isNothing, initials: initials,
-    taskDesc: taskDesc, taskItem: taskItem, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
+    taskDesc: taskDesc, taskItem: taskItem, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
     reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, exportPlain: exportPlain, phrase: phrase
   };
@@ -971,6 +1013,25 @@ var Board = (function () {
     if (active) clamps.push({ desc: desc, more: more });
     return [desc, more];
   }
+  // the words of the needs line, by language: { label: 'Needs', text, size: 'minutes'|..|null, sizeLabel: 'minutes'|null }
+  function needsView(n, lg) {
+    var s = T(lg);
+    return n ? { label: s.needs_lbl, text: n.text, size: n.size, sizeLabel: n.size ? s[SIZES[n.size]] : null } : null;
+  }
+  // what is missing, first and prominent: "Needs: <what>" + a size chip (none when the size is unknown)
+  function needsLine(it) {
+    var n = it.needs, v = needsView(n, lang);
+    if (!n) return null;
+    var cb = clampBlock([el('span', { class: 'nlbl' }, [v.label]), ' '].concat(md(v.text), v.size ? [' ', el('span', { class: 'chip sz sz-' + v.size }, [v.sizeLabel])] : []), ' tneeds', 3, true);
+    return [cb[0], cb[1]];
+  }
+  function needsLi(it) {   // the same, small, under a line of a side list
+    var n = it.needs, v = needsView(n, lang);
+    if (!n || n.fallback) return null;   // the long README line is only for the task rows
+    return el('div', { class: 'sz-li clamp1', title: stripMd(v.text) }, [el('span', { class: 'nlbl' }, [v.label]), ' ', el('span', null, md(v.text)),
+      n.size ? el('span', { class: 'chip sz sz-' + n.size }, [v.sizeLabel]) : null]);
+  }
+  function flat(a, x) { return a.concat(Array.isArray(x) ? x : [x]); }
   // one task row of the work page: id, name, description (2 lines + toggle), chips, due, copy
   function taskRow(it, opts) {
     opts = opts || {};
@@ -983,8 +1044,8 @@ var Board = (function () {
     return el('div', { class: 'trow' + (opts.showMine && it.mine ? ' mine' : '') }, [
       el('div', { class: 'tmain' }, [
         el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, [t.name])].concat(chips)),
-        desc, more
-      ]),
+        needsLine(it), desc, more
+      ].reduce(flat, [])),
       el('div', { class: 'tside' }, [dueChip(it.due), copyBtn(it.phrase, s.copy_claude, true)])
     ]);
   }
@@ -1034,7 +1095,7 @@ var Board = (function () {
     if (t.state === 'doing') mark = el('span', { class: 'ndoing' }, [s.doing_chip]);
     var who = it.mine ? chip('accent', null, s.you) : it.who ? chip('neutral', null, '⇢ ' + it.who) : null;
     return el('div', { class: 'trow' + (it.who && !it.mine ? ' other' : '') }, [
-      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, hl(t.name)), mark]), cb[0], cb[1]]),
+      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, hl(t.name)), mark]), needsLine(it), cb[0], cb[1]].reduce(flat, [])),
       el('div', { class: 'tside' }, [who, dueChip(it.due), copyBtn(it.phrase, s.copy_claude, true)])
     ]);
   }
@@ -1105,6 +1166,7 @@ var Board = (function () {
       parts.push(el('ul', { class: 'list' }, [el('li', null, [el('div', { class: 'li-main' }, [
         wline(x.work, ctxSlot(data, x.work.context)),
         el('div', { class: 'li-sub' }, [x.task.id + ' ' + x.task.name]),
+        needsLi(x),
         x.mine ? chip('accent', null, s.you) : chip('neutral', null, '⇢ ' + x.who)
       ])])]));
       parts.forEach(function (p) { if (hide) { p.classList.add('hidden'); hid.push(p); } fb.appendChild(p); });
@@ -1122,7 +1184,7 @@ var Board = (function () {
     vm.esperando.forEach(function (g) {
       eb.appendChild(el('div', { class: 'who' }, [el('span', { class: 'avatar', 'aria-hidden': 'true' }, [initials(g.who)]), el('span', null, [g.who]), el('span', { class: 'count' }, [String(g.items.length)])]));
       eb.appendChild(expandList(g.items, 3, function (x) {
-        return el('li', null, [el('div', { class: 'li-main' }, [wline(x.work, ctxSlot(data, x.work.context)), el('div', { class: 'li-sub' }, [x.task.id + ' ' + x.task.name])]), dueChip(x.due)]);
+        return el('li', null, [el('div', { class: 'li-main' }, [wline(x.work, ctxSlot(data, x.work.context)), el('div', { class: 'li-sub' }, [x.task.id + ' ' + x.task.name]), needsLi(x)]), dueChip(x.due)]);
       }));
     });
     return eb;
@@ -1174,7 +1236,7 @@ var Board = (function () {
     ]));
 
     // main column: open projects, one collapsible card each
-    var ctxSel = store('board.hctx'), unfilter = {}, lastQ = Q, ctxBtns = [];
+    var ctxSel = store('board.hctx'), unfilter = {}, lastQ = Q, ctxBtns = [], quick = store('board.hquick') === true, quickBtn = null;
     ctxSel = (Array.isArray(ctxSel) ? ctxSel : []).filter(function (c) { return vm.projects.contexts.indexOf(c) >= 0; });
     var ctxBox = el('div', { class: 'ctxtoggles' });
     function addCtx(v, label, slot) {
@@ -1188,6 +1250,10 @@ var Board = (function () {
     }
     addCtx('', s.all_ctx, 0);
     vm.projects.contexts.forEach(function (c) { addCtx(c, c, ctxSlot(data, c)); });
+    quickBtn = el('button', { type: 'button', class: 'tog quick', 'aria-pressed': 'false', onclick: function () {
+      quick = !quick; unfilter = {}; store('board.hquick', quick); draw();
+    } }, [s.f_quick]);
+    ctxBox.appendChild(quickBtn);
     function setAll(o) {
       Array.prototype.forEach.call(projBox.querySelectorAll('details'), function (d) { d.open = o; });
       var st = store('board.proj') || {};
@@ -1201,7 +1267,8 @@ var Board = (function () {
     function draw() {
       if (Q !== lastQ) { lastQ = Q; unfilter = {}; }
       ctxBtns.forEach(function (b) { b.el.setAttribute('aria-pressed', (b.v ? ctxSel.indexOf(b.v) >= 0 : !ctxSel.length) ? 'true' : 'false'); });
-      var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter }), c = pv.counts, searching = pv.terms.length > 0;
+      quickBtn.setAttribute('aria-pressed', quick ? 'true' : 'false');
+      var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick }), c = pv.counts, searching = pv.terms.length > 0 || quick;
       clamps = []; hlTerms = pv.terms;
       projBox.textContent = '';
       function card(x) {
@@ -1214,7 +1281,7 @@ var Board = (function () {
       ]));
       pv.active.forEach(function (x) { projBox.appendChild(card(x)); });
       if (!c.projects && !c.closed) {
-        projBox.appendChild(el('div', { class: 'card pad' }, [emptyMsg(searching ? fill(s.r_none, { q: Q.trim() }) : (ctxSel.length ? s.none : s.e_proyectos), true)]));
+        projBox.appendChild(el('div', { class: 'card pad' }, [emptyMsg(pv.terms.length ? fill(s.r_none, { q: Q.trim() }) : (ctxSel.length || quick ? s.none : s.e_proyectos), true)]));
       }
       if (pv.paused.length) {
         var saved = store('board.proj') || {}, pOpen = searching ? true : !!saved._paused;
