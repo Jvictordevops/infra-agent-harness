@@ -260,4 +260,14 @@ mkdir -p "$TMP/min"
 for c in bash jq awk git date sed grep head tail cat cut mktemp mkdir chmod mv rm dirname basename readlink uname tr sort printf ls wc; do p="$(command -v "$c" 2>/dev/null)"; [ -n "$p" ] && ln -sf "$p" "$TMP/min/$c"; done
 check "--open: no opener at all is not an error" '(cd "$R" && PATH="$TMP/min" "$(command -v bash)" "$ROOT/bin/board" --no-check --open --out "$TMP/n.html" >/dev/null 2>&1; [ $? = 0 ]) && [ -s "$TMP/n.html" ]'
 
+# a long history behind the window: the collector stops reading git log early (git gets SIGPIPE), the build must still work
+R2="$TMP/longhist"; git init -q "$R2"; printf 'owner=alice\n' > "$R2/.harness.conf"; mkdir -p "$R2/contexts/acme"
+awk 'BEGIN { for (i = 1; i <= 4000; i++) {
+  printf "commit refs/heads/main\ncommitter Dana Doe <dana@example.com> %d +0000\ndata <<EOM\nOld padding commit number %d with a long enough subject line\nEOM\n", 1861920000 + i, i
+  printf "M 644 inline pad.txt\ndata <<EOM\n%d\nEOM\n\n", i } }' | (cd "$R2" && git fast-import --quiet) && (cd "$R2" && git checkout -q -f main)
+(cd "$R2" && "$ROOT/bin/new-work" acme prj recent --date 2030-01-30 --title "Recent work" >/dev/null && git add -A \
+  && GIT_AUTHOR_DATE="2030-01-30T10:00:00" GIT_COMMITTER_DATE="2030-01-30T10:00:00" git commit -q -m "Start the recent work")
+check "long history: --json works and finds the work" '[ "$(cd "$R2" && "$ROOT/bin/board" --json --no-check 2>/dev/null | jq -r ".works[0].last_change")" = 2030-01-30 ]'
+check "long history: the page is built" '(cd "$R2" && "$ROOT/bin/board" --no-check --out "$TMP/long.html" >/dev/null 2>&1) && [ -s "$TMP/long.html" ]'
+
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi

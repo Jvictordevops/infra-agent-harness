@@ -19,6 +19,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 - Board page redesigned: app bar with tabs, summary tiles, Your turn grouped in one card per work (project name as title, task descriptions from the ROADMAP, due chips), upcoming dates, context colour chips, a table-based portfolio and a richer work page; same single file, same CSP, light and dark. In-progress items such as `Nothing.`, `Nada` or `-` are now treated as empty (a closed work with `- Nothing.` was reported as inconsistent).
 - `bin/board --json`: every item under the ROADMAP `Dropped` section now has `state: "dropped"` (before, an unstruck one was `"open"`).
 
+### Fixed
+
+- `bin/board` failed with "could not build the data" once every work in the repo had a commit and the history went past the 30-day window: the collector stops reading `git log` early, git died of SIGPIPE and `pipefail` failed the build. The early stop is now expected. New test with a long history.
+
 ## [0.3.0] - 2026-12-11
 
 This release adds Copilot CLI: `copilot plugin install Jvictordevops/infra-agent-harness` gives Copilot the three guards and the skills, as Claude Code has them (tested on macOS with Copilot CLI 1.0.124). It also adds a read-only AWS session for the agent (`bin/aws-scoped`, tested on a real account) and moves `credential-guard` entirely onto the common command parser.
