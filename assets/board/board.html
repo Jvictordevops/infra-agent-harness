@@ -1223,7 +1223,7 @@ var Board = (function () {
     }
     drawNow = draw;
     var main = el('section', { class: 'stack', id: 'sec-proyectos' }, [
-      el('div', { class: 'sec-head' }, [el('h2', null, [s.s_proyectos]), el('span', { class: 'count' }, [String(k.proyectos.n + k.proyectos.paused)])]),
+      el('div', { class: 'sec-head' }, [el('h2', null, [s.s_proyectos]), el('span', { class: 'count' }, [String(k.proyectos.n)])]),
       el('div', { class: 'hfilters' }, [ctxBox, tools]),
       projBox
     ]);
