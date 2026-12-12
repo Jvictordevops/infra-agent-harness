@@ -121,8 +121,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 #sec-proyectos { gap: 12px; }
 #sec-proyectos > .sec-head { margin-bottom: 0; }
 .hfilters .tools { margin-left: auto; display: flex; gap: 6px; }
-.pcard { margin-bottom: 12px; overflow: hidden; }
-.pcard > summary { display: flex; flex-direction: column; gap: 4px; padding: 14px 20px; cursor: pointer; list-style: none; }
+.pcard { margin-bottom: 12px; }
+.pcard > summary { display: flex; flex-direction: column; gap: 4px; padding: 14px 20px; cursor: pointer; list-style: none; border-radius: 11px; }
+.pcard[open] > summary { border-radius: 11px 11px 0 0; }
 .pcard > summary::-webkit-details-marker, .psec > summary::-webkit-details-marker { display: none; }
 .pcard > summary:hover, .psec > summary:hover { background: var(--row-hover); }
 .pcard[open] > summary { border-bottom: 1px solid var(--hair); }
@@ -171,15 +172,32 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .chip.sz { font-weight: 500; color: var(--szc); background: color-mix(in srgb, var(--szc) 13%, transparent); }
 .chip.sz::before { content: ""; width: 14px; height: 6px; border-radius: 3px; flex: none; background: linear-gradient(90deg, var(--szc) var(--szfill, 33%), color-mix(in srgb, var(--szc) 30%, transparent) 0); }
 .chip.sz-minutes { --szc: var(--sz1); --szfill: 33%; } .chip.sz-session { --szc: var(--sz2); --szfill: 66%; } .chip.sz-days { --szc: var(--sz3); --szfill: 100%; }
-.sz-li { margin-top: 2px; font-size: 12px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
-.sz-li .nlbl { font-weight: 600; } .sz-li .nlbl::after { content: ":"; }
-.sz-li .sz { height: 18px; font-size: 11px; vertical-align: 1px; margin-left: 5px; }
+.sz-li { align-self: stretch; min-width: 0; margin-top: 2px; font-size: 12px; color: var(--ink2); display: flex; gap: 6px; align-items: center; }
+.sz-li .nlbl { flex: none; font-weight: 600; } .sz-li .nlbl::after { content: ":"; }
+.sz-li .ntext { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sz-li .sz { flex: none; height: 18px; font-size: 11px; }
+.sz-li .ntext code { background: none; padding: 0; }   /* a padded box would stay empty where the line is cut */
 .tmain .linkbtn { align-self: flex-start; }
 .tdesc.none { font-style: italic; opacity: .85; }
 .tdesc strong { color: var(--ink); font-weight: 600; }
 .tside { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 46%; }
 .tside .chip { height: 24px; }
 @media (max-width: 760px) { .trow { flex-direction: column; gap: 8px; } .tside { align-self: flex-start; justify-content: flex-start; max-width: none; } .pc-head { flex-direction: column; } .pc-facts { margin-left: 0; justify-content: flex-start; } .hfilters .tools { margin-left: 0; } }
+
+/* copy orders menu */
+.more { position: relative; display: inline-flex; }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 180px; display: flex; flex-direction: column; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.menu.left { right: auto; left: 0; }
+.menu button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
+.menu button:hover { background: var(--row-hover); color: var(--accent); }
+
+/* method health, waiting age */
+.health { margin-top: 12px; border-top: 1px solid var(--hair); padding-top: 10px; }
+.health > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.health[open] > summary { margin-bottom: 8px; }
+.health .names { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+.health .names ul { padding-left: 16px; }
+.who .oldest { margin-left: auto; font-weight: 500; }
 
 /* side lists */
 .list { list-style: none; }
@@ -300,6 +318,15 @@ var Board = (function () {
       title: 'Board', nav_hoy: 'Today', nav_cartera: 'Portfolio', nav_semana: 'Week',
       updated: 'Updated', reload: 'Reload', stale: 'Old data: run bin/board again',
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
+      menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
+      age_today: 'since today', age_one: 'for 1 day', age_n: 'for {n} days',
+      h_title: 'Method health ({n})', h_small: '+ {n} on method health', h_names: 'See the records',
+      h_wip: '{n} record half done, from {d} days ago|{n} records half done, the oldest from {d} days ago',
+      h_readme: 'README behind: the ROADMAP changed {n} days later', h_lessons: 'No lessons: {d} days old and {r} records',
+      ph_pause: 'pause the work {slug} ({path}): status paused, README up to date, check-work, commit and push',
+      ph_close: 'close the work {slug} ({path}): first tell me which tasks are still open and wait for my yes; then status closed, closing record, check-work, commit and push',
+      ph_done: 'I consider task {id} {name} of the work {slug} ({path}) done: strike it, remove it from In progress, record if needed, check-work, commit and push',
+      ph_delegate: 'you are the architect of {slug} ({path}): delegate task {id} {name}; show me the brief before saving it',
       copy_path: 'Copy path', copy_resume: 'Copy phrase to resume', copy_claude: 'Copy phrase for Claude', open_work: 'Open work',
       head_today: 'Today, {d}', today_word: 'today',
       s_proyectos: 'Open projects', s_curso: 'Tasks in progress', s_fechas7: 'Upcoming dates (7 days)', s_avisos: 'Alerts', s_pausa: 'Paused ({n})',
@@ -360,6 +387,15 @@ var Board = (function () {
       title: 'Tablero', nav_hoy: 'Hoy', nav_cartera: 'Cartera', nav_semana: 'Semana',
       updated: 'Actualizado', reload: 'Recargar', stale: 'Datos antiguos: vuelve a lanzar bin/board',
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
+      menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
+      age_today: 'desde hoy', age_one: 'desde hace 1 día', age_n: 'desde hace {n} días',
+      h_title: 'Salud del método ({n})', h_small: '+ {n} de salud del método', h_names: 'Ver los records',
+      h_wip: '{n} record a medias, de hace {d} días|{n} records a medias, el más antiguo de hace {d} días',
+      h_readme: 'README atrasado: la ROADMAP cambió {n} días después', h_lessons: 'Sin lecciones: {d} días de vida y {r} records',
+      ph_pause: 'pon en pausa el trabajo {slug} ({path}): status paused, README al día, check-work, commit y push',
+      ph_close: 'cierra el trabajo {slug} ({path}): dime antes qué tareas quedan abiertas y espera mi sí; después status closed, record de cierre, check-work, commit y push',
+      ph_done: 'doy por hecha la tarea {id} {name} del trabajo {slug} ({path}): táchala, quítala de In progress, record si hace falta, check-work, commit y push',
+      ph_delegate: 'eres el arquitecto de {slug} ({path}): delega la tarea {id} {name}; enséñame el brief antes de guardarlo',
       copy_path: 'Copiar ruta', copy_resume: 'Copiar frase para retomar', copy_claude: 'Copiar frase para Claude', open_work: 'Abrir ficha',
       head_today: 'Hoy, {d}', today_word: 'hoy',
       s_proyectos: 'Proyectos abiertos', s_curso: 'Tareas en curso', s_fechas7: 'Próximas fechas (7 días)', s_avisos: 'Avisos', s_pausa: 'En pausa ({n})',
@@ -517,11 +553,50 @@ var Board = (function () {
     for (var i = 0; i < ws.length; i++) if (p === ws[i].path || p.indexOf(ws[i].path + '/') === 0) return ws[i];
     return null;
   }
+  // the phrase to paste for an order; a task name goes in as plain text
+  var PHRASES = { 'continue': 'ph_continue', review: 'ph_review', resume: 'ph_resume', pause: 'ph_pause', close: 'ph_close', done: 'ph_done', delegate: 'ph_delegate' };
   function phrase(lang, kind, w, t) {
     var s = T(lang);
-    if (kind === 'continue') return fill(s.ph_continue, { slug: w.slug, id: t.id, name: t.name });
-    if (kind === 'review') return fill(s.ph_review, { slug: w.slug });
-    return fill(s.ph_resume, { slug: w.slug });
+    return fill(s[PHRASES[kind] || 'ph_resume'], { slug: w.slug, path: w.path, id: t ? t.id : '', name: t ? stripMd(t.name) : '' });
+  }
+  // orders of a work and of an open task: the first one is the visible button, the rest go in the menu
+  function workOrders(lang, w) {
+    var s = T(lang), out = [{ key: 'resume', label: s.copy_resume, text: phrase(lang, 'resume', w) }];
+    if (!isClosed(w)) {
+      if (w.status !== 'paused') out.push({ key: 'pause', label: s.o_pause, text: phrase(lang, 'pause', w) });
+      out.push({ key: 'close', label: s.o_close, text: phrase(lang, 'close', w) });
+    }
+    return out;
+  }
+  function taskOrders(lang, w, t, delegation) {
+    var s = T(lang), out = [{ key: 'continue', label: s.copy_claude, text: phrase(lang, 'continue', w, t) }, { key: 'done', label: s.o_done, text: phrase(lang, 'done', w, t) }];
+    if (delegation && !t.waiting) out.push({ key: 'delegate', label: s.o_delegate, text: phrase(lang, 'delegate', w, t) });
+    return out;
+  }
+  // how long a task has been waiting (null when the history does not say)
+  function waitAge(lang, since, today) {
+    var n = since ? diff(since, today) : null;
+    if (n === null) return null;
+    n = Math.max(0, n);
+    var s = T(lang);
+    return { days: n, since: since, warn: n >= 7, label: n === 0 ? s.age_today : n === 1 ? s.age_one : fill(s.age_n, { n: n }) };
+  }
+  // habits of the method that slip, in active works only: one entry per work and reason
+  var README_LAG = 7, LESSONS_AGE = 30, LESSONS_RECORDS = 10;
+  function viewHealth(data, today) {
+    var lang = data.language, s = T(lang), dorm = data.dormant_days || 15, out = [];
+    (data.works || []).slice().sort(function (a, b) { return cmpStr(a.slug, b.slug); }).forEach(function (w) {
+      if (w.status && w.status !== 'active') return;
+      function add(kind, text, names) { out.push({ kind: kind, work: w, text: text, names: names || [], phrase: phrase(lang, 'resume', w) }); }
+      var recs = w.records || [];
+      var old = recs.filter(function (r) { return r.state === 'WIP' && r.date && diff(r.date, today) >= dorm; }).sort(function (a, b) { return cmpStr(a.date, b.date); });
+      if (old.length) add('wip', cnt(lang, 'h_wip', old.length, { d: diff(old[0].date, today) }), old.map(function (r) { return String(r.file).replace(/^RECORD\//, ''); }));
+      var lag = w.readme_last_change && w.roadmap_last_change ? diff(w.readme_last_change, w.roadmap_last_change) : null;
+      if (lag !== null && lag >= README_LAG) add('readme', fill(s.h_readme, { n: lag }));
+      var age = w.date ? diff(w.date, today) : null;
+      if (age !== null && age >= LESSONS_AGE && recs.length >= LESSONS_RECORDS && !w.lessons) add('lessons', fill(s.h_lessons, { d: age, r: recs.length }));
+    });
+    return out;
   }
   function same(a, b) { return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase(); }
   // contexts sorted alphabetically get the fixed colours 1..8 in order; the 9th and later are neutral (0)
@@ -728,12 +803,18 @@ var Board = (function () {
             delegado.push({ work: w, task: t, brief: dates[0] || null, since: dates.length ? diff(dates[0], today) : null, phrase: phrase(lang, 'review', w, t) });
           }
         }
+        it.age = waitAge(lang, t.waiting.since, today);
         (byWho[it.who] = byWho[it.who] || []).push(it);
       });
       if (w.days_idle !== null && w.days_idle !== undefined && w.days_idle >= dorm) dormidos.push({ work: w, days: w.days_idle, phrase: phrase(lang, 'resume', w) });
     });
-    var esperando = Object.keys(byWho).sort(function (a, b) { return byWho[b].length - byWho[a].length || cmpStr(a, b); }).map(function (who) {
-      return { who: who, items: byWho[who].sort(function (a, b) { return cmpStr(a.date || '9999', b.date || '9999') || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id); }) };
+    // longest wait first, teams and tasks alike; what has no known start goes last
+    function waited(x) { return x.age ? x.age.days : -1; }
+    var esperando = Object.keys(byWho).map(function (who) {
+      var its = byWho[who].sort(function (a, b) { return waited(b) - waited(a) || cmpStr(a.date || '9999', b.date || '9999') || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id); });
+      return { who: who, items: its, max: its[0].age ? its[0].age.days : null };
+    }).sort(function (a, b) {
+      return (b.max === null ? -1 : b.max) - (a.max === null ? -1 : a.max) || b.items.length - a.items.length || cmpStr(a.who, b.who);
     });
     resultados.sort(function (a, b) { return cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id); });
     delegado.sort(function (a, b) { return (b.since === null ? -1 : b.since) - (a.since === null ? -1 : a.since) || cmpStr(a.work.slug, b.work.slug); });
@@ -754,6 +835,7 @@ var Board = (function () {
       .concat(resultados.map(function (x) { return Object.assign({ kind: 'result' }, x); }))
       .concat(delegado.map(function (x) { return Object.assign({ kind: 'deleg' }, x); }))
       .concat(dormidos.map(function (x) { return Object.assign({ kind: 'dorm' }, x); }));
+    var health = viewHealth(data, today);
     var nEsp = esperando.reduce(function (n, g) { return n + g.items.length; }, 0);
     var week = fechas.filter(function (x) { return x.due.delta <= 7; });
     var kpi = {
@@ -761,11 +843,12 @@ var Board = (function () {
       curso: { n: doing, projects: doingProj },
       fechas: { n: week.length, total: fechas.length, nearest: week.length ? week[0].date : null, overdue: fechas.filter(function (x) { return x.due.delta < 0; }).length },
       esperando: { n: nEsp },
-      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length + delegado.length }
+      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length + delegado.length },
+      salud: { n: health.length }
     };
     return {
       lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, avisos: avisos,
-      resultados: resultados, delegado: delegado, dormidos: dormidos, incoherencias: incoh,
+      resultados: resultados, delegado: delegado, dormidos: dormidos, incoherencias: incoh, health: health,
       projects: viewProjects(data, today, {})
     };
   }
@@ -902,6 +985,7 @@ var Board = (function () {
     stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed, isNothing: isNothing, initials: initials,
     taskDesc: taskDesc, taskItem: taskItem, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
+    workOrders: workOrders, taskOrders: taskOrders, waitAge: waitAge, viewHealth: viewHealth,
     reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, exportPlain: exportPlain, phrase: phrase
   };
 
@@ -942,7 +1026,7 @@ var Board = (function () {
   function hl(text) { return hlParts(text, hlTerms).map(function (p) { return p.hit ? el('mark', null, [p.s]) : p.s; }); }
   function md(s) {
     return [].concat.apply([], mdTokens(s).map(function (t) {
-      if (t.k === 'bold') return [el('strong', null, hl(t.s))];
+      if (t.k === 'bold') return [el('strong', null, md(t.s))];
       if (t.k === 'code') return [el('code', null, hl(t.s))];
       return hl(t.s);
     }));
@@ -980,6 +1064,41 @@ var Board = (function () {
     b.onclick = function () { copyText(text, function () { paint(true); setTimeout(function () { paint(false); }, 1600); }); };
     paint(false);
     return b;
+  }
+  // the "⋯" menu with the orders that are not on a button: a disclosure, closed by Esc, a click outside or tabbing away
+  var openMenu = null;
+  function closeMenu(refocus) {
+    var m = openMenu; if (!m) return;
+    openMenu = null;
+    m.list.classList.add('hidden'); m.btn.setAttribute('aria-expanded', 'false');
+    if (refocus) m.btn.focus();
+  }
+  function orderMenu(orders) {
+    if (!orders.length) return null;
+    var s = T(lang), list = el('div', { class: 'menu hidden' });
+    var btn = el('button', { type: 'button', class: 'btn icon', 'aria-expanded': 'false', 'aria-label': s.menu_more, title: s.menu_more }, ['⋯']);
+    var box = el('div', { class: 'more' }, [btn, list]);
+    orders.forEach(function (o) {
+      list.appendChild(el('button', { type: 'button', title: o.text, onclick: function () { closeMenu(true); copyText(o.text); } }, [svg('copy', 'sm'), o.label]));
+    });
+    btn.onclick = function () {
+      var was = openMenu && openMenu.btn === btn;
+      closeMenu(false);
+      if (was) return;
+      list.className = 'menu'; btn.setAttribute('aria-expanded', 'true');
+      openMenu = { box: box, btn: btn, list: list };
+      if (list.getBoundingClientRect().left < 8) list.className = 'menu left';
+    };
+    box.addEventListener('focusout', function (e) { if (openMenu && openMenu.box === box && e.relatedTarget && !box.contains(e.relatedTarget)) closeMenu(false); });
+    return box;
+  }
+  function workButtons(w) {
+    var o = workOrders(lang, w);
+    return [copyBtn(o[0].text, o[0].label, false), orderMenu(o.slice(1))];
+  }
+  function taskButtons(it) {
+    var o = taskOrders(lang, it.work, it.task, data.delegation === true);
+    return [copyBtn(o[0].text, o[0].label, true), orderMenu(o.slice(1))];
   }
   function workHref(w) { return '#w/' + encodeURIComponent(w.path); }
   function workLink(w) { return el('a', { href: workHref(w) }, hl(workName(w))); }
@@ -1028,7 +1147,7 @@ var Board = (function () {
   function needsLi(it) {   // the same, small, under a line of a side list
     var n = it.needs, v = needsView(n, lang);
     if (!n || n.fallback) return null;   // the long README line is only for the task rows
-    return el('div', { class: 'sz-li clamp1', title: stripMd(v.text) }, [el('span', { class: 'nlbl' }, [v.label]), ' ', el('span', null, md(v.text)),
+    return el('div', { class: 'sz-li', title: stripMd(v.text) }, [el('span', { class: 'nlbl' }, [v.label]), ' ', el('span', { class: 'ntext' }, md(v.text)),
       n.size ? el('span', { class: 'chip sz sz-' + n.size }, [v.sizeLabel]) : null]);
   }
   function flat(a, x) { return a.concat(Array.isArray(x) ? x : [x]); }
@@ -1043,10 +1162,10 @@ var Board = (function () {
     if (t.state === 'doing') chips.push(chip('neutral', 'play', s.doing_chip));
     return el('div', { class: 'trow' + (opts.showMine && it.mine ? ' mine' : '') }, [
       el('div', { class: 'tmain' }, [
-        el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, [t.name])].concat(chips)),
+        el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, md(t.name))].concat(chips)),
         needsLine(it), desc, more
       ].reduce(flat, [])),
-      el('div', { class: 'tside' }, [dueChip(it.due), copyBtn(it.phrase, s.copy_claude, true)])
+      el('div', { class: 'tside' }, [dueChip(it.due)].concat(taskButtons(it)))
     ]);
   }
   function measureClamps() {
@@ -1095,8 +1214,8 @@ var Board = (function () {
     if (t.state === 'doing') mark = el('span', { class: 'ndoing' }, [s.doing_chip]);
     var who = it.mine ? chip('accent', null, s.you) : it.who ? chip('neutral', null, '⇢ ' + it.who) : null;
     return el('div', { class: 'trow' + (it.who && !it.mine ? ' other' : '') }, [
-      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, hl(t.name)), mark]), needsLine(it), cb[0], cb[1]].reduce(flat, [])),
-      el('div', { class: 'tside' }, [who, dueChip(it.due), copyBtn(it.phrase, s.copy_claude, true)])
+      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, md(t.name)), mark]), needsLine(it), cb[0], cb[1]].reduce(flat, [])),
+      el('div', { class: 'tside' }, [who, dueChip(it.due)].concat(taskButtons(it)))
     ]);
   }
   function projCard(c, onUnfilter) {
@@ -1126,7 +1245,7 @@ var Board = (function () {
     }
     c.groups.forEach(function (g) {
       body.push(el('div', { class: 'ogroup' }, [
-        el('div', { class: 'ohead' }, [g.objective ? g.objective + ' · ' + g.name : g.name]),
+        el('div', { class: 'ohead' }, (g.objective ? [g.objective + ' · '] : []).concat(md(g.name))),
         el('div', null, g.items.map(projTaskRow))
       ]));
     });
@@ -1139,7 +1258,7 @@ var Board = (function () {
     var d = el('details', { class: 'card pcard' + (c.doing ? ' doing' : ''), open: open }, [
       sum,
       el('div', { class: 'pc-body' }, body),
-      el('div', { class: 'pc-foot' }, [el('a', { class: 'btn', href: workHref(w) }, [s.open_work]), copyBtn(phrase(lang, 'resume', w), s.copy_resume, false)])
+      el('div', { class: 'pc-foot' }, [el('a', { class: 'btn', href: workHref(w) }, [s.open_work])].concat(workButtons(w)))
     ]);
     d.addEventListener('toggle', function () {
       measureClamps();
@@ -1165,7 +1284,7 @@ var Board = (function () {
       }
       parts.push(el('ul', { class: 'list' }, [el('li', null, [el('div', { class: 'li-main' }, [
         wline(x.work, ctxSlot(data, x.work.context)),
-        el('div', { class: 'li-sub' }, [x.task.id + ' ' + x.task.name]),
+        el('div', { class: 'li-sub' }, [x.task.id + ' '].concat(md(x.task.name))),
         needsLi(x),
         x.mine ? chip('accent', null, s.you) : chip('neutral', null, '⇢ ' + x.who)
       ])])]));
@@ -1182,18 +1301,40 @@ var Board = (function () {
     var s = T(lang), eb = el('div', null, []);
     if (!vm.esperando.length) eb.appendChild(emptyMsg(s.e_esperando));
     vm.esperando.forEach(function (g) {
-      eb.appendChild(el('div', { class: 'who' }, [el('span', { class: 'avatar', 'aria-hidden': 'true' }, [initials(g.who)]), el('span', null, [g.who]), el('span', { class: 'count' }, [String(g.items.length)])]));
+      eb.appendChild(el('div', { class: 'who' }, [el('span', { class: 'avatar', 'aria-hidden': 'true' }, [initials(g.who)]), el('span', null, [g.who]), el('span', { class: 'count' }, [String(g.items.length)]),
+        g.max === null ? null : el('span', { class: 'oldest chip ' + (g.max >= 7 ? 'warnt' : 'neutral') }, [g.max === 0 ? s.today : days(g.max)])]));
       eb.appendChild(expandList(g.items, 3, function (x) {
-        return el('li', null, [el('div', { class: 'li-main' }, [wline(x.work, ctxSlot(data, x.work.context)), el('div', { class: 'li-sub' }, [x.task.id + ' ' + x.task.name]), needsLi(x)]), dueChip(x.due)]);
+        var age = !x.age ? null : el('span', { class: x.age.warn ? 'age chip warnt' : 'age li-sub', title: x.age.since }, [x.age.label]);
+        return el('li', null, [el('div', { class: 'li-main' }, [wline(x.work, ctxSlot(data, x.work.context)), el('div', { class: 'li-sub' }, [x.task.id + ' '].concat(md(x.task.name))), needsLi(x), age]), dueChip(x.due)]);
       }));
     });
     return eb;
   }
+  function healthBlock(vm) {
+    var s = T(lang);
+    if (!vm.health.length) return null;
+    var d = el('details', { class: 'health', open: store('board.health') === true }, [
+      el('summary', null, [fill(s.h_title, { n: vm.health.length })]),
+      el('ul', { class: 'list' }, vm.health.map(function (h) {
+        return el('li', null, [el('div', { class: 'li-main' }, [
+          wline(h.work, ctxSlot(data, h.work.context)),
+          el('div', { class: 'li-sub' }, [h.text]),
+          h.names.length ? el('details', { class: 'names' }, [el('summary', null, [s.h_names]), el('ul', null, h.names.map(function (n) { return el('li', null, [n]); }))]) : null
+        ]), copyBtn(h.phrase, s.copy_resume, true)]);
+      }))
+    ]);
+    d.addEventListener('toggle', function () { store('board.health', d.open); });
+    return d;
+  }
   function sideAvisos(vm) {
+    var s = T(lang), health = healthBlock(vm), box = alertList(vm);
+    return health ? el('div', null, [box, health]) : box;
+  }
+  function alertList(vm) {
     var s = T(lang), rl = reviewLine(vm.review);
     if (!vm.avisos.length) return rl ? el('div', null, [emptyMsg(s.e_avisos), rl]) : emptyMsg(s.e_avisos);
     var list = el('ul', { class: 'list' }, vm.avisos.map(function (a) {
-      var kind, text, copy = null, extra = null;
+      var kind, text, nodes = null, copy = null, extra = null;
       if (a.kind === 'incoh') {
         var err = a.level === 'ERROR';
         kind = chip(err ? 'crit' : 'warn', err ? 'xcircle' : 'alert', s['level_' + a.level] || a.level);
@@ -1205,12 +1346,13 @@ var Board = (function () {
         copy = copyBtn(a.phrase, s.copy_resume, true);
       } else {
         kind = chip(a.kind === 'result' ? 'good' : 'warnt', a.kind === 'result' ? 'okcircle' : 'clock', s.av_review);
-        text = fill(a.kind === 'result' ? s.av_result : s.av_deleg, { id: a.task.id, name: a.task.name });
+        var tpl = fill(a.kind === 'result' ? s.av_result : s.av_deleg, { id: a.task.id, name: '\u0000' }).split('\u0000');
+        nodes = [tpl[0]].concat(md(a.task.name), [tpl[1] || '']);
         if (a.kind === 'deleg' && a.since !== null) extra = el('div', { class: 'li-sub' }, [s.brief_since + ': ' + friendly(a.brief, vm.today, lang, 'past').rel]);
         copy = copyBtn(a.phrase, s.copy_claude, true);
       }
       return el('li', null, [el('div', { class: 'li-main' }, [
-        a.work ? wline(a.work, ctxSlot(data, a.work.context)) : null, kind, el('div', { class: 'li-sub' }, [text]), extra
+        a.work ? wline(a.work, ctxSlot(data, a.work.context)) : null, kind, el('div', { class: 'li-sub' }, nodes || [text]), extra
       ]), copy]);
     }));
     return rl ? el('div', null, [list, rl]) : list;
@@ -1232,7 +1374,7 @@ var Board = (function () {
       kpiTile(s.s_proyectos, k.proyectos.n, k.proyectos.paused ? fill(s.k_paused, { n: k.proyectos.paused }) : ' ', '', '', '', function () { goSec('proyectos'); }),
       kpiTile(s.s_curso, k.curso.n, cnt(lang, 'k_in_projects', k.curso.projects), '', '', '', showDoing),
       kpiTile(s.s_fechas7, k.fechas.n, fSub, k.fechas.overdue ? 'bad' : '', k.fechas.overdue ? 'crit' : '', '', function () { goSec('fechas'); }),
-      kpiTile(s.s_avisos, k.avisos.n, fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }), '', k.avisos.n ? 'warn' : '', s.all_good, function () { goSec('avisos'); }, reviewLine(vm.review))
+      kpiTile(s.s_avisos, k.avisos.n, fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }), '', k.avisos.n ? 'warn' : '', s.all_good, function () { goSec('avisos'); }, k.salud.n ? el('span', null, [el('span', { class: 'review health-note' }, [fill(s.h_small, { n: k.salud.n })]), reviewLine(vm.review)]) : reviewLine(vm.review))
     ]));
 
     // main column: open projects, one collapsible card each
@@ -1269,7 +1411,7 @@ var Board = (function () {
       ctxBtns.forEach(function (b) { b.el.setAttribute('aria-pressed', (b.v ? ctxSel.indexOf(b.v) >= 0 : !ctxSel.length) ? 'true' : 'false'); });
       quickBtn.setAttribute('aria-pressed', quick ? 'true' : 'false');
       var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick }), c = pv.counts, searching = pv.terms.length > 0 || quick;
-      clamps = []; hlTerms = pv.terms;
+      clamps = []; hlTerms = pv.terms; openMenu = null;
       projBox.textContent = '';
       function card(x) {
         var d = projCard(x, function () { unfilter[x.path] = true; draw(); });
@@ -1305,7 +1447,7 @@ var Board = (function () {
             var shown = x.tasks.slice(0, 3);
             return el('li', null, [el('div', { class: 'li-main' }, [
               el('div', { class: 'li-title' }, [ctxChip(x.slot, x.work.context), ' ', el('a', { href: workHref(x.work) }, hl(x.name)), ' ', statusBadge(x.work)])
-            ].concat(shown.map(function (t) { return el('div', { class: 'li-sub' }, [pill(t.id, 'plain'), ' '].concat(hl(t.name))); }),
+            ].concat(shown.map(function (t) { return el('div', { class: 'li-sub' }, [pill(t.id, 'plain'), ' '].concat(md(t.name))); }),
               x.tasks.length > 3 ? [el('div', { class: 'li-sub' }, [fill(s.k_more, { n: x.tasks.length - 3 })])] : []))]);
           }))
         ]));
@@ -1406,7 +1548,7 @@ var Board = (function () {
       w.goal ? el('p', { class: 'goal' }, md(w.goal)) : null,
       w.status_text ? el('div', { class: 'goal hs' }, clampBlock(md(w.status_text), '', 4, true)) : null,
       el('div', { class: 'metas' }, metas),
-      el('div', { class: 'btns' }, [copyBtn(vm.phrase, s.resume, false), copyBtn(vm.readmePath, s.copy_path, false)])
+      el('div', { class: 'btns' }, [copyBtn(vm.phrase, s.resume, false), copyBtn(vm.readmePath, s.copy_path, false), orderMenu(workOrders(lang, w).slice(1))])
     ]));
     function tile(label, n, sub) { return el('div', { class: 'card kpi static' }, [el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]), el('span', { class: 'sub' }, [sub || ' '])]); }
     out.push(el('div', { class: 'minikpis' }, [tile(s.progress, st.pct + '%', fill(s.n_of, { d: st.done, t: st.total })), tile(s.open_n, st.open), tile(s.doing_n, st.doing), tile(s.records_n, st.records)]));
@@ -1417,10 +1559,10 @@ var Board = (function () {
       out.push(el('div', { class: 'objs' }, tops.map(function (o) {
         var subs = vm.objectives.filter(function (x) { return x.sub && x.id.split('.')[0] === o.id; });
         return el('button', { type: 'button', class: 'card obj', onclick: function () { var g = document.getElementById('obj-' + o.id); if (g) g.scrollIntoView({ block: 'start' }); } }, [
-          el('div', { class: 'oh' }, [pill(o.id), el('span', null, [o.name])]),
+          el('div', { class: 'oh' }, [pill(o.id), el('span', null, md(o.name))]),
           el('div', { class: 'progress', role: 'img', 'aria-label': o.pct + '%' }, [el('span', { style: 'width:' + o.pct + '%' })]),
           el('div', { class: 'of' }, [el('span', null, [fill(s.n_of, { d: o.done, t: o.total })]), el('span', null, [o.pct + '%'])]),
-          subs.length ? el('div', { class: 'subs' }, subs.map(function (x) { return el('span', null, [x.id + ' ' + x.name + ' · ' + fill(s.n_of, { d: x.done, t: x.total })]); })) : null
+          subs.length ? el('div', { class: 'subs' }, subs.map(function (x) { return el('span', null, [x.id + ' '].concat(md(x.name), [' · ' + fill(s.n_of, { d: x.done, t: x.total })])); })) : null
         ]);
       })));
     }
@@ -1432,7 +1574,7 @@ var Board = (function () {
     if (!vm.open.length) out.push(el('div', { class: 'card pad' }, [emptyMsg(s.no_open)]));
     vm.open.forEach(function (g) {
       out.push(el('div', { class: 'objgroup', id: 'obj-' + g.objective }, [
-        el('div', { class: 'oghead' }, [g.objective ? pill(g.objective, 'plain') : null, el('span', null, [g.name])]),
+        el('div', { class: 'oghead' }, [g.objective ? pill(g.objective, 'plain') : null, el('span', null, md(g.name))]),
         el('div', { class: 'card' }, g.items.map(function (it) { return taskRow(it, { showMine: true, showWait: true }); }))
       ]));
     });
@@ -1455,7 +1597,7 @@ var Board = (function () {
       var secs = [];
       function block(title, items, f) { if (items.length) secs.push(el('div', { class: 'wsec' }, [el('h4', null, [title + ' (' + items.length + ')']), el('ul', null, items.map(f))])); }
       function dl(d) { return el('span', { class: 'd' }, [d ? friendly(d, vm.to, lang, 'past').text : '']); }
-      block(s.w_done, x.done, function (d) { return el('li', null, [pill(d.id), el('span', { class: 't' }, [d.name])]); });
+      block(s.w_done, x.done, function (d) { return el('li', null, [pill(d.id), el('span', { class: 't' }, md(d.name))]); });
       block(s.w_records, x.records, function (r) { return el('li', null, [dl(r.date), el('span', { class: 't' }, [r.title]), r.task ? pill(r.task, 'plain') : null, r.state === 'WIP' ? chip('warn', 'clock', s.wip) : null]); });
       block(s.w_decisions, x.decisions, function (r) { return el('li', null, [dl(r.date), el('span', { class: 't' }, [r.title])]); });
       out.push(el('article', { class: 'card wcard' }, [
@@ -1523,7 +1665,7 @@ var Board = (function () {
     document.title = T(lang).title + ' · ' + (data.repo.name || '');
     renderHeader(r);
     main.textContent = '';
-    clamps = []; hlTerms = []; drawNow = null;
+    clamps = []; hlTerms = []; drawNow = null; openMenu = null;
     if (searchEl.value !== Q) searchEl.value = Q;
     var kids;
     if (r.name === 'cartera') kids = renderCartera();
@@ -1551,12 +1693,14 @@ var Board = (function () {
     render(true);
     window.addEventListener('hashchange', function () { takeHashQuery(); render(false); });
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && openMenu) { e.preventDefault(); closeMenu(true); return; }
       if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing()) { e.preventDefault(); searchEl.focus(); searchEl.select(); }
     });
+    document.addEventListener('click', function (e) { if (openMenu && !openMenu.box.contains(e.target)) closeMenu(false); });
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(measureClamps, 150); });
     // reload only while the tab is visible and nobody is typing; keeps the screen (hash), the scroll, the query and the open cards
-    setInterval(function () { if (document.visibilityState === 'visible' && !typing()) doReload(); }, RELOAD_MS);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - loadedAt > RELOAD_MS) doReload(); });
+    setInterval(function () { if (document.visibilityState === 'visible' && !typing() && !openMenu) doReload(); }, RELOAD_MS);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !openMenu && Date.now() - loadedAt > RELOAD_MS) doReload(); });
   }
   logic.boot = boot;
   return logic;

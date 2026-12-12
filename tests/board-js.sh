@@ -192,6 +192,40 @@ check('week: records and decisions split, window respected', dm.records.length =
 const txt = B.exportPlain(wk);
 check('week export: no ids, no paths, no markdown', !/\b\d+\.\d+\b/.test(txt) && !txt.includes('/') && !txt.includes('**') && !txt.includes('`'), txt);
 check('week export: grouped by work title', txt.indexOf('Demo work') > 0 && txt.indexOf('Second demo') > txt.indexOf('Demo work') || txt.indexOf('Second demo') > 0);
+// orders to copy
+const demo = data.works[0], nm = { id: '7.1', name: 'Add the `acme` **bridge**', waiting: null };
+const ord = (lg, w, t, d) => (t ? B.taskOrders(lg, w, t, d) : B.workOrders(lg, w)).map(o => o.key).join();
+check('orders: project: resume, pause, close', ord('en', demo) === 'resume,pause,close', ord('en', demo));
+check('orders: no pause when paused, only resume when closed', ord('en', data.works[3]) === 'resume,close' && ord('en', data.works[4]) === 'resume');
+check('orders: project phrases en', B.workOrders('en', demo).map(o => o.text).join('|') === "let's continue with demo|pause the work demo (work/acme/2030-01-02.demo): status paused, README up to date, check-work, commit and push|close the work demo (work/acme/2030-01-02.demo): first tell me which tasks are still open and wait for my yes; then status closed, closing record, check-work, commit and push", B.workOrders('en', demo).map(o => o.text));
+check('orders: project phrases es', B.workOrders('es', demo).map(o => o.text).join('|') === 'seguimos con demo|pon en pausa el trabajo demo (work/acme/2030-01-02.demo): status paused, README al día, check-work, commit y push|cierra el trabajo demo (work/acme/2030-01-02.demo): dime antes qué tareas quedan abiertas y espera mi sí; después status closed, record de cierre, check-work, commit y push', B.workOrders('es', demo).map(o => o.text));
+check('orders: task phrases en, name in plain text', B.taskOrders('en', demo, nm, true).map(o => o.text).join('|') === "let's continue with demo, task 7.1 Add the acme bridge|I consider task 7.1 Add the acme bridge of the work demo (work/acme/2030-01-02.demo) done: strike it, remove it from In progress, record if needed, check-work, commit and push|you are the architect of demo (work/acme/2030-01-02.demo): delegate task 7.1 Add the acme bridge; show me the brief before saving it", B.taskOrders('en', demo, nm, true).map(o => o.text));
+check('orders: task phrases es', B.taskOrders('es', demo, nm, true).slice(1).map(o => o.text).join('|') === 'doy por hecha la tarea 7.1 Add the acme bridge del trabajo demo (work/acme/2030-01-02.demo): táchala, quítala de In progress, record si hace falta, check-work, commit y push|eres el arquitecto de demo (work/acme/2030-01-02.demo): delega la tarea 7.1 Add the acme bridge; enséñame el brief antes de guardarlo', B.taskOrders('es', demo, nm, true).map(o => o.text));
+check('orders: delegate only with the module and nobody waited on', ord('en', demo, nm, true) === 'continue,done,delegate' && ord('en', demo, nm, false) === 'continue,done' && ord('en', demo, Object.assign({}, nm, { waiting: { who: 'alice' } }), true) === 'continue,done');
+// waiting age
+const age = (lg, since) => B.waitAge(lg, since, today);
+check('age: words', ['2030-02-01', '2030-01-31', '2030-01-20'].map(d => age('en', d).label).join('|') === 'since today|for 1 day|for 12 days' && ['2030-02-01', '2030-01-31', '2030-01-20'].map(d => age('es', d).label).join('|') === 'desde hoy|desde hace 1 día|desde hace 12 días' && age('en', null) === null);
+check('age: warns from 7 days', age('en', '2030-01-25').warn === true && age('en', '2030-01-26').warn === false);
+const wt = (id, who, since) => ({ id, name: id, text: '', state: 'open', section: 'New', objective: '1', waiting: { who, date: null, since } });
+const aged = B.viewHoy(Object.assign({}, data, { works: [Object.assign({}, demo, { roadmap: { tasks: [
+  wt('1.1', 'bob', '2030-01-30'), wt('1.2', 'bob', null), wt('1.3', 'bob', '2030-01-20'), wt('1.4', 'carol', '2030-01-10'), wt('1.5', 'dan', null), wt('1.6', 'dan', null), wt('1.7', 'erin', '2030-01-31')] } })] }), today);
+check('age: teams by their oldest wait, unknown last', aged.esperando.map(g => g.who + ':' + g.max).join() === 'carol:22,bob:12,erin:1,dan:null', aged.esperando.map(g => g.who + ':' + g.max));
+check('age: tasks of a team oldest first, unknown last', aged.esperando[1].items.map(i => i.task.id).join() === '1.3,1.1,1.2', aged.esperando[1].items.map(i => i.task.id));
+// method health
+const rec = (n, date, state) => ({ file: 'RECORD/' + date + '.r' + n + '.' + state + '.md', date, state, title: 'R' + n, task: null });
+const hw = o => Object.assign({ path: 'work/acme/2030-01-02.h', context: 'acme', slug: 'h', date: '2030-01-25', status: 'active', records: [], lessons: 0 }, o);
+const health = o => B.viewHealth(Object.assign({}, data, { works: [hw(o)] }), today);
+const kinds = o => health(o).map(h => h.kind).join();
+check('health: WIP record at 15 days, not at 14', kinds({ records: [rec(1, '2030-01-17', 'WIP')] }) === 'wip' && kinds({ records: [rec(1, '2030-01-18', 'WIP')] }) === '' && kinds({ records: [rec(1, '2030-01-01', 'done')] }) === '');
+const two = health({ records: [rec(1, '2030-01-17', 'WIP'), rec(2, '2030-01-02', 'WIP'), rec(3, '2030-01-31', 'WIP')] })[0];
+check('health: WIP count, oldest and names', two.text === '2 records half done, the oldest from 30 days ago' && two.names.join() === '2030-01-02.r2.WIP.md,2030-01-17.r1.WIP.md' && two.phrase === "let's continue with h", two);
+check('health: README behind at 7 days, not at 6', kinds({ readme_last_change: '2030-01-10', roadmap_last_change: '2030-01-17' }) === 'readme' && kinds({ readme_last_change: '2030-01-11', roadmap_last_change: '2030-01-17' }) === '' && kinds({ roadmap_last_change: '2030-01-17' }) === '');
+const ten = n => Array.from({ length: n }, (_, i) => rec(i, '2030-01-30', 'done'));
+check('health: no lessons at 30 days and 10 records', kinds({ date: '2030-01-02', records: ten(10) }) === 'lessons');
+check('health: not at 29 days, 9 records or with a lesson', kinds({ date: '2030-01-03', records: ten(10) }) === '' && kinds({ date: '2030-01-02', records: ten(9) }) === '' && kinds({ date: '2030-01-02', records: ten(10), lessons: 1 }) === '');
+check('health: active works only', kinds({ status: 'paused', records: [rec(1, '2030-01-01', 'WIP')] }) === '' && kinds({ status: 'closed', records: [rec(1, '2030-01-01', 'WIP')] }) === '');
+const sick = B.viewHoy(Object.assign({}, data, { works: data.works.map(w => w.slug === 'demo' ? Object.assign({}, w, { readme_last_change: '2030-01-01', roadmap_last_change: '2030-01-20' }) : w) }), today);
+check('health: outside the number of alerts', sick.kpi.salud.n === 1 && sick.kpi.avisos.n === hoy.kpi.avisos.n && sick.avisos.length === hoy.avisos.length, sick.kpi);
 // text helpers
 check('markdown: link shows only the label', B.stripMd('a [b](https://example.com/p) **c** `d`') === 'a b c d');
 check('markdown: tokens never carry a url', JSON.stringify(B.mdTokens('[x](https://example.com)')) === '[{"k":"text","s":"x"}]');
@@ -210,4 +244,89 @@ check('ids: natural order', ['2.10', '2.2', '1.5.1', '1.5'].sort(B.cmpId).join('
 process.exit(fail);
 JS
 
-if node "$TMP/run.js" "$TMP"; then echo "board-js: all tests passed"; else echo "board-js: tests FAILED"; exit 1; fi
+# The page itself, on a minimal DOM: what is rendered and what the buttons copy
+cat > "$TMP/dom.js" <<'JS'
+const fs = require('fs');
+const [, , dir] = process.argv;
+let fail = 0;
+function check(name, ok, got) { if (!ok) { fail = 1; console.log('FAIL: ' + name + (got === undefined ? '' : ' (got ' + JSON.stringify(got) + ')')); } }
+class Node {
+  constructor(tag) { this.tagName = tag; this.children = []; this.attrs = {}; this.className = ''; this.style = {}; this.dataset = {}; this.listeners = {}; this.parent = null; }
+  get classList() { const n = this, l = () => n.className.split(' ').filter(Boolean); return {
+    add: c => { if (!l().includes(c)) n.className = l().concat(c).join(' '); }, remove: c => { n.className = l().filter(x => x !== c).join(' '); },
+    contains: c => l().includes(c), toggle: (c, on) => { const add = on === undefined ? !l().includes(c) : on; if (add) n.classList.add(c); else n.classList.remove(c); } }; }
+  setAttribute(k, v) { this.attrs[k] = v; if (k === 'class') this.className = v; }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  appendChild(c) { c.parent = this; this.children.push(c); return c; }
+  addEventListener(k, f) { this.listeners[k] = f; }
+  set textContent(v) { this.children = []; if (v !== '') this.appendChild(text(v)); }
+  get textContent() { return this.tagName === '#text' ? this.value : this.children.map(c => c.textContent).join(''); }
+  contains(n) { while (n) { if (n === this) return true; n = n.parent; } return false; }
+  focus() {} scrollIntoView() {} querySelectorAll() { return []; }
+  getBoundingClientRect() { return { left: 100 }; }
+}
+function text(v) { const n = new Node('#text'); n.value = String(v); return n; }
+function all(n, f, out = []) { if (f(n)) out.push(n); n.children.forEach(c => all(c, f, out)); return out; }
+const cls = (n, c) => all(n, x => x.className.split(' ').includes(c));
+const tag = (n, t) => all(n, x => x.tagName === t);
+function page(data, hash, store = {}) {
+  const ids = {}; ['top', 'main', 'foot', 'toast', 'board-data'].forEach(i => { ids[i] = new Node('div'); });
+  ids['board-data'].textContent = JSON.stringify(data);
+  const on = {}, copied = [];
+  const document = { createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), createTextNode: text, getElementById: i => ids[i] || null,
+    addEventListener: (k, f) => { on[k] = f; }, documentElement: {}, body: new Node('body'), activeElement: null, visibilityState: 'visible' };
+  const win = { addEventListener() {}, scrollTo() {}, scrollY: 0 };
+  const session = { getItem: k => k in store ? JSON.stringify(store[k]) : null, setItem: (k, v) => { store[k] = JSON.parse(v); } };
+  const navigator = { clipboard: { writeText: t => { copied.push(t); return Promise.resolve(); } } };
+  new Function('document', 'window', 'location', 'navigator', 'sessionStorage', 'setInterval', 'setTimeout', 'history',
+    fs.readFileSync(dir + '/app.js', 'utf8'))(document, win, { hash, pathname: '/', search: '' }, navigator, session, () => 0, () => 0, {});
+  return { main: ids.main, on, copied };
+}
+const data = JSON.parse(fs.readFileSync(dir + '/fixture.json', 'utf8'));
+const task = (id, name, waiting, more) => Object.assign({ id, name, text: name, state: 'open', section: 'New', objective: '1', waiting }, more);
+const demo = Object.assign({}, data.works[0], { in_progress: [], records: [{ file: 'RECORD/2030-01-01.old.WIP.md', date: '2030-01-01', state: 'WIP', title: 'Old', task: null }],
+  roadmap: { tasks: [
+    task('1.1', 'Free `acme` task', null),
+    task('1.2', 'Waiting `acme` task', { who: 'bob', date: '2030-02-03', since: '2030-01-20' }, { needs: { text: 'a very long answer', size: 'minutes' } }),
+    task('1.3', 'Delegated `acme` task', { who: 'executor', date: null, since: '2030-02-01' })] } });
+const d = Object.assign({}, data, { delegation: true, works: [demo], check: [], commits: [] });
+const rows = p => cls(p.main, 'trow');
+const menu = n => cls(n, 'menu')[0], labels = n => tag(menu(n), 'button').map(b => b.textContent).join();
+const toggle = n => cls(n, 'more')[0].children[0];
+const p = page(d, '#hoy');
+const names = cls(p.main, 'tname');
+check('page: names render code, without backticks', names.length === 3 && names.every(n => tag(n, 'code')[0].textContent === 'acme' && !n.textContent.includes('`')), names.map(n => n.textContent));
+const side = cls(p.main, 'li-sub').filter(n => /task/.test(n.textContent));
+check('page: names render code in the side lists and alerts too', side.length >= 3 && side.every(n => tag(n, 'code').length === 1 && !n.textContent.includes('`')), side.map(n => n.textContent));
+const marked = page(d, '#hoy', { 'board.q': 'acme' });
+check('page: search still highlights inside a name', cls(marked.main, 'tname').some(n => tag(tag(n, 'code')[0], 'mark').length === 1));
+check('page: task menu, delegate only when nobody is waited on', labels(rows(p)[0]) === 'Mark as done,Delegate' && labels(rows(p)[1]) === 'Mark as done', [labels(rows(p)[0]), labels(rows(p)[1])]);
+check('page: no delegate without the module', labels(rows(page(Object.assign({}, d, { delegation: false }), '#hoy'))[0]) === 'Mark as done');
+const foot = cls(p.main, 'pc-foot')[0];
+check('page: project card has resume visible, pause and close in the menu', foot.textContent.includes('Copy phrase to resume') && labels(foot) === 'Pause,Close', [foot.textContent]);
+const ficha = page(d, '#w/' + encodeURIComponent(demo.path));
+check('page: work page has both menus', labels(cls(ficha.main, 'btns')[0]) === 'Pause,Close' && labels(rows(ficha)[0]) === 'Mark as done,Delegate');
+check('page: closed menu, labelled button', toggle(foot).getAttribute('aria-expanded') === 'false' && toggle(foot).getAttribute('aria-label') === 'More orders' && menu(foot).classList.contains('hidden'));
+const open = () => { toggle(foot).onclick(); return toggle(foot).getAttribute('aria-expanded') === 'true' && !menu(foot).classList.contains('hidden'); };
+const closed = () => toggle(foot).getAttribute('aria-expanded') === 'false' && menu(foot).classList.contains('hidden');
+check('page: menu opens and the button closes it', open() && (toggle(foot).onclick(), closed()));
+check('page: Esc closes it', open() && (p.on.keydown({ key: 'Escape', preventDefault() {} }), closed()));
+check('page: a click outside closes it, a click inside does not', open() && (p.on.click({ target: menu(foot) }), !closed()) && (p.on.click({ target: p.main }), closed()));
+toggle(rows(p)[0]).onclick(); tag(menu(rows(p)[0]), 'button')[1].onclick();
+check('page: copying a menu order closes the menu, plain name', p.copied.pop() === 'you are the architect of demo (work/acme/2030-01-02.demo): delegate task 1.1 Free acme task; show me the brief before saving it' && menu(rows(p)[0]).classList.contains('hidden'), p.copied);
+const ages = cls(p.main, 'age');
+check('page: waiting age with its date, warning from 7 days', ages.map(a => a.textContent + '/' + a.getAttribute('title') + '/' + a.classList.contains('warnt')).join() === 'for 12 days/2030-01-20/true,since today/2030-02-01/false', ages.map(a => a.textContent));
+check('page: oldest wait next to the team', cls(p.main, 'oldest').map(n => n.textContent).join() === '12 days,today', cls(p.main, 'oldest').map(n => n.textContent));
+const li = cls(p.main, 'sz-li')[0];
+check('page: only the needs text is cut, the size stays whole', !li.className.includes('clamp1') && cls(li, 'ntext').length === 1 && cls(cls(li, 'ntext')[0], 'sz').length === 0 && cls(li, 'sz').length === 1);
+const health = cls(p.main, 'health')[0];
+check('page: health block folded, outside the alerts number', !!health && health.getAttribute('open') === null && tag(health, 'summary')[0].textContent === 'Method health (1)' && health.textContent.includes('2030-01-01.old.WIP.md'), health && health.textContent);
+const tile = cls(p.main, 'kpi')[3], avisos = B => cls(p.main, 'side-card')[2];
+check('page: health mentioned small under the alerts tile', cls(tile, 'health-note')[0] !== undefined && cls(tile, 'health-note')[0].textContent === '+ 1 on method health' && cls(tile, 'num')[0].textContent === cls(avisos(), 'count')[0].textContent);
+process.exit(fail);
+JS
+
+rc=0
+node "$TMP/run.js" "$TMP" || rc=1
+node "$TMP/dom.js" "$TMP" || rc=1
+if [ "$rc" = 0 ]; then echo "board-js: all tests passed"; else echo "board-js: tests FAILED"; exit 1; fi

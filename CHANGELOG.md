@@ -8,6 +8,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Added
 
+- Board: copy orders for the usual actions (pause or close a work; mark a task done or delegate it, the latter only with the `architect-executor` module), the visible buttons plus an accessible `⋯` menu. The page still only copies text.
+- Board: "Waiting for others" shows how long each task has been waiting, longest first. `bin/board --json` adds `waiting.since` (from the ROADMAP history), `delegation`, `readme_last_change` and `roadmap_last_change`.
+- Board: a folded "Method health" block (old WIP records, README behind the ROADMAP, no lessons).
+
 - `bin/board --json`: read-only collector of the works repository for a local dashboard. One JSON document (`schema: 1`) with, per work, README fields, goal, status, In progress, Next steps, objectives, the tasks of the current ROADMAP (state open|doing|done, section, waiting marker), records, lessons, last change and days idle, plus the commits of the last 30 days with their `Task:`/`Tarea:` trailers and the parsed `check-work` findings. It reads only (bash, `jq`, `awk`, `git`), writes nothing in the repo and sends nothing out; `--no-check` skips the `check-work` pass; `IAH_TODAY` overrides today for tests.
 - `bin/board` without `--json` writes the dashboard: one static, self-contained HTML page (`assets/board/board.html` with the data inside; no server, CDN, npm, fonts or images) to `${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/index.html` (directory 700, file 600, atomic write) or to `--out FILE`; `--open` opens it. Screens: Today (your turn, results to review, delegated with no answer, waiting for others, sleeping works, inconsistencies, each with a copy-phrase button), Portfolio (filters and sorting), one page per work, and Week (with an export in plain words). Spanish and English text from `language`; light and dark; a CSP that forbids everything but the page itself; reloads every 60 s while visible, keeping the screen and scroll. New test `tests/board-js.sh` runs the view-model logic under `node` when available.
 - `bin/board-auto` and the new `post-commit` git hook: when the works repo has `board=auto` in `.harness.conf`, every commit, pull (merge or fast-forward, `post-merge`) and `pull --rebase` (`post-rewrite`) rebuilds the dashboard with a fresh review (`board --check`) in the background. The hook returns at once and never fails; one run at a time (a call during a run asks for one more run at its end); a stale lock whose runner is gone is taken back; each build is capped by `IAH_BOARD_TIMEOUT` (300 s); git's hook variables (`GIT_DIR`, `GIT_INDEX_FILE`…) are dropped first; the last run is logged in `board/auto.log` (600). Without `board=auto` nothing changes. New test `tests/board-auto.sh`.
@@ -23,6 +27,9 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Fixed
 
+- Board: code and bold in task names are rendered instead of showing backticks, and are plain text in the copied phrases.
+- Board: a long "Needs" line no longer covers its size label in the side lists.
+- Board: `git` settings such as `log.showRoot=false` or `log.showSignature` no longer change what the dashboard reads from the history.
 - A `⇢` inside a `` `code span` `` is plain text: `bin/board` no longer cuts the task name at it, and the page no longer cuts the description there (`check-work` already ignored it; new test with such a line).
 - `bin/board` failed with "could not build the data" once every work in the repo had a commit and the history went past the 30-day window: the collector stops reading `git log` early, git died of SIGPIPE and `pipefail` failed the build. The early stop is now expected. New test with a long history.
 
