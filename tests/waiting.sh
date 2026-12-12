@@ -60,6 +60,32 @@ check "waiting: marker on struck task"      'cw | grep_q "^WARN.*task 1.1: .⇢.
 roadmap "- ~~**1.1** T~~ → [r](x.md)"
 check "waiting: struck without marker is silent" '! cw | grep_q "⇢"'
 
+# --- needs field " · falta/needs: <what> (<size>)" ---------------------------------------------
+check "needs: valid, with size"             '[ "$(warns "- **1.1** T. ⇢ alice · needs: review it (minutes)")" = 0 ]'
+check "needs: valid, one session"           '[ "$(warns "- **1.1** T. → [d](x.md) · needs: build it (one session)")" = 0 ]'
+check "needs: valid, several days"          '[ "$(warns "- **1.1** T. · needs: build it (several days)")" = 0 ]'
+check "needs: valid, no size"               '[ "$(warns "- **1.1** T. ⇢ alice (2030-03-14) · needs: an answer")" = 0 ]'
+roadmap "- **1.1** T. ⇢ alice · needs:"
+check "needs: empty text warned"            'cw | grep_q "^WARN.*task 1.1: .needs:. field has no text"'
+roadmap "- **1.1** T. · needs: (minutes)"
+check "needs: only a size is empty text"    'cw | grep_q "^WARN.*task 1.1: .needs:. field has no text"'
+roadmap "- **1.1** T. · needs: review it (soon)"
+check "needs: unknown size warned"          'cw | grep_q "^WARN.*task 1.1: size .(soon). in .needs:. is not one of: minutes | one session | several days"'
+roadmap "- ~~**1.1** T~~ → [r](x.md) · needs: review it (minutes)"
+check "needs: on a struck task warned"      'cw | grep_q "^WARN.*task 1.1: .needs:. field on a struck or dropped task"'
+roadmap "- **1.1** T. ⇢ alice"
+printf '\n## Dropped\n\n- ~~**1.9** x~~ — y · needs: z\n' >> "$RF"
+check "needs: on a dropped task warned"     'cw | grep_q "^WARN.*task 1.9: .needs:. field on a struck or dropped task"'
+check "needs: warnings are never errors"    '! cw | grep_q "^ERROR.*needs"'
+check "needs: code span with the field is text" '[ "$(warns "- **1.1** Document \`· needs:\` and \`⇢ <who>\`. Plain.")" = 0 ]'
+check "needs: marker in a code span before a real field" '[ "$(warns "- **1.1** Antigüedad. Días de cada \`⇢ <quién>\` sin respuesta → [d](x.md) · needs: code it (one session)")" = 0 ]'
+printf 'language=es\n' > "$R/.harness.conf"
+check "needs: es word and sizes"            '[ "$(warns "- **1.1** T. ⇢ alice · falta: verla (una sesión)")" = 0 ]'
+check "needs: es size varios días"          '[ "$(warns "- **1.1** T. · falta: verla (varios días)")" = 0 ]'
+roadmap "- **1.1** T. · falta: verla (hours)"
+check "needs: es unknown size warned"       'cw | grep_q "^WARN.*task 1.1: size .(hours). in .falta:. is not one of: minutos | una sesión | varios días"'
+rm -f "$R/.harness.conf"
+
 # warnings never fail the check
 roadmap "- **1.1** a ⇢ → x" "- **1.2** b ⇢ alice (2031-02-29)" "- **1.3** c ⇢ a ⇢ b" "- ~~**1.4** d ⇢ alice~~"
 check "waiting: bad markers give 4+ warnings" '[ "$(cw | grep -c "^WARN.*task 1\.[0-9]: ")" -ge 4 ]'

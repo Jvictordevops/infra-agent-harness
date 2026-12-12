@@ -55,6 +55,12 @@ VOC_TU_QUESTIONS="7. Questions"
 # Marker word for a task delegated to the executor (architect-executor module): '⇢ <word>' in the ROADMAP
 VOC_EXECUTOR="executor"
 
+# Optional field at the end of an open task line: " · needs: <what is missing> (<size>)"; the three sizes
+VOC_NEEDS="needs"
+VOC_SIZE_MINUTES="minutes"
+VOC_SIZE_SESSION="one session"
+VOC_SIZE_DAYS="several days"
+
 # README objectives table
 VOC_OBJECTIVE="Objective"
 VOC_DONE_WHEN="Done when"

@@ -14,7 +14,9 @@
 # legacy ones only get a WARN, closed|dropped are skipped.
 # Same works: WARN for '[~]' (in progress) items missing from README '## In progress', or on
 # struck / Blocked items, and for waiting markers "⇢ <who> (YYYY-MM-DD)" that are malformed (bad who,
-# bad or impossible date, more than one per line, or on a struck item).
+# bad or impossible date, more than one per line, or on a struck item), and for the optional needs field at
+# the end of a task line " · <word>: <what> (<size>)" (word and sizes from the language, see locale/*.sh):
+# empty text, a size in parentheses that is not one of the three, or the field on a struck / Dropped item.
 # Method (.harness.conf 'method=light|full', IAH_METHOD overrides; default light, invalid -> full):
 # in light, numbering messages (check_numbering) and a README over 150 lines are WARN instead of
 # ERROR, except duplicate ids; everything else stays ERROR.
@@ -243,7 +245,24 @@ AWK_EOF
 # <who>: one token of letters (accented too), digits, "-" and "_"; the date is optional and must be a real
 # ISO date. At most one marker per line; none on a struck (done) line. Plain awk, byte-wise: non-ASCII
 # bytes count as letters, except the arrows and dashes tested below. Text in `code spans` is ignored. Output: W|msg
+# The same pass checks the needs field " · <word>: <what> (<size>)" (last occurrence outside code spans; word and
+# sizes from the language): empty text, a parenthesised size that is not one of the three, and the field on a
+# struck or Dropped task. Awk variables: needsword, sz_min, sz_ses, sz_day.
 read -r -d '' WAITING_AWK <<'AWK_EOF'
+function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+function mask(s,   out, n) {
+  out = ""
+  while (match(s, /`[^`]*`/)) {
+    out = out substr(s, 1, RSTART - 1); n = RLENGTH
+    while (n-- > 0) out = out "\001"
+    s = substr(s, RSTART + RLENGTH)
+  }
+  return out s
+}
+function validsize(v) {
+  v = tolower(trim(v))
+  return (v == tolower(sz_min) || v == tolower(sz_ses) || v == tolower(sz_day))
+}
 function leap(y) { return (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) }
 function realdate(d,   y, m, dd, dim) {
   y = substr(d, 1, 4) + 0; m = substr(d, 6, 2) + 0; dd = substr(d, 9, 2) + 0
@@ -262,6 +281,24 @@ function badwho(t) {
   return 0
 }
 /^## / { h = $0; sub(/[ \t\r]+$/, "", h); sec = substr(h, 4); next }
+/^- / && (sec == "Carried" || sec == "New" || sec == "Blocked" || sec == "Dropped") {
+  m = mask($0); mk = " · " needsword ":"; last = 0; p = 0
+  while ((q = index(substr(m, p + 1), mk)) > 0) { p += q; last = p }
+  if (last > 0) {
+    nstruck = (substr($0, 1, 4) == "- ~~")
+    rest = substr($0, 3); sub(/^~~/, "", rest)
+    if (match(rest, /^\*\*[^*]+\*\*/)) nid = substr(rest, 3, RLENGTH - 4); else nid = "?"
+    nwhere = "line " NR ": task " nid ": "
+    nt = trim(substr($0, last + length(mk))); sub(/~~.*$/, "", nt); nt = trim(nt)
+    if (nstruck || sec == "Dropped") print "W|" nwhere "'" needsword ":' field on a struck or dropped task: drop it when the task is done"
+    if (match(nt, /[ \t]*\([^()]*\)$/)) {
+      inner = substr(nt, RSTART, RLENGTH); sub(/^[ \t]*\(/, "", inner); sub(/\)$/, "", inner)
+      if (validsize(inner)) nt = trim(substr(nt, 1, RSTART - 1))
+      else print "W|" nwhere "size '(" trim(inner) ")' in '" needsword ":' is not one of: " sz_min " | " sz_ses " | " sz_day
+    }
+    if (nt == "" && !nstruck) print "W|" nwhere "'" needsword ":' field has no text (say what is still missing)"
+  }
+}
 /^- / && index($0, "⇢") {
   line = $0; gsub(/`[^`]*`/, "", line)   # a marker quoted in a code span is text, not a marker
   if (!index(line, "⇢")) next
@@ -343,7 +380,7 @@ check_numbering() {
   done < <(awk -v ip="$ipsec" "$INPROGRESS_AWK" "$rf")
   while IFS= read -r out; do
     warn "$r/ROADMAP/$latest" "${out#*|}"
-  done < <(awk "$WAITING_AWK" "$rf")
+  done < <(awk -v needsword="$VOC_NEEDS" -v sz_min="$VOC_SIZE_MINUTES" -v sz_ses="$VOC_SIZE_SESSION" -v sz_day="$VOC_SIZE_DAYS" "$WAITING_AWK" "$rf")
 }
 
 # True when the work is subject to numbering rules: active|paused and not 'numbering: legacy'.

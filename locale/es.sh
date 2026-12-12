@@ -53,6 +53,12 @@ VOC_TU_QUESTIONS="7. Preguntas"
 # Palabra que marca una tarea delegada al ejecutor (módulo architect-executor): '⇢ <palabra>' en la ROADMAP
 VOC_EXECUTOR="ejecutor"
 
+# Optional field at the end of an open task line: " · falta: <what is missing> (<size>)"; the three sizes
+VOC_NEEDS="falta"
+VOC_SIZE_MINUTES="minutos"
+VOC_SIZE_SESSION="una sesión"
+VOC_SIZE_DAYS="varios días"
+
 # README objectives table
 VOC_OBJECTIVE="Objetivo"
 VOC_DONE_WHEN="Hecho cuando"

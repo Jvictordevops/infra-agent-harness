@@ -20,7 +20,8 @@
 #   check_info
 #   works[]: path, context, id, slug, date, title, type, status, updated, tickets[], repos[], goal,
 #     status_text, in_progress[], next_steps[], objectives[{id,name,criterion}],
-#     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date}|null}]}|null,
+#     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date}|null,
+#       needs{text,size(minutes|session|days|null)}|null}]}|null,
 #     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle
 #   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
 #   check[]: level (ERROR|WARN), path, message   (parsed output of check-work)
@@ -29,7 +30,8 @@
 #   check.json: schema 1, generated_at, repo_root, commit, check[]
 # Beyond the basic shape: roadmap.tasks only holds the sections Carried, New, Blocked, Dropped and any other
 # section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
-# section "Dropped"; text has the [~] marker and the strike-through ~~ removed.
+# section "Dropped"; text has the [~] marker, the strike-through ~~ and the ` · <needs word>: ...` field removed
+# (the field is read from the last such occurrence outside `code spans`; so is every marker and delimiter: a ⇢ in a code span is text).
 # Unknown values are null or empty; nothing here fails because a work is incomplete.
 # shellcheck disable=SC2016
 set -uo pipefail
@@ -116,8 +118,25 @@ done
 read -r -d '' FILES_AWK <<'AWK_EOF'
 function clean(s) { gsub(/\r/, "", s); gsub(/\t/, " ", s); return s }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-function emit(kind, a, b, c, d, e, f, g, h) {
-  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h)
+function emit(kind, a, b, c, d, e, f, g, h, i, j) {
+  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h) (kind == "TSK" ? "\t" clean(i) "\t" clean(j) : "")
+}
+# s with every `code span` replaced by filler of the same length: positions found in it hold in s
+function mask(s,   out, n) {
+  out = ""
+  while (match(s, /`[^`]*`/)) {
+    out = out substr(s, 1, RSTART - 1); n = RLENGTH
+    while (n-- > 0) out = out "\001"
+    s = substr(s, RSTART + RLENGTH)
+  }
+  return out s
+}
+function sizekey(v) {
+  v = tolower(trim(v))
+  if (v == tolower(sz_min)) return "minutes"
+  if (v == tolower(sz_ses)) return "session"
+  if (v == tolower(sz_day)) return "days"
+  return ""
 }
 function badwho(t,   u) {
   if (t == "") return 1
@@ -169,7 +188,7 @@ function startfile(   n, p, b) {
     } else { rslug = p[5]; sub(/\.md$/, "", rslug) }
   } else kind = ""
 }
-function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, s, t, p, state, bare, i, n2, ws) {
+function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, s, t, p, state, i, ws, m, best, mk, last, np, nt, nsz, inner, nm) {
   rest = substr(line, 3); struck = 0
   if (substr(rest, 1, 2) == "~~") { struck = 1; rest = substr(rest, 3) }
   if (!match(rest, /^\*\*[^*]+\*\*/)) return
@@ -180,17 +199,32 @@ function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, 
   text = trim(after)
   if (substr(text, 1, 3) == "[~]") { if (!struck && secname != "Dropped") state = "doing"; text = trim(substr(text, 4)) }
   if (struck) { p = index(text, "~~"); if (p > 0) text = substr(text, 1, p - 1) substr(text, p + 2) }
-  name = text
-  n2 = 4; ws[1] = ". "; ws[2] = " → "; ws[3] = " — "; ws[4] = " ⇢ "
-  for (i = 1; i <= n2; i++) { d = ws[i]; if (d == "") continue; p = index(name, d); if (p > 0) name = substr(name, 1, p - 1) }
+  # optional field " · <word>: <what> (<size>)": its last occurrence outside code spans ends the text
+  nt = ""; nsz = ""
+  m = mask(text); mk = " · " needsword ":"; last = 0; p = 0
+  while ((q = index(substr(m, p + 1), mk)) > 0) { p += q; last = p }
+  if (last > 0) {
+    nt = trim(substr(text, last + length(mk))); text = trim(substr(text, 1, last - 1))
+    if (match(nt, /[ \t]*\([^()]*\)$/)) {
+      inner = substr(nt, RSTART, RLENGTH); sub(/^[ \t]*\(/, "", inner); sub(/\)$/, "", inner)
+      nsz = sizekey(inner)
+      if (nsz != "") nt = trim(substr(nt, 1, RSTART - 1))
+    }
+  }
+  # the name ends at the first delimiter that is not inside a code span
+  m = mask(text); name = text
+  ws[1] = ". "; ws[2] = " → "; ws[3] = " — "; ws[4] = " ⇢ "
+  best = 0
+  for (i = 1; i <= 4; i++) { p = index(m, ws[i]); if (p > 0 && (best == 0 || p < best)) best = p }
+  if (best > 0) name = substr(text, 1, best - 1)
   name = trim(name); while (name ~ /\.$/) name = substr(name, 1, length(name) - 1)
   who = ""; dt = ""
   if (!struck && secname != "Dropped") {
-    s = $0; gsub(/`[^`]*`/, "", s)
+    s = m
     p = index(s, "⇢")
     if (p > 0) {
       s = substr(s, p + length("⇢")); t = s; sub(/^[ \t]+/, "", t); sub(/[ \t].*$/, "", t)
-      if (!badwho(t)) {
+      if (!badwho(t) && index(t, "\001") == 0) {
         who = t; q = s; sub(/^[ \t]+/, "", q); q = substr(q, length(t) + 1)
         if (match(q, /^[ \t]*\([ \t]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*\)/)) {
           dt = substr(q, RSTART, RLENGTH); gsub(/[^0-9-]/, "", dt)
@@ -198,7 +232,7 @@ function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, 
       }
     }
   }
-  emit("TSK", wp, id, name, text, state, secname, who, dt)
+  emit("TSK", wp, id, name, text, state, secname, who, dt, nt, nsz)
 }
 BEGIN { nw = split(twords, tw, "|") }
 FILENAME != cur { if (cur != "") endfile(); cur = FILENAME; startfile() }
@@ -371,7 +405,7 @@ collect() {
 {
   for d in "${DIRS[@]+"${DIRS[@]}"}"; do printf 'DIR\twork/%s\n' "${d#"$ROOT"/work/}"; done
   if [ "${#FILES[@]}" -gt 0 ]; then
-    (cd "$ROOT" && awk -v twords="$TWORDS" "$FILES_AWK" "${FILES[@]}") 2>/dev/null
+    (cd "$ROOT" && awk -v twords="$TWORDS" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$FILES_AWK" "${FILES[@]}") 2>/dev/null
   fi
   if [ "$INGIT" = 1 ] && [ -n "$COMMIT" ]; then
     # the awk stops reading once every work has its last change and the window is past: git then dies of
@@ -432,7 +466,8 @@ collect() {
                   tasks: [$r[] | select(.[0] == "TSK") | {
                     id: .[2], name: .[3], text: .[4], state: .[5], section: .[6],
                     objective: (.[2] | split(".")[0] | if test("^[0-9]+$") then . else null end),
-                    waiting: (if .[7] == "" then null else {who: .[7], date: (.[8] | nn)} end)
+                    waiting: (if .[7] == "" then null else {who: .[7], date: (.[8] | nn)} end),
+                    needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end)
                   }]
                 } end),
             records: [$r[] | select(.[0] == "REC") | {file: .[2], date: (.[3] | nn), slug: .[4], state: (.[5] | nn), title: (.[6] | nn), task: (.[7] | nn)}],
