@@ -6,7 +6,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/portable.sh
-. "$ROOT/tests/lib/portable.sh"   # snap
+. "$ROOT/tests/lib/portable.sh"   # snap, sed_i
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 unset IAH_LANG IAH_REPO IAH_METHOD IAH_OWNER IAH_TODAY
@@ -294,5 +294,65 @@ awk 'BEGIN { for (i = 1; i <= 4000; i++) {
   && GIT_AUTHOR_DATE="2030-01-30T10:00:00" GIT_COMMITTER_DATE="2030-01-30T10:00:00" git commit -q -m "Start the recent work")
 check "long history: --json works and finds the work" '[ "$(cd "$R2" && "$ROOT/bin/board" --json --no-check 2>/dev/null | jq -r ".works[0].last_change")" = 2030-01-30 ]'
 check "long history: the page is built" '(cd "$R2" && "$ROOT/bin/board" --no-check --out "$TMP/long.html" >/dev/null 2>&1) && [ -s "$TMP/long.html" ]'
+
+# ---- since when each task has been waiting (history of the ROADMAPs) --------------------------
+R3="$TMP/waits"; git init -q "$R3"; printf 'owner=alice\n' > "$R3/.harness.conf"; mkdir -p "$R3/contexts/acme"
+(cd "$R3" && "$ROOT/bin/new-work" acme prj waits --date 2030-01-03 --title "Waits" >/dev/null)
+W3="$R3/work/acme/2030-01-03.waits"; rm -f "$W3"/ROADMAP/*.md "$W3"/RECORD/*.md
+cm() { (cd "$R3" && git add -A && GIT_AUTHOR_DATE="${1}T10:00:00" GIT_COMMITTER_DATE="${3:-$1}T10:00:00" git commit -q -m "$2"); }
+cat > "$W3/ROADMAP/2030-01-05.md" <<'RM'
+## New
+- **1.1** Text kept. ⇢ bob
+- **1.2** Who changes. ⇢ bob
+- **1.3** Only the case changes. ⇢ carol
+- **1.4** Marker removed, then back. ⇢ bob
+- **1.5** Struck, then open again. ⇢ bob
+- **1.6** A marker in code only: `⇢ erin`
+RM
+cm 2030-01-05 "First revision" 2030-01-06
+sed_i -e 's/Text kept. ⇢ bob/Text edited, see `⇢ zed`. ⇢ bob (2030-03-01) · needs: an answer (minutes)/' \
+  -e 's/Who changes. ⇢ bob/Who changes. ⇢ carol/' -e 's/⇢ carol$/⇢ CAROL/' -e 's/Marker removed, then back. ⇢ bob/Marker removed, then back./' \
+  -e 's/- \*\*1.5\*\* Struck, then open again. ⇢ bob/- ~~**1.5** Struck, then open again.~~/' "$W3/ROADMAP/2030-01-05.md"
+cm 2030-01-10 "Edit the lines"
+cat > "$W3/ROADMAP/2030-01-15.md" <<'RM'
+## What landed since 2030-01-05
+
+- **1.1** Half of it
+
+## New
+- **1.1** Text edited again. ⇢ bob
+- **1.2** Who changes. ⇢ carol
+- **1.3** Only the case changes. ⇢ Carol
+- **1.4** Marker removed, then back. ⇢ bob
+- **1.5** Struck, then open again. ⇢ bob
+- **1.6** A marker in code only: `⇢ erin` ⇢ erin
+RM
+cm 2030-01-15 "New revision"
+S() { (cd "$R3" && "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r --arg id "$1" '.works[].roadmap.tasks[]|select(.id==$id)|.waiting|if . == null then "none" else (.since|tostring) end'; }
+all_since() { for i in 1.1 1.2 1.3 1.4 1.5 1.6; do printf '%s ' "$(S "$i")"; done; }
+WANT="2030-01-05 2030-01-10 2030-01-05 2030-01-15 2030-01-15 2030-01-15 "
+check "since: kept on edits and new revisions, restarts on a new who, a removed or struck marker; author date" '[ "$(all_since)" = "$WANT" ]'
+for kv in diff.noprefix=true diff.mnemonicPrefix=true color.ui=always color.diff=always log.showSignature=true diff.external=false log.showRoot=false diff.context=5 diff.interHunkContext=9 log.date=relative; do
+  git -C "$R3" config "${kv%%=*}" "${kv#*=}"
+done
+check "since: a hostile git configuration does not change it" '[ "$(all_since)" = "$WANT" ]'
+sed_i 's/Who changes. ⇢ carol/Who changes. ⇢ dave/' "$W3/ROADMAP/2030-01-15.md"
+printf -- '- **1.7** Not committed. ⇢ bob\n' >> "$W3/ROADMAP/2030-01-15.md"
+check "since: null when the current who is not committed" '[ "$(S 1.2)" = null ] && [ "$(S 1.7)" = null ] && [ "$(S 1.1)" = 2030-01-05 ]'
+cp -R "$R3" "$TMP/waits-nogit"; rm -rf "$TMP/waits-nogit/.git"
+check "since: null without git" '[ "$(IAH_REPO="$TMP/waits-nogit" "$ROOT/bin/board" --json --no-check | jq -c "[.works[].roadmap.tasks[].waiting|select(.)|[has(\"since\"),.since]]|unique")" = "[[true,null]]" ]'
+
+# ---- last change of the README and of the current ROADMAP, delegation -----------------------
+D3() { (cd "$R3" && "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
+check "dates: README and current ROADMAP" '[ "$(D3 ".works[0]|[.readme_last_change,.roadmap_last_change]|join(\",\")")" = "2030-01-05,2030-01-15" ]'
+printf '\nmore\n' >> "$W3/README.md"; cm 2030-01-20 "Touch the README"
+check "dates: follow the README" '[ "$(D3 ".works[0].readme_last_change")" = 2030-01-20 ]'
+check "dates: null when not committed or without git" '[ "$(IAH_REPO="$TMP/waits-nogit" "$ROOT/bin/board" --json --no-check | jq -c ".works[0]|[has(\"readme_last_change\"),has(\"roadmap_last_change\"),.readme_last_change,.roadmap_last_change]")" = "[true,true,null,null]" ]'
+DG() { D3 '.delegation|tostring'; }
+check "delegation: off without the module" '[ "$(DG)" = false ]'
+printf 'owner=alice\nmodules=evidence,architect-executor\n' > "$R3/.harness.conf"
+check "delegation: on with architect-executor" '[ "$(DG)" = true ]'
+printf 'owner=alice\nmodules=two-machine\n' > "$R3/.harness.conf"
+check "delegation: the old module name counts" '[ "$(DG)" = true ]'
 
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi

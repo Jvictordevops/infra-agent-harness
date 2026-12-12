@@ -17,12 +17,13 @@
 # JSON (schema 1):
 #   schema, generated_at (local ISO 8601), today, repo{name,branch,commit,commit_date}, owner, language,
 #   executor_word, dormant_days (15, the threshold the consumer applies to days_idle), works[], commits[], check[],
-#   check_info
+#   check_info, delegation (true when the architect-executor module is on)
 #   works[]: path, context, id, slug, date, title, type, status, updated, tickets[], repos[], goal,
 #     status_text, in_progress[], next_steps[], objectives[{id,name,criterion}],
-#     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date}|null,
+#     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date,since}|null,
 #       needs{text,size(minutes|session|days|null)}|null}]}|null,
-#     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle
+#     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle, readme_last_change,
+#     roadmap_last_change (author date of the last commit of the README / of the current ROADMAP, or null)
 #   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
 #   check[]: level (ERROR|WARN), path, message   (parsed output of check-work)
 #   check_info: source (cache|run|none|off), at (ISO of the review or null), commit (works repo HEAD when it ran
@@ -32,6 +33,10 @@
 # section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
 # section "Dropped"; text has the [~] marker, the strike-through ~~ and the ` · <needs word>: ...` field removed
 # (the field is read from the last such occurrence outside `code spans`; so is every marker and delimiter: a ⇢ in a code span is text).
+# waiting.since is the author date of the commit from which the task has been waiting for that same <who> without a
+# break, read from the added lines of the history of ROADMAP/*.md (not git blame, which restarts on any edit): it
+# restarts when <who> changes (case ignored), ends on a task line without a marker or struck, and survives other edits
+# and a new ROADMAP revision that keeps the marker. null when git has no such date (no git, not committed yet).
 # Unknown values are null or empty; nothing here fails because a work is incomplete.
 # shellcheck disable=SC2016
 set -uo pipefail
@@ -99,28 +104,26 @@ for d in "$ROOT"/work/*/*/; do
 done
 
 FILES=()
+WATCH=()   # READMEs and current ROADMAPs: their last commit is published per work
 for d in "${DIRS[@]+"${DIRS[@]}"}"; do
   r="work/${d#"$ROOT"/work/}"
-  [ -f "$d/README.md" ] && FILES+=("$r/README.md")
+  [ -f "$d/README.md" ] && FILES+=("$r/README.md") && WATCH+=("$r/README.md")
   [ -f "$d/LESSONS.md" ] && FILES+=("$r/LESSONS.md")
   latest=""
   for f in "$d"/ROADMAP/*.md; do
     b="${f##*/}"
     case "$b" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md) latest="$b" ;; esac   # glob is sorted: the last wins
   done
-  [ -n "$latest" ] && FILES+=("$r/ROADMAP/$latest")
+  [ -n "$latest" ] && FILES+=("$r/ROADMAP/$latest") && WATCH+=("$r/ROADMAP/$latest")
   for f in "$d"/RECORD/*.md; do
     [ -f "$f" ] && FILES+=("$r/RECORD/${f##*/}")
   done
 done
 
-# --- awk: works files -> TSV rows (tabs inside text become spaces, no newlines) ------------------
-read -r -d '' FILES_AWK <<'AWK_EOF'
+# --- awk: what a task line says, shared by the reader of the files and the reader of the history ---
+read -r -d '' TASK_AWK <<'AWK_EOF'
 function clean(s) { gsub(/\r/, "", s); gsub(/\t/, " ", s); return s }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-function emit(kind, a, b, c, d, e, f, g, h, i, j) {
-  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h) (kind == "TSK" ? "\t" clean(i) "\t" clean(j) : "")
-}
 # s with every `code span` replaced by filler of the same length: positions found in it hold in s
 function mask(s,   out, n) {
   out = ""
@@ -131,13 +134,6 @@ function mask(s,   out, n) {
   }
   return out s
 }
-function sizekey(v) {
-  v = tolower(trim(v))
-  if (v == tolower(sz_min)) return "minutes"
-  if (v == tolower(sz_ses)) return "session"
-  if (v == tolower(sz_day)) return "days"
-  return ""
-}
 function badwho(t,   u) {
   if (t == "") return 1
   if (t ~ /[^A-Za-z0-9_-]/) {
@@ -146,6 +142,54 @@ function badwho(t,   u) {
     if (index(t, "→") || index(t, "⇢") || index(t, "—") || index(t, "–") || index(t, "…")) return 1
   }
   return 0
+}
+# "- [~~]**id**..." -> sets tid, tstruck, tdoing, ttext (without [~] and ~~); 0 when the line is not a task
+function read_task(line,   rest, after, p) {
+  rest = substr(line, 3); tstruck = 0; tdoing = 0
+  if (substr(rest, 1, 2) == "~~") { tstruck = 1; rest = substr(rest, 3) }
+  if (!match(rest, /^\*\*[^*]+\*\*/)) return 0
+  tid = substr(rest, 3, RLENGTH - 4); after = substr(rest, RLENGTH + 1)
+  if (tid !~ /^[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$/) return 0
+  ttext = trim(after)
+  if (substr(ttext, 1, 3) == "[~]") { tdoing = 1; ttext = trim(substr(ttext, 4)) }
+  if (tstruck) { p = index(ttext, "~~"); if (p > 0) ttext = substr(ttext, 1, p - 1) substr(ttext, p + 2) }
+  return 1
+}
+# optional field " · <word>: <what> (<size>)": its last occurrence outside code spans ends the text.
+# Returns the text without it and leaves what followed "<word>:" in tfield ("" when there is no field).
+function cut_needs(text,   m, mk, q, p, last) {
+  tfield = ""
+  m = mask(text); mk = " · " needsword ":"; last = 0; p = 0
+  while ((q = index(substr(m, p + 1), mk)) > 0) { p += q; last = p }
+  if (last > 0) { tfield = trim(substr(text, last + length(mk))); text = trim(substr(text, 1, last - 1)) }
+  return text
+}
+# the <who> after the first ⇢ of a masked text ("" when there is none or it is invalid); its date goes to tdate
+function who_in(m,   p, s, t, q) {
+  tdate = ""
+  p = index(m, "⇢")
+  if (p == 0) return ""
+  s = substr(m, p + length("⇢")); t = s; sub(/^[ \t]+/, "", t); sub(/[ \t].*$/, "", t)
+  if (badwho(t) || index(t, "\001") > 0) return ""
+  q = s; sub(/^[ \t]+/, "", q); q = substr(q, length(t) + 1)
+  if (match(q, /^[ \t]*\([ \t]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*\)/)) {
+    tdate = substr(q, RSTART, RLENGTH); gsub(/[^0-9-]/, "", tdate)
+  }
+  return t
+}
+AWK_EOF
+
+# --- awk: works files -> TSV rows (tabs inside text become spaces, no newlines) ------------------
+read -r -d '' FILES_AWK <<'AWK_EOF'
+function emit(kind, a, b, c, d, e, f, g, h, i, j) {
+  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h) (kind == "TSK" ? "\t" clean(i) "\t" clean(j) : "")
+}
+function sizekey(v) {
+  v = tolower(trim(v))
+  if (v == tolower(sz_min)) return "minutes"
+  if (v == tolower(sz_ses)) return "session"
+  if (v == tolower(sz_day)) return "days"
+  return ""
 }
 function skipitem(s) { s = tolower(trim(s)); sub(/\.$/, "", s); return (s == "" || s == "—" || s == "-" || s == "nothing" || s == "nothing yet" || s == "nada" || s == "nada todavía" || s == "nada todavia" || s == "nada aún" || s == "nada aun" || s == "ninguno" || s == "ninguna") }
 function unquote(v) { if (v ~ /^".*"$/ || v ~ /^'.*'$/) v = substr(v, 2, length(v) - 2); return v }
@@ -188,28 +232,18 @@ function startfile(   n, p, b) {
     } else { rslug = p[5]; sub(/\.md$/, "", rslug) }
   } else kind = ""
 }
-function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, s, t, p, state, i, ws, m, best, mk, last, np, nt, nsz, inner, nm) {
-  rest = substr(line, 3); struck = 0
-  if (substr(rest, 1, 2) == "~~") { struck = 1; rest = substr(rest, 3) }
-  if (!match(rest, /^\*\*[^*]+\*\*/)) return
-  id = substr(rest, 3, RLENGTH - 4); after = substr(rest, RLENGTH + 1)
-  if (id !~ /^[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$/) return
-  state = struck ? "done" : "open"
+function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, nt, nsz, inner, p) {
+  if (!read_task(line)) return
+  id = tid
+  state = tstruck ? "done" : "open"
   if (secname == "Dropped") state = "dropped"
-  text = trim(after)
-  if (substr(text, 1, 3) == "[~]") { if (!struck && secname != "Dropped") state = "doing"; text = trim(substr(text, 4)) }
-  if (struck) { p = index(text, "~~"); if (p > 0) text = substr(text, 1, p - 1) substr(text, p + 2) }
-  # optional field " · <word>: <what> (<size>)": its last occurrence outside code spans ends the text
-  nt = ""; nsz = ""
-  m = mask(text); mk = " · " needsword ":"; last = 0; p = 0
-  while ((q = index(substr(m, p + 1), mk)) > 0) { p += q; last = p }
-  if (last > 0) {
-    nt = trim(substr(text, last + length(mk))); text = trim(substr(text, 1, last - 1))
-    if (match(nt, /[ \t]*\([^()]*\)$/)) {
-      inner = substr(nt, RSTART, RLENGTH); sub(/^[ \t]*\(/, "", inner); sub(/\)$/, "", inner)
-      nsz = sizekey(inner)
-      if (nsz != "") nt = trim(substr(nt, 1, RSTART - 1))
-    }
+  else if (tdoing && !tstruck) state = "doing"
+  nsz = ""
+  text = cut_needs(ttext); nt = tfield
+  if (nt != "" && match(nt, /[ \t]*\([^()]*\)$/)) {
+    inner = substr(nt, RSTART, RLENGTH); sub(/^[ \t]*\(/, "", inner); sub(/\)$/, "", inner)
+    nsz = sizekey(inner)
+    if (nsz != "") nt = trim(substr(nt, 1, RSTART - 1))
   }
   # the name ends at the first delimiter that is not inside a code span
   m = mask(text); name = text
@@ -219,19 +253,7 @@ function parse_task(line,   rest, struck, id, after, text, name, d, q, who, dt, 
   if (best > 0) name = substr(text, 1, best - 1)
   name = trim(name); while (name ~ /\.$/) name = substr(name, 1, length(name) - 1)
   who = ""; dt = ""
-  if (!struck && secname != "Dropped") {
-    s = m
-    p = index(s, "⇢")
-    if (p > 0) {
-      s = substr(s, p + length("⇢")); t = s; sub(/^[ \t]+/, "", t); sub(/[ \t].*$/, "", t)
-      if (!badwho(t) && index(t, "\001") == 0) {
-        who = t; q = s; sub(/^[ \t]+/, "", q); q = substr(q, length(t) + 1)
-        if (match(q, /^[ \t]*\([ \t]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*\)/)) {
-          dt = substr(q, RSTART, RLENGTH); gsub(/[^0-9-]/, "", dt)
-        }
-      }
-    }
-  }
+  if (!tstruck && secname != "Dropped") { who = who_in(m); if (who != "") dt = tdate }
   emit("TSK", wp, id, name, text, state, secname, who, dt, nt, nsz)
 }
 BEGIN { nw = split(twords, tw, "|") }
@@ -301,8 +323,9 @@ END { if (cur != "") endfile() }
 AWK_EOF
 
 # --- awk: git log -> window commits and last change per work -----------------------------------
-# `git log` prints, per commit: @@C@@<hash> TAB <date> TAB <subject>, then the trailers, then the touched files.
-# It stops early once every work was seen and the commits are older than the window.
+# `git log` prints, per commit: @@C@@<hash> TAB <date> TAB <author date> TAB <subject>, then the trailers, then the
+# touched files. It stops early once every work and every watched file (READMEs and current ROADMAPs that git tracks)
+# was seen and the commits are older than the window.
 read -r -d '' GIT_AWK <<'AWK_EOF'
 function clean(s) { gsub(/\r/, "", s); gsub(/\t/, " ", s); return s }
 function flush(   i) {
@@ -313,12 +336,14 @@ function flush(   i) {
 BEGIN {
   n = split(works, w, "|"); for (i = 1; i <= n; i++) if (w[i] != "") { want[w[i]] = 1; total++ }
   nt = split(tws, tw, "|")
+  n = split(ENVIRON["BOARD_WATCH"], w, "\n"); for (i = 1; i <= n; i++) if (w[i] != "" && !(w[i] in wf)) { wf[w[i]] = 1; totalf++ }
 }
 index($0, "@@C@@") == 1 {
   flush()
   s = substr($0, 6); p = index(s, "\t"); hash = substr(s, 1, p - 1); s = substr(s, p + 1)
-  p = index(s, "\t"); cdate = substr(s, 1, p - 1); subj = substr(s, p + 1); tasks = ""
-  if (cdate < cutoff && seen >= total) { hash = ""; exit }
+  p = index(s, "\t"); cdate = substr(s, 1, p - 1); s = substr(s, p + 1)
+  p = index(s, "\t"); adate = substr(s, 1, p - 1); subj = substr(s, p + 1); tasks = ""
+  if (cdate < cutoff && seen >= total && seenf >= totalf) { hash = ""; exit }
   next
 }
 hash == "" { next }
@@ -332,10 +357,44 @@ hash == "" { next }
     if (m >= 4) {
       k = q[1] "/" q[2] "/" q[3]
       if ((k in want) && !(k in got)) { got[k] = 1; seen++; print "L\t" k "\t" cdate }
+      if (($0 in wf) && !($0 in gotf)) { gotf[$0] = 1; seenf++; print "M\t" k "\t" (q[4] == "README.md" ? "readme" : "roadmap") "\t" adate }
     }
   }
 }
 END { flush() }
+AWK_EOF
+
+# --- awk: history of the ROADMAPs -> since when each task has waited for its current <who> --------
+# Input: `git log --reverse -p -U0` of ROADMAP folders (oldest first). Only added lines count. In one commit the file
+# that sorts last (the newest revision) decides; inside one file a line with a marker beats a mention without one.
+read -r -d '' SINCE_AWK <<'AWK_EOF'
+function flush(   k) {
+  for (k in touched) {
+    if (touched[k] == "") { delete since[k]; delete who[k] }
+    else {
+      if (!(k in who) || tolower(who[k]) != tolower(touched[k])) since[k] = cdate
+      who[k] = touched[k]
+    }
+  }
+  split("", touched); split("", infile)
+}
+{ sub(/\r$/, "") }
+index($0, "@@C@@") == 1 { flush(); cdate = substr($0, 6); hdr = 0; next }
+index($0, "diff ") == 1 { hdr = 1; work = ""; next }
+hdr && index($0, "+++ ") == 1 {
+  file = substr($0, 5); sub(/\t$/, "", file); sub(/^b\//, "", file)
+  if (split(file, q, "/") >= 4) work = q[1] "/" q[2] "/" q[3]
+  next
+}
+index($0, "@@") == 1 { hdr = 0; next }
+!hdr && work != "" && index($0, "+- ") == 1 && file ~ /\.md$/ {
+  if (!read_task(substr($0, 2))) next
+  w = tstruck ? "" : who_in(mask(cut_needs(ttext)))
+  k = work "\t" tid
+  if (!(k in touched) || infile[k] != file || w != "") touched[k] = w
+  infile[k] = file
+}
+END { flush(); for (k in who) print "S\t" k "\t" who[k] "\t" since[k] }
 AWK_EOF
 
 # --- check-work, parsed --------------------------------------------------------------------------
@@ -396,35 +455,58 @@ elif [ "$NOCHECK" = 0 ]; then
   fi
 fi
 
+DELEGATION=false
+case "
+$(conf_modules "$ROOT")
+" in *"
+architect-executor
+"*) DELEGATION=true ;; esac
+
 TWORDS="Task|Tarea"
 [ -n "${VOC_TASK:-}" ] && TWORDS="$VOC_TASK|Task|Tarea"
 WORKLIST=""
 for d in "${DIRS[@]+"${DIRS[@]}"}"; do WORKLIST="$WORKLIST|work/${d#"$ROOT"/work/}"; done
 
 collect() {
+local rows="" waitdirs watched=""
+if [ "${#FILES[@]}" -gt 0 ]; then
+  rows="$(cd "$ROOT" && awk -v twords="$TWORDS" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
+$FILES_AWK" "${FILES[@]}" 2>/dev/null)"
+fi
 {
   for d in "${DIRS[@]+"${DIRS[@]}"}"; do printf 'DIR\twork/%s\n' "${d#"$ROOT"/work/}"; done
-  if [ "${#FILES[@]}" -gt 0 ]; then
-    (cd "$ROOT" && awk -v twords="$TWORDS" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$FILES_AWK" "${FILES[@]}") 2>/dev/null
-  fi
+  [ -z "$rows" ] || printf '%s\n' "$rows"
   if [ "$INGIT" = 1 ] && [ -n "$COMMIT" ]; then
+    [ "${#WATCH[@]}" = 0 ] || watched="$(git -C "$ROOT" --literal-pathspecs -c core.quotepath=off ls-files -- "${WATCH[@]}" 2>/dev/null || true)"
     # the awk stops reading once every work has its last change and the window is past: git then dies of
     # SIGPIPE (141), which pipefail would turn into a failed build
-    { git -C "$ROOT" -c core.quotepath=off log --relative --date=short --name-only \
-      --format='@@C@@%h%x09%cd%x09%s%n%(trailers:only,unfold)' -- . 2>/dev/null || true; } \
-      | awk -v cutoff="$CUTOFF" -v works="$WORKLIST" -v tws="$TWORDS" "$GIT_AWK"
+    { git -C "$ROOT" -c core.quotepath=off log --root --no-show-signature --relative --date=short --name-only \
+      --format='@@C@@%h%x09%cd%x09%ad%x09%s%n%(trailers:only,unfold)' -- . 2>/dev/null || true; } \
+      | BOARD_WATCH="$watched" awk -v cutoff="$CUTOFF" -v works="$WORKLIST" -v tws="$TWORDS" "$GIT_AWK"
+    # one more log, only for the works that have a task waiting; the user's git configuration must not change its shape
+    waitdirs="$(printf '%s\n' "$rows" | awk -F '\t' '$1 == "TSK" && $8 != "" && !($2 in seen) { seen[$2] = 1; print $2 "/ROADMAP" }')"
+    if [ -n "$waitdirs" ]; then
+      local paths=() p
+      while IFS= read -r p; do paths+=("$p"); done <<<"$waitdirs"
+      { git -C "$ROOT" --literal-pathspecs -c core.quotepath=off log --reverse -p -U0 --inter-hunk-context=0 --root \
+        --no-ext-diff --no-textconv --no-color --no-renames --no-show-signature --src-prefix=a/ --dst-prefix=b/ -O/dev/null \
+        --relative --date=short --format='@@C@@%ad' -- "${paths[@]}" 2>/dev/null || true; } \
+        | awk -v needsword="${VOC_NEEDS:-needs}" "$TASK_AWK
+$SINCE_AWK"
+    fi
   fi
 } | jq -n -R \
     --arg now "$NOW" --arg today "$TODAY" --arg name "$(basename "$ROOT")" --arg branch "$BRANCH" \
     --arg commit "$COMMIT" --arg cdate "$CDATE" --arg owner "$OWNER" --arg lang "${VOC_LANG:-en}" \
-    --arg exe "${VOC_EXECUTOR:-executor}" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" \
+    --arg exe "${VOC_EXECUTOR:-executor}" --argjson delegation "$DELEGATION" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" \
     '
   def nn: if . == "" or . == null then null else . end;
   def days($a; $b): try ((((($b + "T00:00:00Z") | fromdate) - (($a + "T00:00:00Z") | fromdate)) / 86400) | floor) catch null;
   def clamp: if . == null then null elif . < 0 then 0 else . end;
   [inputs | split("\t")] as $rows
   | ($rows | map(select(.[0] == "DIR") | .[1])) as $dirs
-  | ($rows | map(select(.[0] != "DIR" and .[0] != "C" and .[0] != "L" and .[0] != "K"))
+  | ($rows | map(select(.[0] == "S") | {key: (.[1] + "\t" + .[2]), value: {who: .[3], since: .[4]}}) | from_entries) as $since
+  | ($rows | map(select(.[0] != "DIR" and .[0] != "C" and .[0] != "L" and .[0] != "K" and .[0] != "S"))
       | group_by(.[1]) | map({key: .[0][1], value: .}) | from_entries) as $by
   | ($rows | map(select(.[0] == "L") | {key: .[1], value: .[2]}) | from_entries) as $last
   | {
@@ -436,6 +518,7 @@ collect() {
       language: $lang,
       executor_word: $exe,
       dormant_days: 15,
+      delegation: $delegation,
       works: [ $dirs[] as $p
         | ($by[$p] // []) as $r
         | ($p | split("/")) as $seg
@@ -466,14 +549,18 @@ collect() {
                   tasks: [$r[] | select(.[0] == "TSK") | {
                     id: .[2], name: .[3], text: .[4], state: .[5], section: .[6],
                     objective: (.[2] | split(".")[0] | if test("^[0-9]+$") then . else null end),
-                    waiting: (if .[7] == "" then null else {who: .[7], date: (.[8] | nn)} end),
+                    waiting: (if .[7] == "" then null else .[7] as $who | $since[$p + "\t" + .[2]] as $s
+                      | {who: $who, date: (.[8] | nn),
+                         since: (if $s != null and ($s.who | ascii_downcase) == ($who | ascii_downcase) then $s.since else null end)} end),
                     needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end)
                   }]
                 } end),
             records: [$r[] | select(.[0] == "REC") | {file: .[2], date: (.[3] | nn), slug: .[4], state: (.[5] | nn), title: (.[6] | nn), task: (.[7] | nn)}],
             lessons: ([$r[] | select(.[0] == "LES") | .[2] | tonumber] | first // 0),
             last_change: $lc,
-            days_idle: (if $lc == null then null else days($lc; $today) | clamp end)
+            days_idle: (if $lc == null then null else days($lc; $today) | clamp end),
+            readme_last_change: ([$r[] | select(.[0] == "M" and .[2] == "readme") | .[3]] | first // null),
+            roadmap_last_change: ([$r[] | select(.[0] == "M" and .[2] == "roadmap") | .[3]] | first // null)
           }
       ],
       commits: [$rows[] | select(.[0] == "C") | {hash: .[1], date: .[2], subject: .[3], tasks: ((.[4] // "") | if . == "" then [] else split("\u001f") end)}],
