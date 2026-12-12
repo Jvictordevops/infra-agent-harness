@@ -259,7 +259,7 @@ mkdir -p "$R/work/acme/2030-01-09.xss"
 printf -- '---\nstatus: active\n---\n# </script><script>alert(1)</script> <!-- x \xe2\x80\xa8 y \xe2\x80\xa9 z\n' > "$R/work/acme/2030-01-09.xss/README.md"
 check "page: default path is printed and written" '[ "$(page)" = "$H" ] && [ -s "$H" ]'
 check "page: dir 700, file 600"       '[ "$(mode "$D")" = 700 ] && [ "$(mode "$H")" = 600 ] && [ "$(mode "$XDG_STATE_HOME/infra-agent-harness")" = 700 ]'
-check "page: no temp files left"      '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l)" = 1 ]'
+check "page: no temp files left"      '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l | tr -d " ")" = 1 ]'
 check "page: data is valid JSON, same as --json" '[ "$(json_of "$H" | jq -S -c "del(.generated_at)")" = "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -S -c "del(.generated_at)")" ]'
 check "page: hostile title cannot close the tag" '[ "$(grep -c "</script>" "$H")" = 2 ] && ! grep -q "<script>alert" "$H" && ! grep -q "<!-- x" "$H"'
 check "page: hostile title survives intact in the data" '[ "$(json_of "$H" | jq -r ".works[]|select(.slug==\"xss\")|.title" | cut -c1-41)" = "</script><script>alert(1)</script> <!-- x" ]'
@@ -273,7 +273,7 @@ check "page: rewrite replaces the old file, mode back to 600" 'page >/dev/null &
 check "page: read-only on the works repo" 'b2="$(snap "$R")"; page >/dev/null; [ "$b2" = "$(snap "$R")" ]'
 O="$TMP/other/dir/page.html"
 check "--out: writes there and prints it" '[ "$(page --out "$O")" = "$O" ] && [ -s "$O" ] && [ "$(mode "$O")" = 600 ] && [ "$(mode "$TMP/other/dir")" = 700 ]'
-check "--out: nothing new in the default dir" '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l)" = 1 ]'
+check "--out: nothing new in the default dir" '[ "$(ls -A "$D" | grep -v "^check.json$" | wc -l | tr -d " ")" = 1 ]'
 check "--json still prints JSON, writes no page" 'rm -f "$O"; [ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -r .schema)" = 1 ] && [ ! -e "$O" ]'
 check "--check on a page: check data in the page" '(cd "$R" && "$ROOT/bin/board" --check --out "$TMP/c.html" >/dev/null 2>&1; json_of "$TMP/c.html" | jq -e "(.check|length>0) and .check_info.source==\"run\"" >/dev/null)'
 # --open with stub openers that fail: never fails; and with none at all
