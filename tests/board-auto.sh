@@ -51,7 +51,8 @@ check "busy: starts no second run" '[ ! -e "$ST/auto.log" ]'
 rm -rf "$ST/auto.lock" "$ST/auto.again"
 
 # stale lock: its runner is gone -> taken back
-sleep 30 & dead=$!; kill "$dead" 2>/dev/null; wait "$dead" 2>/dev/null
+# let it end by itself: killing a child just forked can run this script's EXIT trap in it, which removes $TMP
+sleep 0 & dead=$!; wait "$dead" 2>/dev/null
 mkdir "$ST/auto.lock"; printf '%s\n' "$dead" > "$ST/auto.lock/pid"
 auto
 check "stale lock: taken back and run" 'wait_log && grep -q "exit 0$" "$ST/auto.log"'
