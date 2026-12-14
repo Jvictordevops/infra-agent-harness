@@ -275,12 +275,12 @@ function page(data, hash, store = {}) {
   const on = {}, copied = [];
   const document = { createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), createTextNode: text, getElementById: i => ids[i] || null,
     addEventListener: (k, f) => { on[k] = f; }, documentElement: {}, body: new Node('body'), activeElement: null, visibilityState: 'visible' };
-  const win = { addEventListener() {}, scrollTo() {}, scrollY: 0 };
+  const win = { addEventListener() {}, scrollTo() {}, scrollY: 0 }, loc = { hash, pathname: '/', search: '', reloads: 0, reload() { this.reloads++; } };
   const session = { getItem: k => k in store ? JSON.stringify(store[k]) : null, setItem: (k, v) => { store[k] = JSON.parse(v); } };
   const navigator = { clipboard: { writeText: t => { copied.push(t); return Promise.resolve(); } } };
   new Function('document', 'window', 'location', 'navigator', 'sessionStorage', 'setInterval', 'setTimeout', 'history',
-    fs.readFileSync(dir + '/app.js', 'utf8'))(document, win, { hash, pathname: '/', search: '' }, navigator, session, () => 0, () => 0, {});
-  return { main: ids.main, on, copied };
+    fs.readFileSync(dir + '/app.js', 'utf8'))(document, win, loc, navigator, session, () => 0, () => 0, {});
+  return { main: ids.main, top: ids.top, loc, on, copied };
 }
 const data = JSON.parse(fs.readFileSync(dir + '/fixture.json', 'utf8'));
 const task = (id, name, waiting, more) => Object.assign({ id, name, text: name, state: 'open', section: 'New', objective: '1', waiting }, more);
@@ -323,6 +323,11 @@ const health = cls(p.main, 'health')[0];
 check('page: health block folded, outside the alerts number', !!health && health.getAttribute('open') === null && tag(health, 'summary')[0].textContent === 'Method health (1)' && health.textContent.includes('2030-01-01.old.WIP.md'), health && health.textContent);
 const tile = cls(p.main, 'kpi')[3], avisos = B => cls(p.main, 'side-card')[2];
 check('page: health mentioned small under the alerts tile', cls(tile, 'health-note')[0] !== undefined && cls(tile, 'health-note')[0].textContent === '+ 1 on method health' && cls(tile, 'num')[0].textContent === cls(avisos(), 'count')[0].textContent);
+const PULL = 'cd ~/works && git pull --ff-only', refresh = pg => cls(pg.top, 'right')[0].children.slice(-1)[0];
+const up = page(Object.assign({}, d, { repo: Object.assign({}, d.repo, { pull: PULL }) }), '#hoy'), local = page(d, '#hoy');
+refresh(up).onclick(); refresh(local).onclick();
+check('page: the refresh button copies the pull command and does not reload', up.copied.join() === PULL && up.loc.reloads === 0 && refresh(up).getAttribute('aria-label').endsWith(': ' + PULL), up.copied);
+check('page: without a pull command the refresh button reloads', local.copied.length === 0 && local.loc.reloads === 1 && refresh(local).getAttribute('aria-label') === 'Reload');
 process.exit(fail);
 JS
 

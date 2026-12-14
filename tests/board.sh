@@ -355,4 +355,15 @@ check "delegation: on with architect-executor" '[ "$(DG)" = true ]'
 printf 'owner=alice\nmodules=two-machine\n' > "$R3/.harness.conf"
 check "delegation: the old module name counts" '[ "$(DG)" = true ]'
 
+# ---- the pull command the page copies: only with an upstream, valid in a shell ----------------
+PC() { (cd "$1" && HOME="$2" "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r '.repo.pull|tostring'; }
+check "pull: null without an upstream" '[ "$(PC "$R3" "$TMP")" = null ]'
+git init -q --bare "$TMP/remote.git"; mkdir -p "$TMP/my home"
+git -C "$R3" push -q "$TMP/remote.git" HEAD:refs/heads/main 2>/dev/null; git -C "$TMP/remote.git" symbolic-ref HEAD refs/heads/main
+git clone -q "$TMP/remote.git" "$TMP/up" && git clone -q "$TMP/remote.git" "$TMP/my home/two words"
+check "pull: short path under the home" '[ "$(PC "$TMP/up" "$TMP")" = "cd ~/up && git pull --ff-only" ]'
+check "pull: full path outside the home" '[ "$(PC "$TMP/up" "$TMP/my home")" = "cd $TMP/up && git pull --ff-only" ]'
+cm 2030-01-25 "New commit"; git -C "$R3" push -q "$TMP/remote.git" HEAD:refs/heads/main 2>/dev/null
+check "pull: a path with spaces works when pasted" '(cd "$TMP" && HOME="$TMP/my home" bash -c "$(PC "$TMP/my home/two words" "$TMP/my home")") >/dev/null 2>&1 && [ "$(git -C "$TMP/my home/two words" log -1 --format=%s)" = "New commit" ]'
+
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi

@@ -15,7 +15,7 @@
 # with the JSON inside): no server, no network. Needs only bash, jq, awk and git (git is optional).
 # IAH_TODAY=YYYY-MM-DD overrides today's date (tests).
 # JSON (schema 1):
-#   schema, generated_at (local ISO 8601), today, repo{name,branch,commit,commit_date}, owner, language,
+#   schema, generated_at (local ISO 8601), today, repo{name,branch,commit,commit_date,pull}, owner, language,
 #   executor_word, dormant_days (15, the threshold the consumer applies to days_idle), works[], commits[], check[],
 #   check_info, delegation (true when the architect-executor module is on)
 #   works[]: path, context, id, slug, date, title, type, status, updated, tickets[], repos[], goal,
@@ -89,12 +89,19 @@ CUTOFF="$(jq -n -r --arg t "$TODAY" --argjson w "$WINDOW" '(($t + "T00:00:00Z") 
 [ -n "$CUTOFF" ] || CUTOFF="0000-00-00"
 
 # --- git ---------------------------------------------------------------------------------------
-INGIT=0; BRANCH=""; COMMIT=""; CDATE=""
+INGIT=0; BRANCH=""; COMMIT=""; CDATE=""; PULL=""
 if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   INGIT=1
   BRANCH="$(git -C "$ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
   head="$(git -C "$ROOT" log -1 --format='%h	%cd' --date=short 2>/dev/null || true)"
   COMMIT="${head%%	*}"; CDATE="${head#*	}"; [ -n "$head" ] || CDATE=""
+  # The command that brings the remote commits (the page only copies it); none without an upstream branch
+  if git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
+    case "$ROOT" in
+      "${HOME:-/nonexistent}"/*) PULL="cd ~/$(printf '%q' "${ROOT#"$HOME"/}") && git pull --ff-only" ;;
+      *) PULL="cd $(printf '%q' "$ROOT") && git pull --ff-only" ;;
+    esac
+  fi
 fi
 
 # --- work list ---------------------------------------------------------------------------------
@@ -496,7 +503,7 @@ $SINCE_AWK"
     fi
   fi
 } | jq -n -R \
-    --arg now "$NOW" --arg today "$TODAY" --arg name "$(basename "$ROOT")" --arg branch "$BRANCH" \
+    --arg now "$NOW" --arg today "$TODAY" --arg name "$(basename "$ROOT")" --arg branch "$BRANCH" --arg pull "$PULL" \
     --arg commit "$COMMIT" --arg cdate "$CDATE" --arg owner "$OWNER" --arg lang "${VOC_LANG:-en}" \
     --arg exe "${VOC_EXECUTOR:-executor}" --argjson delegation "$DELEGATION" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" \
     '
@@ -513,7 +520,7 @@ $SINCE_AWK"
       schema: 1,
       generated_at: $now,
       today: $today,
-      repo: { name: $name, branch: ($branch | nn), commit: ($commit | nn), commit_date: ($cdate | nn) },
+      repo: { name: $name, branch: ($branch | nn), commit: ($commit | nn), commit_date: ($cdate | nn), pull: ($pull | nn) },
       owner: $owner,
       language: $lang,
       executor_word: $exe,

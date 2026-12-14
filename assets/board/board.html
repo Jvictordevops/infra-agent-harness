@@ -316,7 +316,7 @@ var Board = (function () {
   var I18N = {
     en: {
       title: 'Board', nav_hoy: 'Today', nav_cartera: 'Portfolio', nav_semana: 'Week',
-      updated: 'Updated', reload: 'Reload', stale: 'Old data: run bin/board again',
+      updated: 'Updated', reload: 'Reload', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
       menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
       age_today: 'since today', age_one: 'for 1 day', age_n: 'for {n} days',
@@ -385,7 +385,7 @@ var Board = (function () {
     },
     es: {
       title: 'Tablero', nav_hoy: 'Hoy', nav_cartera: 'Cartera', nav_semana: 'Semana',
-      updated: 'Actualizado', reload: 'Recargar', stale: 'Datos antiguos: vuelve a lanzar bin/board',
+      updated: 'Actualizado', reload: 'Recargar', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
       menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
       age_today: 'desde hoy', age_one: 'desde hace 1 día', age_n: 'desde hace {n} días',
@@ -1031,15 +1031,15 @@ var Board = (function () {
       return hl(t.s);
     }));
   }
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = document.getElementById('toast');
     t.textContent = msg; t.className = 'toast';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.className = 'toast hidden'; }, 2000);
+    toastTimer = setTimeout(function () { t.className = 'toast hidden'; }, ms || 2000);
   }
-  function copyText(text, onOk) {
+  function copyText(text, onOk, okMsg) {
     var s = T(lang);
-    function ok() { toast(s.copied); if (onOk) onOk(); }
+    function ok() { if (okMsg) toast(okMsg, 6000); else toast(s.copied); if (onOk) onOk(); }
     function legacy() {
       var ta = el('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px' });
       ta.value = text; document.body.appendChild(ta); ta.select();
@@ -1656,7 +1656,9 @@ var Board = (function () {
     var age = diff(String(g).slice(0, 10), today);
     if (age !== null && age >= 1) right.appendChild(chip('warn', 'alert', s.stale));
     right.appendChild(el('span', null, [meta.join(' · ')]));
-    right.appendChild(el('button', { type: 'button', class: 'btn icon', title: s.reload, 'aria-label': s.reload, onclick: function () { doReload(); } }, [svg('reload')]));
+    // a static page cannot run git: the button copies the pull command; without one (no upstream) it just reloads
+    var pull = data.repo.pull || null, tip = pull ? s.pull + ': ' + pull : s.reload;
+    right.appendChild(el('button', { type: 'button', class: 'btn icon', title: tip, 'aria-label': tip, onclick: function () { if (pull) copyText(pull, null, s.pull_ok); else doReload(); } }, [svg('reload')]));
     hd.appendChild(right);
     if (had) { searchEl.focus(); try { searchEl.setSelectionRange(a, b); } catch (e) { /* not a text field */ } }
   }
