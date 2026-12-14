@@ -10,6 +10,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 - Board: copy orders for the usual actions (pause or close a work; mark a task done or delegate it, the latter only with the `architect-executor` module), the visible buttons plus an accessible `⋯` menu. The page still only copies text.
 - Board: "Waiting for others" shows how long each task has been waiting, longest first. `bin/board --json` adds `waiting.since` (from the ROADMAP history), `delegation`, `readme_last_change` and `roadmap_last_change`.
+- Board: the refresh button copies the command that brings new commits (`repo.pull` in `bin/board --json`: `cd <repo> && git pull --ff-only`), to paste in a terminal; without an upstream branch it reloads the page as before. The page still reloads by itself every 60 s.
 - Board: a folded "Method health" block (old WIP records, README behind the ROADMAP, no lessons).
 
 - `bin/board --json`: read-only collector of the works repository for a local dashboard. One JSON document (`schema: 1`) with, per work, README fields, goal, status, In progress, Next steps, objectives, the tasks of the current ROADMAP (state open|doing|done, section, waiting marker), records, lessons, last change and days idle, plus the commits of the last 30 days with their `Task:`/`Tarea:` trailers and the parsed `check-work` findings. It reads only (bash, `jq`, `awk`, `git`), writes nothing in the repo and sends nothing out; `--no-check` skips the `check-work` pass; `IAH_TODAY` overrides today for tests.
