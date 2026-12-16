@@ -234,9 +234,9 @@ mark { background: color-mix(in srgb, var(--warn) 55%, transparent); color: inhe
 .tablewrap { overflow: visible; }
 th:first-child { border-top-left-radius: 12px; } th:last-child { border-top-right-radius: 12px; }
 tbody tr:last-child td:first-child { border-bottom-left-radius: 12px; } tbody tr:last-child td:last-child { border-bottom-right-radius: 12px; }
-@media (max-width: 1099px) { .tablewrap { overflow-x: auto; } th { top: 0; } }
 table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 900px; }
 th { position: sticky; top: 56px; z-index: 2; background: var(--surface); text-align: left; font-size: 12px; font-weight: 600; color: var(--ink2); padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+@media (max-width: 1099px) { .tablewrap { overflow-x: auto; } th { top: 0; } }
 th button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; display: inline-flex; gap: 4px; align-items: center; }
 th button:hover { color: var(--accent); }
 td { padding: 10px 12px; border-bottom: 1px solid var(--hair); vertical-align: middle; font-size: 13px; }
@@ -255,6 +255,27 @@ td.clip1 { max-width: 320px; }
 tr.detail td { background: var(--page); padding-left: 24px; }
 tr.detail ul { padding-left: 16px; }
 .tickets { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* harness */
+.hbars { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 4px 0 0; }
+.hbar { flex: 1; min-width: 4px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; border-radius: 3px 3px 0 0; }
+.hbar .seg-real { background: var(--accent); }
+.hbar .seg-dev { background: var(--neutral-bg); }
+.hbar .seg-real, .hbar .seg-dev { display: block; width: 100%; }
+.hbar.zero { border-bottom: 2px solid var(--hair); }
+.haxis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+.hlegend { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); margin-top: 8px; }
+.hlegend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.hlegend .sw.real { background: var(--accent); } .hlegend .sw.dev { background: var(--neutral-bg); border: 1px solid var(--border); }
+.hz-table td.num, .hz-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.hz-table td.rs { min-width: 260px; overflow-wrap: anywhere; }
+.hz-table td.sig { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 0; }
+.hz-table tr.hz-row td { border-bottom: 1px solid var(--hair); }
+.hz-table { min-width: 760px; }
+.hz-cmds { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.hz-cmds li { display: flex; flex-direction: column; gap: 2px; }
+.hz-cmds code { white-space: pre-wrap; overflow-wrap: anywhere; display: block; padding: 4px 6px; }
+.hz-note { font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
 
 /* ficha */
 .hero { padding: 20px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -315,7 +336,16 @@ var Board = (function () {
   // keys holding "one|many" are plural pairs, read with cnt()
   var I18N = {
     en: {
-      title: 'Board', nav_hoy: 'Today', nav_cartera: 'Portfolio', nav_semana: 'Week',
+      title: 'Board', nav_hoy: 'Today', nav_cartera: 'Portfolio', nav_semana: 'Week', nav_harness: 'Harness',
+      hz_title: 'Harness', hz_lede: 'What the guards blocked in the last {n} days: {a} → {b}.',
+      hz_none: 'There is no decision log on this machine yet. The hooks write it the first time a guard blocks something.',
+      hz_empty: 'No blocks in these days.', hz_total: 'Blocks', hz_real: 'Real work', hz_dev: 'Harness development', hz_fric: 'Friction', hz_fp: 'Probable false positives',
+      hz_sub_real: 'outside the harness and /tmp', hz_sub_dev: 'the harness clone, its worktrees, /tmp', hz_sub_fric: 'reasons over 5 times a day', hz_sub_fp: 'a credential the command does not name',
+      hz_by_day: 'By day', hz_by_guard: 'By guard', hz_reasons: 'Reasons', hz_dev_only: 'Only in harness development ({n})',
+      hz_c_guard: 'Guard', hz_c_reason: 'Reason', hz_c_tool: 'Tool', hz_c_real: 'Real work', hz_c_dev: 'Development', hz_c_signals: 'Signals', hz_c_cmds: 'Commands',
+      hz_friction: 'Friction: {n} on {d}', hz_fp_chip: 'Probable false positive ({n})', hz_legend_real: 'Real work', hz_legend_dev: 'Harness development',
+      hz_show: 'Latest commands ({n})', hz_hide: 'Hide the commands', hz_cmd_note: 'The commands come from the log and may hold paths or data. They stay hidden until you open a row.',
+      hz_day_title: '{d}: {r} in real work, {v} in development',
       updated: 'Updated', reload: 'Reload', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
       menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
@@ -385,7 +415,16 @@ var Board = (function () {
       dayFmt: function (dow, d) { return dow + ' ' + d; }
     },
     es: {
-      title: 'Tablero', nav_hoy: 'Hoy', nav_cartera: 'Cartera', nav_semana: 'Semana',
+      title: 'Tablero', nav_hoy: 'Hoy', nav_cartera: 'Cartera', nav_semana: 'Semana', nav_harness: 'Harness',
+      hz_title: 'Harness', hz_lede: 'Lo que han bloqueado los guards en los últimos {n} días: {a} → {b}.',
+      hz_none: 'Todavía no hay registro de decisiones en este equipo. Los hooks lo crean la primera vez que un guard bloquea algo.',
+      hz_empty: 'Sin bloqueos en estos días.', hz_total: 'Bloqueos', hz_real: 'Trabajo real', hz_dev: 'Desarrollo del harness', hz_fric: 'Fricción', hz_fp: 'Falsos positivos probables',
+      hz_sub_real: 'fuera del harness y de /tmp', hz_sub_dev: 'el clone del harness, sus worktrees, /tmp', hz_sub_fric: 'motivos de más de 5 veces al día', hz_sub_fp: 'una credencial que el comando no nombra',
+      hz_by_day: 'Por día', hz_by_guard: 'Por guard', hz_reasons: 'Motivos', hz_dev_only: 'Solo en desarrollo del harness ({n})',
+      hz_c_guard: 'Guard', hz_c_reason: 'Motivo', hz_c_tool: 'Herramienta', hz_c_real: 'Trabajo real', hz_c_dev: 'Desarrollo', hz_c_signals: 'Señales', hz_c_cmds: 'Comandos',
+      hz_friction: 'Fricción: {n} el {d}', hz_fp_chip: 'Falso positivo probable ({n})', hz_legend_real: 'Trabajo real', hz_legend_dev: 'Desarrollo del harness',
+      hz_show: 'Últimos comandos ({n})', hz_hide: 'Ocultar los comandos', hz_cmd_note: 'Los comandos salen del registro y pueden llevar rutas o datos. Quedan ocultos hasta que abres una fila.',
+      hz_day_title: '{d}: {r} en trabajo real, {v} en desarrollo',
       updated: 'Actualizado', reload: 'Recargar', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
       menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
@@ -870,6 +909,29 @@ var Board = (function () {
       projects: viewProjects(data, today, {})
     };
   }
+  // What the guards blocked (data.blocks, read from the decision log by bin/board): null when there is no log
+  function viewHarness(data, today) {
+    var b = data.blocks, lang = data.language;
+    if (!b) return null;
+    var byDay = {}, days = [], max = 0, i, n;
+    (b.by_day || []).forEach(function (d) { byDay[d.date] = d; });
+    n = b.from && b.to ? diff(b.from, b.to) : null;
+    for (i = 0; n !== null && i <= n; i++) {
+      var iso = addDays(b.from, i), d = byDay[iso] || { date: iso, real: 0, dev: 0, guards: {} };
+      days.push(d); max = Math.max(max, d.real + d.dev);
+    }
+    var reasons = (b.reasons || []).map(function (r) {
+      var cmds = ((b.commands || {})[r.id]) || [];
+      return Object.assign({}, r, { commands: cmds, peakLabel: r.peak_day ? dayLabel(r.peak_day, lang) : '' });
+    });
+    var main = reasons.filter(function (r) { return r.real > 0; }), devOnly = reasons.filter(function (r) { return r.real === 0; });
+    return {
+      lang: lang, from: b.from, to: b.to, window: b.window_days, total: b.total, real: b.real, dev: b.dev,
+      friction: reasons.filter(function (r) { return r.friction; }).length,
+      fp: reasons.reduce(function (a, r) { return a + (r.false_positive || 0); }, 0),
+      days: days, maxDay: max, guards: b.by_guard || [], reasons: main, devOnly: devOnly
+    };
+  }
   function summaryText(vm) {
     var s = T(vm.lang), k = vm.kpi, parts = [];
     if (!k.proyectos.n) return s.sum_none;
@@ -1004,7 +1066,7 @@ var Board = (function () {
     taskDesc: taskDesc, taskItem: taskItem, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
     workOrders: workOrders, taskOrders: taskOrders, waitAge: waitAge, viewHealth: viewHealth,
-    reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, exportPlain: exportPlain, phrase: phrase
+    reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, viewHarness: viewHarness, exportPlain: exportPlain, phrase: phrase
   };
 
   // ================================================================ render layer (browser only)
@@ -1639,10 +1701,62 @@ var Board = (function () {
     return out;
   }
 
+  function renderHarness(vm) {
+    var s = T(lang), out = [el('h1', { class: 'page-title' }, [s.hz_title])];
+    if (!vm) { out.push(el('div', { class: 'card pad' }, [emptyMsg(s.hz_none, true)])); return out; }
+    out.push(el('p', { class: 'lede' }, [fill(s.hz_lede, { n: vm.window, a: dayLabel(vm.from, lang), b: dayLabel(vm.to, lang) })]));
+    function tile(label, n, sub, sig) { return el('div', { class: 'card kpi static' + (sig ? ' s-' + sig : '') }, [el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]), el('span', { class: 'sub' }, [sub || ' '])]); }
+    out.push(el('div', { class: 'kpis' }, [tile(s.hz_total, vm.total, ''), tile(s.hz_real, vm.real, s.hz_sub_real), tile(s.hz_dev, vm.dev, s.hz_sub_dev),
+      tile(s.hz_fric, vm.friction, s.hz_sub_fric, vm.friction ? 'warn' : ''), tile(s.hz_fp, vm.fp, s.hz_sub_fp, vm.fp ? 'warn' : '')]));
+    if (!vm.total) { out.push(el('div', { class: 'card pad' }, [emptyMsg(s.hz_empty, true)])); return out; }
+    // by day: one bar per day, real work in the accent colour, development muted; the height is the total of the day
+    var bars = vm.days.map(function (d) {
+      var tot = d.real + d.dev, h = vm.maxDay ? Math.max(tot ? 4 : 0, Math.round(100 * tot / vm.maxDay)) : 0;
+      return el('div', { class: 'hbar' + (tot ? '' : ' zero'), role: 'img', style: 'height:' + h + '%', title: fill(s.hz_day_title, { d: dayLabel(d.date, lang), r: d.real, v: d.dev }),
+        'aria-label': fill(s.hz_day_title, { d: dayLabel(d.date, lang), r: d.real, v: d.dev }) }, [
+        d.dev ? el('span', { class: 'seg-dev', style: 'height:' + Math.round(100 * d.dev / tot) + '%' }) : null,
+        d.real ? el('span', { class: 'seg-real', style: 'height:' + Math.round(100 * d.real / tot) + '%' }) : null]);
+    });
+    var gtb = el('tbody', null, vm.guards.map(function (g) { return el('tr', null, [el('td', null, [g.guard]), el('td', { class: 'num' }, [String(g.real)]), el('td', { class: 'num' }, [String(g.dev)])]); }));
+    out.push(el('div', { class: 'cols' }, [
+      el('section', { class: 'card pad' }, [el('div', { class: 'sec-head' }, [el('h2', null, [s.hz_by_day])]), el('div', { class: 'hbars' }, bars),
+        el('div', { class: 'haxis' }, [el('span', null, [dayLabel(vm.from, lang)]), el('span', null, [dayLabel(vm.to, lang)])]),
+        el('div', { class: 'hlegend' }, [el('span', null, [el('span', { class: 'sw real' }), s.hz_legend_real]), el('span', null, [el('span', { class: 'sw dev' }), s.hz_legend_dev])])]),
+      el('section', { class: 'card pad' }, [el('div', { class: 'sec-head' }, [el('h2', null, [s.hz_by_guard])]),
+        el('div', { class: 'tablewrap' }, [el('table', { class: 'hz-table', style: 'min-width:0' }, [el('thead', null, [el('tr', null, [el('th', { scope: 'col' }, [s.hz_c_guard]), el('th', { scope: 'col', class: 'num' }, [s.hz_c_real]), el('th', { scope: 'col', class: 'num' }, [s.hz_c_dev])])]), gtb])])])
+    ]));
+    // reasons: the commands stay hidden until the row is opened
+    function reasonRows(list) {
+      var rows = [];
+      list.forEach(function (r) {
+        var sig = [];
+        if (r.friction) sig.push(chip('warn', 'alert', fill(s.hz_friction, { n: r.peak, d: r.peakLabel })));
+        if (r.false_positive) sig.push(chip('warnt', 'alert', fill(s.hz_fp_chip, { n: r.false_positive })));
+        var detail = el('tr', { class: 'detail hidden' }, [el('td', { colspan: '7' }, [el('p', { class: 'hz-note' }, [s.hz_cmd_note]),
+          el('ul', { class: 'hz-cmds' }, r.commands.map(function (c) { return el('li', null, [el('span', { class: 'muted small' }, [String(c.ts).slice(0, 16).replace('T', ' ') + ' · ' + c.cwd + (c.scope === 'dev' ? ' · ' + s.hz_legend_dev : '')]), el('code', null, [c.command])]); }))])]);
+        var btn = r.commands.length ? el('button', { type: 'button', class: 'btn sm', 'aria-expanded': 'false', title: fill(s.hz_show, { n: r.commands.length }), onclick: function () {
+          var o = detail.classList.contains('hidden'); detail.classList.toggle('hidden', !o); btn.setAttribute('aria-expanded', o ? 'true' : 'false');
+        } }, [String(r.commands.length), svg('chevron', 'sm')]) : el('span', { class: 'muted' }, ['0']);
+        rows.push(el('tr', { class: 'hz-row' }, [el('td', null, [r.guard]), el('td', { class: 'rs' }, [r.reason]), el('td', null, [r.tool || '—']),
+          el('td', { class: 'num' }, [String(r.real)]), el('td', { class: 'num' }, [String(r.dev)]), el('td', null, [el('div', { class: 'tickets' }, sig.length ? sig : ['—'])]), el('td', null, [btn])]));
+        rows.push(detail);
+      });
+      return rows;
+    }
+    function reasonTable(list) {
+      var heads = [s.hz_c_guard, s.hz_c_reason, s.hz_c_tool, s.hz_c_real, s.hz_c_dev, s.hz_c_signals, s.hz_c_cmds].map(function (h, i) { return el('th', { scope: 'col', class: i === 3 || i === 4 ? 'num' : '' }, [h]); });
+      return el('div', { class: 'card tablewrap' }, [el('table', { class: 'hz-table' }, [el('thead', null, [el('tr', null, heads)]), el('tbody', null, reasonRows(list))])]);
+    }
+    out.push(el('div', { class: 'sec-head', style: 'margin-top:20px' }, [el('h2', null, [s.hz_reasons]), el('span', { class: 'count' }, [String(vm.reasons.length)])]));
+    out.push(vm.reasons.length ? reasonTable(vm.reasons) : el('div', { class: 'card pad' }, [emptyMsg(s.hz_empty, true)]));
+    if (vm.devOnly.length) out.push(el('details', { class: 'health', style: 'margin-top:12px' }, [el('summary', null, [fill(s.hz_dev_only, { n: vm.devOnly.length })]), reasonTable(vm.devOnly)]));
+    return out;
+  }
+
   function route() {
     var h = decodeURIComponent((location.hash || '#hoy').slice(1));
     if (h.indexOf('w/') === 0) return { name: 'ficha', arg: h.slice(2) };
-    if (h === 'cartera' || h === 'semana') return { name: h };
+    if (h === 'cartera' || h === 'semana' || h === 'harness') return { name: h };
     return { name: 'hoy' };
   }
   // the search box lives in the app bar of every screen; the query is kept in the store so a reload does not lose it
@@ -1679,7 +1793,7 @@ var Board = (function () {
     if (data.repo.commit) meta.push(data.repo.commit);
     var cur = r.name === 'ficha' ? 'cartera' : r.name;
     hd.appendChild(el('div', { class: 'brand' }, [svg('logo'), el('span', null, [s.title])]));
-    hd.appendChild(el('nav', { class: 'seg', 'aria-label': s.title }, [['hoy', s.nav_hoy], ['cartera', s.nav_cartera], ['semana', s.nav_semana]].map(function (t) {
+    hd.appendChild(el('nav', { class: 'seg', 'aria-label': s.title }, [['hoy', s.nav_hoy], ['cartera', s.nav_cartera], ['semana', s.nav_semana], ['harness', s.nav_harness]].map(function (t) {
       return el('a', { href: '#' + t[0], 'aria-current': cur === t[0] ? 'page' : null }, [t[1]]);
     })));
     hd.appendChild(searchBox);
@@ -1703,6 +1817,7 @@ var Board = (function () {
     var kids;
     if (r.name === 'cartera') kids = renderCartera();
     else if (r.name === 'semana') kids = renderSemana(viewSemana(data, today));
+    else if (r.name === 'harness') kids = renderHarness(viewHarness(data, today));
     else if (r.name === 'ficha') { var vm = viewFicha(data, r.arg, today); kids = vm ? renderFicha(vm) : [el('p', null, [T(lang).not_found]), el('a', { href: '#cartera' }, [T(lang).back])]; }
     else kids = renderHoy(viewHoy(data, today));
     kids.forEach(function (k) { main.appendChild(k); });

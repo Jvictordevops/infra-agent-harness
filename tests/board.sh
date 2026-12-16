@@ -391,4 +391,40 @@ check "prs: issues, non-numeric and other hosts do not count" '[ "$(P4 ".works[0
 check "prs: every task has the field" '[ "$(P4 "[.works[0].roadmap.tasks[]|has(\"prs\")]|all")" = true ]'
 check "prs: the waiting marker and the needs field are read as before" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.waiting.who")" = bob ] && [ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.6\")|.needs.text")" = "merge it" ]'
 
+# ---- guard blocks: read from the decision log of the hooks (read-only) -----------------------------
+R5="$TMP/blocks"; git init -q "$R5"; mkdir -p "$R5/contexts/acme"; printf 'owner=alice\n' > "$R5/.harness.conf"
+HL="$TMP/hook-decisions.jsonl"
+{
+  # 2030-01-31: seven times the same reason in real work (friction), twice in the harness clone
+  for i in 1 2 3 4 5 6 7; do printf '{"ts":"2030-01-31T10:0%s:00Z","hook":"ro-guard","decision":"block","reason":"'"'"'ssh'"'"' outside bin/ro.","command":"ssh host%s","cwd":"/home/alice/work/acme"}\n' "$i" "$i"; done
+  for i in 1 2; do printf '{"ts":"2030-01-31T11:0%s:00Z","hook":"ro-guard","decision":"block","reason":"'"'"'ssh'"'"' outside bin/ro.","command":"ssh dev","cwd":"/home/alice/infra-agent-harness"}\n' "$i"; done
+  # a probable false positive (the command does not name .ssh) and a real one (it does)
+  printf '{"ts":"2030-01-30T09:00:00Z","hook":"credential-guard","decision":"block","reason":"credential ~/.ssh/id_rsa: given to '"'"'awk'"'"'","command":"awk '"'"'$1 ~ /x/'"'"' f.txt","cwd":"/home/alice/work/acme"}\n'
+  printf '{"ts":"2030-01-30T09:01:00Z","hook":"credential-guard","decision":"block","reason":"credential ~/.ssh/id_rsa: given to '"'"'awk'"'"'","command":"awk 1 ~/.ssh/id_rsa","cwd":"/home/alice/work/acme"}\n'
+  printf '{"ts":"2030-01-30T09:02:00Z","hook":"credential-guard","decision":"block","reason":"credential **/*.key: given to '"'"'cat'"'"'","command":"cat tls.key","cwd":"/tmp/scratch"}\n'
+  # other guards, other scopes (a worktree of the harness, /tmp)
+  printf '{"ts":"2030-01-29T12:00:00Z","hook":"block-destructive-platform","decision":"block","reason":"kubectl-delete-drain-cordon","command":"kubectl delete pod x","cwd":"/home/alice/_worktrees/infra-agent-harness/feature"}\n'
+  printf '{"ts":"2030-01-29T12:01:00Z","hook":"block-destructive-platform","decision":"block","reason":"kubectl-delete-drain-cordon","command":"kubectl drain n1","cwd":"/home/alice/work/acme"}\n'
+  # outside the window (30 days up to 2030-02-01 start on 2030-01-03), not a block, not JSON, not an object
+  printf '{"ts":"2030-01-02T12:00:00Z","hook":"ro-guard","decision":"block","reason":"too old","command":"x","cwd":"/home/alice/work/acme"}\n'
+  printf '{"ts":"2030-01-03T12:00:00Z","hook":"ro-guard","decision":"block","reason":"first day","command":"x","cwd":"/home/alice/work/acme"}\n'
+  printf '{"ts":"2030-01-31T12:00:00Z","hook":"ro-guard","decision":"allow","reason":"not a block","command":"x","cwd":"/home/alice/work/acme"}\n'
+  printf 'this is not json\n\n[1,2]\n"text"\n{"ts":5}\n'
+} > "$HL"
+HLSUM="$(cksum < "$HL")"
+BK() { (cd "$R5" && IAH_HOOK_LOG="$HL" "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
+check "blocks: totals in the window, split by the cwd" '[ "$(BK ".blocks|[.window_days,.from,.to,.total,.real,.dev]|join(\",\")")" = "30,2030-01-03,2030-02-01,15,11,4" ]'
+check "blocks: by guard" '[ "$(BK ".blocks.by_guard|map(.guard+\":\"+(.real|tostring)+\"/\"+(.dev|tostring))|join(\",\")")" = "ro-guard:8/2,credential-guard:2/1,block-destructive-platform:1/1" ]'
+check "blocks: by day, oldest first, guards inside" '[ "$(BK ".blocks.by_day|map(.date+\":\"+(.real|tostring)+\"/\"+(.dev|tostring))|join(\",\")")" = "2030-01-03:1/0,2030-01-29:1/1,2030-01-30:2/1,2030-01-31:7/2" ] && [ "$(BK ".blocks.by_day[-1].guards[\"ro-guard\"]|[.real,.dev]|join(\"/\")")" = "7/2" ]'
+check "blocks: reasons grouped with the tool they name" '[ "$(BK ".blocks.reasons|map(.guard+\"|\"+(.tool|tostring)+\"|\"+(.real|tostring)+\"/\"+(.dev|tostring))|join(\",\")")" = "ro-guard|ssh|7/2,credential-guard|awk|2/0,block-destructive-platform|kubectl|1/1,ro-guard|null|1/0,credential-guard|cat|0/1" ]'
+check "blocks: friction is the same reason more than 5 times in a day of real work" '[ "$(BK ".blocks.reasons|map(select(.friction)|.reason)|join(\",\")")" = "'"'"'ssh'"'"' outside bin/ro." ] && [ "$(BK ".blocks.reasons[0]|[.peak,.peak_day]|join(\",\")")" = "7,2030-01-31" ]'
+check "blocks: probable false positive is a credential block whose command does not name it" '[ "$(BK ".blocks.reasons|map(select(.false_positive>0)|(.tool|tostring)+\":\"+(.false_positive|tostring))|join(\",\")")" = "awk:1" ] && [ "$(BK "[.blocks.reasons[]|select(.guard!=\"credential-guard\")|.false_positive]|add")" = 0 ]'
+check "blocks: commands apart, newest first, at most 5, with their scope" '[ "$(BK ".blocks.commands[\"1\"]|length")" = 5 ] && [ "$(BK ".blocks.commands[\"1\"][0]|[.ts,.scope]|join(\" \")")" = "2030-01-31T11:02:00Z dev" ] && [ "$(BK ".blocks.reasons|map(has(\"command\"))|any|tostring")" = false ]'
+check "blocks: lines that are not blocks or not objects are skipped, no failure" '[ "$(BK ".blocks.reasons|map(.reason)|index(\"not a block\")|tostring")" = null ] && [ "$(BK ".blocks.reasons|map(.reason)|index(\"too old\")|tostring")" = null ]'
+check "blocks: no log, no field" '[ "$(cd "$R5" && IAH_HOOK_LOG="$TMP/nowhere.jsonl" "$ROOT/bin/board" --json --no-check | jq -r ".blocks|tostring")" = null ]'
+: > "$TMP/empty.jsonl"
+check "blocks: an empty log gives zeros" '[ "$(cd "$R5" && IAH_HOOK_LOG="$TMP/empty.jsonl" "$ROOT/bin/board" --json --no-check | jq -r ".blocks|[.total,.real,.dev,(.reasons|length)]|join(\",\")")" = "0,0,0,0" ]'
+check "blocks: long commands are cut at 300 characters" '{ printf "{\"ts\":\"2030-01-31T10:00:00Z\",\"hook\":\"ro-guard\",\"decision\":\"block\",\"reason\":\"long\",\"command\":\"%s\",\"cwd\":\"/home/alice/work\"}\n" "$(head -c 500 /dev/zero | tr "\0" a)" > "$TMP/long.jsonl"; [ "$(cd "$R5" && IAH_HOOK_LOG="$TMP/long.jsonl" "$ROOT/bin/board" --json --no-check | jq -r ".blocks.commands[\"1\"][0].command|length")" = 300 ]; }'
+check "blocks: the log is only read" '[ "$(cksum < "$HL")" = "$HLSUM" ]'
+
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi
