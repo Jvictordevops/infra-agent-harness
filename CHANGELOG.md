@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+This release adds the local read-only board (`bin/board`): a static page with the state of your works, a posture summary per machine, and the guard blocks of the last 30 days. It also adds `bin/doctor --security --json` and a fix to `credential-guard` for a tilde inside quotes.
+
 ### Added
 
 - Machine posture on the board. `bin/posture build` writes a small summary of this machine (`${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/posture/<machine>.json`, dir 700, file 600): harness version, read-only mode, the warnings and failures of `doctor --security --json --no-network` and the counts of the guard blocks of the last 30 days (no commands, reasons or paths). `bin/evidence posture sync|push|pull|status` moves the summaries between machines through the evidence store without changing the server (reserved name `harness-posture`, one immutable package per machine and snapshot; a machine uploads only when its summary changed or after 12 h; what comes down is cleaned to the known fields). `bin/board-auto` runs it before each page (at most `IAH_POSTURE_TIMEOUT`, 90 s; pending when the store is unreachable, never an error). `bin/board --json` adds `posture[]` (read only from local files) and the «Harness» screen shows one card per machine, this one first, with a warning when its data is more than 2 days old. New tests `tests/posture.sh` and `modules/evidence/tests/posture-e2e.sh`.
