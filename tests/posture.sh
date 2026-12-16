@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for bin/posture (the summary of this machine for the board). Fake HOME, made-up decision log, nothing real is read.
 # Checks are strings evaluated by check(): single quotes and variables used only there are intended.
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016,SC2034
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
