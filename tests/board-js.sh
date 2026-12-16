@@ -257,6 +257,18 @@ check('review: none shows the command', rv('es', { source: 'none', at: null, sta
 check('review: off and old data show nothing', rv('en', { source: 'off', at: null, stale: false }).state === 'off' && rv('en', { source: 'off', at: null, stale: false }).text === '' && rv('en', undefined).state === 'off');
 check('review: in the Today view model', hoy.review.state === 'off' && B.viewHoy(Object.assign({}, data, { check_info: { source: 'none', at: null, commit: null, stale: false } }), today).review.state === 'none');
 check('ids: natural order', ['2.10', '2.2', '1.5.1', '1.5'].sort(B.cmpId).join(',') === '1.5,1.5.1,2.2,2.10');
+// Harness: view model of the blocks
+const hb = { window_days: 30, from: '2030-01-03', to: '2030-02-01', total: 15, real: 11, dev: 4, by_guard: [{ guard: 'ro-guard', real: 8, dev: 2 }],
+  by_day: [{ date: '2030-01-31', real: 7, dev: 2, guards: {} }, { date: '2030-01-03', real: 1, dev: 0, guards: {} }],
+  reasons: [{ id: '1', guard: 'ro-guard', reason: 'r1', tool: 'ssh', real: 7, dev: 2, last: '2030-01-31', peak: 7, peak_day: '2030-01-31', friction: true, false_positive: 0 },
+    { id: '2', guard: 'credential-guard', reason: 'r2', tool: 'awk', real: 2, dev: 0, last: '2030-01-30', peak: 2, peak_day: '2030-01-30', friction: false, false_positive: 1 },
+    { id: '3', guard: 'credential-guard', reason: 'r3', tool: 'cat', real: 0, dev: 1, last: '2030-01-30', peak: 0, peak_day: null, friction: false, false_positive: 0 }],
+  commands: { '1': [{ ts: 't', cwd: '/x', scope: 'real', command: 'c1' }] } };
+const hv = B.viewHarness(Object.assign({}, data, { blocks: hb }), today);
+check('harness: no log, no view', B.viewHarness(Object.assign({}, data, { blocks: null }), today) === null && B.viewHarness(data, today) === null);
+check('harness: every day of the window, in order, zeros included', hv.days.length === 30 && hv.days[0].date === '2030-01-03' && hv.days[29].date === '2030-02-01' && hv.days[28].real === 7 && hv.days[10].real === 0 && hv.maxDay === 9, [hv.days.length, hv.maxDay]);
+check('harness: totals, friction and false positives counted over the reasons', hv.total === 15 && hv.real === 11 && hv.dev === 4 && hv.friction === 1 && hv.fp === 1, [hv.friction, hv.fp]);
+check('harness: real-work reasons apart from development-only, commands attached by id', hv.reasons.map(r => r.id).join() === '1,2' && hv.devOnly.map(r => r.id).join() === '3' && hv.reasons[0].commands.length === 1 && hv.reasons[1].commands.length === 0);
 process.exit(fail);
 JS
 
@@ -356,6 +368,35 @@ const up = page(Object.assign({}, d, { repo: Object.assign({}, d.repo, { pull: P
 refresh(up).onclick(); refresh(local).onclick();
 check('page: the refresh button copies the pull command and does not reload', up.copied.join() === PULL && up.loc.reloads === 0 && refresh(up).getAttribute('aria-label').endsWith(': ' + PULL), up.copied);
 check('page: without a pull command the refresh button reloads', local.copied.length === 0 && local.loc.reloads === 1 && refresh(local).getAttribute('aria-label') === 'Reload');
+// Harness screen: what the guards blocked (data.blocks), commands hidden until a row is opened
+const mk = (n, reason, o) => Object.assign({ id: String(n), guard: 'ro-guard', reason, tool: null, real: 0, dev: 0, last: '2030-01-31', peak: 0, peak_day: null, friction: false, false_positive: 0 }, o);
+const blocks = { window_days: 30, from: '2030-01-03', to: '2030-02-01', total: 15, real: 11, dev: 4,
+  by_guard: [{ guard: 'ro-guard', real: 8, dev: 2 }, { guard: 'credential-guard', real: 2, dev: 1 }],
+  by_day: [{ date: '2030-01-30', real: 2, dev: 1, guards: {} }, { date: '2030-01-31', real: 7, dev: 2, guards: {} }],
+  reasons: [mk(1, "'ssh' outside bin/ro.", { tool: 'ssh', real: 7, dev: 2, peak: 7, peak_day: '2030-01-31', friction: true }),
+    mk(2, "credential ~/.ssh/id_rsa: given to 'awk'", { guard: 'credential-guard', tool: 'awk', real: 2, false_positive: 1 }),
+    mk(3, 'kubectl-delete-drain-cordon', { guard: 'block-destructive-platform', tool: 'kubectl', real: 1, dev: 1 }),
+    mk(4, "credential **/*.key: given to 'cat'", { guard: 'credential-guard', tool: 'cat', dev: 1 })],
+  commands: { '1': [{ ts: '2030-01-31T11:02:00Z', cwd: '/home/alice/infra-agent-harness', scope: 'dev', command: 'ssh host-secret' }], '2': [{ ts: '2030-01-30T09:00:00Z', cwd: '/home/alice/work/acme', scope: 'real', command: 'awk x f' }], '3': [], '4': [] } };
+const hd = Object.assign({}, d, { blocks });
+const hp = page(hd, '#harness');
+check('harness: four tabs, the new one current', tag(cls(hp.top, 'seg')[0], 'a').map(a => a.textContent).join() === 'Today,Portfolio,Week,Harness' && tag(cls(hp.top, 'seg')[0], 'a')[3].getAttribute('aria-current') === 'page');
+check('harness: five tiles with the numbers', cls(hp.main, 'kpi').map(t => cls(t, 'num')[0].textContent).join() === '15,11,4,1,1', cls(hp.main, 'kpi').map(t => cls(t, 'num')[0].textContent));
+check('harness: one bar per day of the window, a title and aria-label on each', cls(hp.main, 'hbar').length === 30 && cls(hp.main, 'hbar').every(b => b.getAttribute('aria-label') === b.getAttribute('title')) && cls(hp.main, 'hbar').filter(b => b.className.includes('zero')).length === 28);
+check('harness: the reasons of real work in the table, development-only ones folded', cls(hp.main, 'hz-row').length === 4 && tag(cls(hp.main, 'health')[0], 'summary')[0].textContent === 'Only in harness development (1)' && cls(cls(hp.main, 'health')[0], 'hz-row').length === 1, cls(hp.main, 'hz-row').length);
+const hzr = cls(hp.main, 'hz-row')[0], hzd = cls(hp.main, 'detail')[0];
+check('harness: friction and false-positive signals', cls(hzr, 'chip')[0].textContent.startsWith('Friction: 7 on ') && cls(cls(hp.main, 'hz-row')[1], 'chip')[0].textContent === 'Probable false positive (1)' && cls(cls(hp.main, 'hz-row')[2], 'chip').length === 0);
+check('harness: the commands are hidden until the row is opened', hzd.classList.contains('hidden') && tag(hzr, 'button')[0].getAttribute('aria-expanded') === 'false');
+tag(hzr, 'button')[0].onclick();
+check('harness: the button shows them, and hides them again', !hzd.classList.contains('hidden') && tag(hzr, 'button')[0].getAttribute('aria-expanded') === 'true' && hzd.textContent.includes('ssh host-secret') && hzd.textContent.includes('Harness development') && (tag(hzr, 'button')[0].onclick(), hzd.classList.contains('hidden')));
+check('harness: a reason without commands has no button', tag(cls(hp.main, 'hz-row')[2], 'button').length === 0);
+check('harness: no commands outside the hidden rows', !cls(hp.main, 'hz-row').some(r => r.textContent.includes('host-secret')) && !cls(hp.main, 'hbars')[0].textContent.includes('host-secret'));
+const hn = page(Object.assign({}, d, { blocks: null }), '#harness');
+check('harness: no decision log is said in words, not as zeros', cls(hn.main, 'empty')[0].textContent.startsWith('There is no decision log') && cls(hn.main, 'kpi').length === 0);
+const hz = page(Object.assign({}, d, { blocks: Object.assign({}, blocks, { total: 0, real: 0, dev: 0, by_guard: [], by_day: [], reasons: [], commands: {} }) }), '#harness');
+check('harness: a log without blocks in the window', cls(hz.main, 'kpi').length === 5 && cls(hz.main, 'empty')[0].textContent === 'No blocks in these days.' && cls(hz.main, 'hbar').length === 0);
+const he = page(Object.assign({}, hd, { language: 'es' }), '#harness');
+check('harness: Spanish', tag(cls(he.top, 'seg')[0], 'a')[3].textContent === 'Harness' && cls(he.main, 'kpi').map(t => cls(t, 'lab')[0].textContent).join() === 'Bloqueos,Trabajo real,Desarrollo del harness,Fricción,Falsos positivos probables' && cls(he.main, 'hz-row')[1].textContent.includes('Falso positivo probable (1)'), cls(he.main, 'kpi').map(t => cls(t, 'lab')[0].textContent));
 process.exit(fail);
 JS
 
