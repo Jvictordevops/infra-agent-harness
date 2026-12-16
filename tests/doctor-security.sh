@@ -124,4 +124,39 @@ OUT="$(bash "$ROOT/bin/doctor" --security --tests 2>&1)"; [ $? = 2 ] || ko "--se
 reset; before="$(find "$TMP/home" "$TMP/repo" -type f -exec cksum {} + | sort | cksum)"; run; after="$(find "$TMP/home" "$TMP/repo" -type f -exec cksum {} + | sort | cksum)"
 [ "$before" = "$after" ] || ko "--security wrote into HOME or the repo"
 
+# --- --json: the same checks as one document
+runj() { OUT="$(cd "$TMP/repo" && IAH_REPO="$TMP/repo" bash "$ROOT/bin/doctor" --security --json "$@" 2>/dev/null)"; RC=$?; }
+reset; export RO_PROFILES="dev,dev-agent,dev" RO_CONTEXTS="c1,c.2"; printf 'Resources  Verbs\npods  [get list]\n' > "$FAKE_K8S"
+export AWS_CONFIG_FILE="$TMP/aws-config"; printf '[profile dev-agent]\ncredential_process = aws-scoped --source-profile dev\n' > "$AWS_CONFIG_FILE"
+AWS_SESSION_TOKEN="SECRET-VALUE-json" IAH_MACHINE="box-1" runj
+jq -e . <<<"$OUT" >/dev/null 2>&1 || ko "json: not valid ($OUT)"
+jq -e '.schema == 1 and .machine == "box-1" and (.platform | test("^(wsl|macos|linux)$")) and (.generated_at | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}(Z|[+-][0-9]{2}:[0-9]{2})$")) and (.harness | has("version") and has("commit")) and (.ro_mode == false)' <<<"$OUT" >/dev/null || ko "json: header fields"
+[ "$(jq -r '.harness.version' <<<"$OUT")" = "$(jq -r .version "$ROOT/.claude-plugin/plugin.json")" ] || ko "json: harness version is the one of plugin.json"
+jq -e '.checks | length > 6 and all(.[]; (.id | test("^[A-Za-z0-9_.-]+$")) and (.level | IN("ok","warn","fail")) and (.message | length > 0))' <<<"$OUT" >/dev/null || ko "json: shape of checks"
+jq -e '(.checks | map(.id) | length) == (.checks | map(.id) | unique | length)' <<<"$OUT" >/dev/null || ko "json: ids are not unique"
+jq -e '.summary == {ok: ([.checks[] | select(.level == "ok")] | length), warn: ([.checks[] | select(.level == "warn")] | length), fail: ([.checks[] | select(.level == "fail")] | length)}' <<<"$OUT" >/dev/null || ko "json: summary does not match checks"
+jq -e '[.checks[] | select(.id == "credential-env")][0] | .level == "warn" and (.message | contains("AWS_SESSION_TOKEN"))' <<<"$OUT" >/dev/null || ko "json: credential-env names the variable"
+hasnt "json: no value" "SECRET-VALUE"; hasnt "json: no account id" "123456789012"
+jq -e '[.checks[].id] | contains(["profile","ro-mode","sandbox","permission-prompts","credential-env","aws-scoped-dev","aws-scoped-dev-agent","aws-role-dev","aws-role-dev-agent","k8s-c1","k8s-c.2"])' <<<"$OUT" >/dev/null || ko "json: ids ($(jq -c '[.checks[].id]' <<<"$OUT"))"
+jq -e '[.checks[].id] | map(select(startswith("aws-scoped-dev") and . != "aws-scoped-dev-agent")) | sort == ["aws-scoped-dev", "aws-scoped-dev-2"]' <<<"$OUT" >/dev/null || ko "json: a repeated profile gets a numbered id"
+jq -e '[.checks[] | select(.message | contains("\n"))] | length == 0' <<<"$OUT" >/dev/null || ko "json: messages are on one line"
+echo "2026-11-13" > "$RO_MODE_FILE"; runj --no-network; jq -e '.ro_mode == true and ([.checks[].id] | index("cloud-role-skipped") != null)' <<<"$OUT" >/dev/null || ko "json: ro_mode and --no-network"
+[ "$RC" = 0 ] || ko "json: exit $RC with no fail"
+# the text and the JSON say the same, line by line, and the text keeps its shape
+reset; export RO_PROFILES="dev" RO_CONTEXTS="c1"; printf 'Resources  Verbs\npods  [get list]\n' > "$FAKE_K8S"
+run; TEXT="$OUT"; runj
+[ "$(grep -cE '^(OK|WARN|FAIL) ' <<<"$TEXT")" = "$(jq '.checks | length' <<<"$OUT")" ] || ko "json: not the same number of checks as the text"
+[ "$(grep -E '^(OK|WARN|FAIL) ' <<<"$TEXT" | awk '{print tolower($1)}' | paste -sd, -)" = "$(jq -r '[.checks[].level] | join(",")' <<<"$OUT")" ] || ko "json: levels differ from the text"
+head -1 <<<"$TEXT" | grep -q '^=== bin/doctor --security · machine: ' || ko "text: header changed"
+tail -1 <<<"$TEXT" | grep -qE '^=== [0-9]+ fail\(s\), [0-9]+ warning\(s\)$' || ko "text: footer changed"
+grep -q '^{' <<<"$TEXT" && ko "text: JSON leaked into the plain output"
+# the exit code follows the text: a fail gives 1
+reset; echo '{"permissions":{"defaultMode":"bypassPermissions"},"sandbox":{"enabled":true}}' > "$HOME/.claude/settings.json"; printf 'profile=strict\n' > "$TMP/profile"
+runj --no-network; [ "$RC" = 1 ] || ko "json: exit $RC with a fail, expected 1"; jq -e '.summary.fail == 1 and ([.checks[] | select(.level == "fail")][0].id == "permission-prompts")' <<<"$OUT" >/dev/null || ko "json: the fail"
+# usage
+OUT="$(bash "$ROOT/bin/doctor" --json 2>&1)"; [ $? = 2 ] || ko "--json alone must be refused"
+reset; before="$(find "$TMP/home" "$TMP/repo" -type f -exec cksum {} + | sort | cksum)"; runj; after="$(find "$TMP/home" "$TMP/repo" -type f -exec cksum {} + | sort | cksum)"
+[ "$before" = "$after" ] || ko "--security --json wrote into HOME or the repo"
+rm -f "$AWS_CONFIG_FILE"; unset AWS_CONFIG_FILE
+
 [ "$fail" = 0 ] && echo "doctor-security: ok" || exit 1
