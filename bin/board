@@ -13,7 +13,7 @@
 # ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/check.json (dir 700, file 600, atomic); every
 # other build just reads that file (ignored if missing, invalid or from another repository), so it takes ~1 s. The page is one self-contained file (assets/board/board.html
 # with the JSON inside): no server, no network. Needs only bash, jq, awk and git (git is optional).
-# IAH_TODAY=YYYY-MM-DD overrides today's date (tests).
+# IAH_TODAY=YYYY-MM-DD overrides today's date (tests, the sample page); generated_at takes that date too.
 # JSON (schema 1):
 #   schema, generated_at (local ISO 8601), today, repo{name,branch,commit,commit_date,pull}, owner, language,
 #   executor_word, dormant_days (15, the threshold the consumer applies to days_idle), works[], commits[], check[],
@@ -86,7 +86,7 @@ OWNER="$(conf_owner "$ROOT")"
 TODAY="${IAH_TODAY:-$(date +%Y-%m-%d)}"
 case "$TODAY" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo "board: IAH_TODAY must be YYYY-MM-DD" >&2; exit 2 ;; esac
 Z="$(date +%z)"; case "$Z" in [+-][0-9][0-9][0-9][0-9]) Z="${Z%??}:${Z#???}" ;; esac
-NOW="$(date +%Y-%m-%dT%H:%M:%S)$Z"
+NOW="${TODAY}T$(date +%H:%M:%S)$Z"   # the date follows IAH_TODAY, so a page built for a fixed day is not "old data"
 WINDOW=30
 CUTOFF="$(jq -n -r --arg t "$TODAY" --argjson w "$WINDOW" '(($t + "T00:00:00Z") | fromdate) - $w * 86400 | strftime("%Y-%m-%d")' 2>/dev/null)"
 [ -n "$CUTOFF" ] || CUTOFF="0000-00-00"
