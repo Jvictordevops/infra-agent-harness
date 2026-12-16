@@ -4,6 +4,9 @@
 # repository's .harness.conf has "board=auto". Then it starts `board --check` detached and returns at once:
 # a commit or a pull never waits for it, and it never fails.
 # One run at a time: a call while a run is going asks for one more run when it ends (the newest state wins).
+# Before each page it refreshes the posture summaries (bin/posture build; with the evidence module also `evidence posture sync`
+# to send this machine's and bring the others', at most IAH_POSTURE_TIMEOUT seconds, 90 by default): a failure there is logged
+# and never stops the page. The board itself only reads the local files.
 # Log of the last run: ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/auto.log (file 600).
 # Usage: board-auto            (from a hook or by hand, in the works repo or with IAH_REPO)
 set -u
@@ -37,11 +40,23 @@ take_lock() {
   rm -rf "$LOCK"; mkdir "$LOCK" 2>/dev/null
 }
 
+# posture_step: summary of this machine, and with the evidence module the exchange with the store. Never fails.
+posture_step() {
+  local p=() ev="$HERE/../modules/evidence/bin/evidence"
+  if command -v timeout >/dev/null 2>&1; then p=(timeout "${IAH_POSTURE_TIMEOUT:-90}"); elif command -v gtimeout >/dev/null 2>&1; then p=(gtimeout "${IAH_POSTURE_TIMEOUT:-90}"); fi
+  if [ -x "$HERE/posture" ]; then
+    if [ -x "$ev" ] && conf_modules "$ROOT" | grep -qx evidence; then ${p[@]+"${p[@]}"} "$ev" posture sync </dev/null 2>&1 || echo "board-auto: posture sync did not finish"
+    else ${p[@]+"${p[@]}"} "$HERE/posture" build </dev/null 2>&1 || echo "board-auto: posture build did not finish"; fi
+  fi
+  return 0
+}
+
 build() {
   local t=()
   if command -v timeout >/dev/null 2>&1; then t=(timeout "$LIMIT"); elif command -v gtimeout >/dev/null 2>&1; then t=(gtimeout "$LIMIT"); fi
   {
     printf 'board-auto: %s start (%s)\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$ROOT"
+    posture_step
     IAH_REPO="$ROOT" ${t[@]+"${t[@]}"} "$HERE/board" --check; local rc=$?
     printf 'board-auto: %s exit %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$rc"
   } > "$LOG.tmp" 2>&1

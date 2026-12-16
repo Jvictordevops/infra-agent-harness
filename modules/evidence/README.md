@@ -95,6 +95,20 @@ bin/evidence restore <archive.enc> <dir>
 - A folder over **2 GB compressed** is kept local only (a warning says so; note it in your record). The server enforces the same limit.
 - After archiving, `sync` on a closed work does nothing. Other machines keep whatever local copy they had until you delete it.
 
+## Machine posture (for the board)
+
+Each machine can share a small security summary of itself (`bin/posture`: harness version, read-only mode, the warnings and failures of `bin/doctor --security`, and the **counts** of what the guards blocked in 30 days; no commands, no reasons, no paths), so the board of one machine shows the others. It uses this same store, **no server change**: the reserved name `harness-posture` (no dot, so no work can collide with it) holds one package `<machine>.<UTC time>.tar.zst` per machine and snapshot, with one file `<machine>.json` inside.
+
+```bash
+bin/evidence posture sync     # build this machine's summary, upload it if it changed (or after 12 h), download the newest of the others
+bin/evidence posture push     # only upload      | pull: only download       | status: who is in the store
+```
+
+- Files land in `${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/posture/<machine>.json` (dir 700, files 600). `bin/board` only reads that directory: no network. Each file is cleaned on the way in (`bin/posture normalize`: known fields only, sizes cut), and a machine never has its own file overwritten from the store.
+- Packages are immutable and the server cannot delete one, so a machine uploads only when its summary changed (the generation time does not count) or 12 h have passed: about 700 packages of ~1 KB a year. To start clean, delete the whole name from the server host (`DELETE /ev/harness-posture/`); every machine uploads again.
+- With `board=auto` and this module on in the works repo, `bin/board-auto` runs `posture sync` (at most `IAH_POSTURE_TIMEOUT`, 90 s) before building the page; store unreachable means pending, never an error. Without the module it only builds this machine's file. By hand on any machine: `bin/evidence posture sync`.
+- Needs `jq` and `zstd` here, plus the client set up as in "Other machines".
+
 ## The key
 
 The archive key is a random file, never printed.
@@ -215,6 +229,7 @@ Throwaway HOME, server on the loopback interface and key; nothing real is touche
 ```bash
 bash modules/evidence/tests/backends.sh        # file backend (get/put, modes 700/600, name validation); bitwarden syntax and clean failure without bw
 bash modules/evidence/tests/evidence-e2e.sh    # real server.py with two simulated machines: clipboard, init/sync/archive/restore, keys
+bash modules/evidence/tests/posture-e2e.sh     # real server.py with two simulated machines: the posture summaries (sync, changed summary, cleaning, offline)
 ```
 
 They print `OK` / `FAIL` lines and exit non-zero on failure. Python 3, openssl, curl, zstd, tar and jq are needed (`bin/doctor` checks them).

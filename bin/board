@@ -38,6 +38,11 @@
 #     real work; false_positive = blocks of a credential whose command does not name the credential's first path piece),
 #     commands{<reason id>:[{ts,cwd,scope,command}]} (the 5 latest, cut at 300 characters: for unfolding a row only,
 #     never in a record or in what an agent reads)
+#   posture: [] or one entry per machine summary found in ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/posture/*.json (written by
+#     bin/posture, brought from the other machines by `evidence posture sync`; read-only here, no network): machine, platform,
+#     generated_at, harness{version, commit}, ro_mode, doctor{ok, warn, fail, issues[{id, level, message}]},
+#     blocks{window_days, from, to, total, real, dev, friction, false_positive, by_guard[{guard, real, dev}]}|null (counts only),
+#     self (this machine), age_days (today minus the day of generated_at); this machine first, then by name
 #   check.json: schema 1, generated_at, repo_root, commit, check[]
 # Beyond the basic shape: roadmap.tasks only holds the sections Carried, New, Blocked, Dropped and any other
 # section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
@@ -430,44 +435,7 @@ AWK_EOF
 # --- the decision log of the hooks: what the guards blocked in the last 30 days (read-only) ----------------------
 # One JSON object for the page (null when the log does not exist or cannot be read). The log is the one the hooks write
 # ($IAH_HOOK_LOG, else ~/.local/state/infra-agent-harness/hook-decisions.jsonl); lines that are not JSON are skipped.
-read -r -d '' BLOCKS_JQ <<'JQ_EOF'
-def isdev: (.cwd // "") as $c
-  | ($c | startswith("/tmp/")) or $c == "/tmp" or ($c | test("(^|/)infra-agent-harness(/|$)")) or ($c | test("(^|/)_worktrees(/|$)"));
-# the tool a reason names: its last 'quoted' word; the destructive guard names it before the first "-"
-def tool: (.reason // "") as $r
-  | ([$r | scan("'([^']+)'")] | last // null) as $q
-  | if $q != null then $q[0] elif .hook == "block-destructive-platform" then ($r | split("-")[0]) else null end;
-# does the command name the credential of the reason ("credential <pattern>: given to ...")? Only its first path piece is looked for
-def names($cmd; $pat): ($pat | ltrimstr("~/") | ltrimstr("**/") | split("/")[0] | split("*") | map(select(length > 0)) | first // "") as $k
-  | ($k != "" and ($cmd | contains($k)));
-def probable_fp: (.reason // "") as $r
-  | .hook == "credential-guard" and ($r | test("^credential [^:]+: given to "))
-    and (($r | capture("^credential (?<p>[^:]+): given to ").p) as $p | (names((.command // ""); $p) | not));
-def rd($sc): map(select(.scope == $sc)) | length;
-. as $raw
-| ($raw | map(select(type == "object" and (.ts | type) == "string" and (.hook | type) == "string" and .decision == "block"))) as $blk
-| ((($today + "T00:00:00Z") | fromdate) - ($window - 1) * 86400 | strftime("%Y-%m-%d")) as $from
-| ($blk | map(select(.ts[0:10] >= $from and .ts[0:10] <= $today)
-    | . + {scope: (if isdev then "dev" else "real" end), day: .ts[0:10], tool: tool, fp: probable_fp, rkey: (.hook + "\t" + (.reason // ""))})) as $e
-| ($e | group_by(.rkey) | map({g: ., real: rd("real"), dev: rd("dev"), first: .[0]})
-    | sort_by([-.real, -.dev, .first.reason]) | to_entries
-    | map(.value + {id: ((.key + 1) | tostring)})) as $groups
-| {
-    window_days: $window, from: $from, to: $today,
-    total: ($e | length), real: ($e | rd("real")), dev: ($e | rd("dev")),
-    by_guard: ($e | group_by(.hook) | map({guard: .[0].hook, real: rd("real"), dev: rd("dev")}) | sort_by([-.real, -.dev, .guard])),
-    by_day: ($e | group_by(.day) | map({date: .[0].day, real: rd("real"), dev: rd("dev"),
-        guards: (group_by(.hook) | map({key: .[0].hook, value: {real: rd("real"), dev: rd("dev")}}) | from_entries)})),
-    reasons: ($groups | map(
-        (.g | map(select(.scope == "real")) | group_by(.day) | map({day: .[0].day, n: length}) | sort_by([-.n, .day]) | first) as $pk
-        | {id, guard: .first.hook, reason: .first.reason, tool: .first.tool, real, dev,
-           last: (.g | map(.day) | max),
-           peak: ($pk.n // 0), peak_day: ($pk.day // null), friction: (($pk.n // 0) > 5),
-           false_positive: (.g | map(select(.fp)) | length)})),
-    commands: ($groups | map({key: .id, value: (.g | sort_by(.ts) | reverse | .[0:5]
-        | map({ts, cwd: (.cwd // ""), scope, command: ((.command // "") | tostring | .[0:300])}))}) | from_entries)
-  }
-JQ_EOF
+BLOCKS_JQ="$(cat "$HERE/lib/blocks.jq")"
 
 # --- check-work, parsed --------------------------------------------------------------------------
 read -r -d '' CHECK_AWK <<'AWK_EOF'
@@ -546,6 +514,23 @@ if [ -f "$HOOKLOG" ] && [ -r "$HOOKLOG" ]; then
   [ -n "$BLOCKS" ] || BLOCKS=null
 fi
 
+# --- the posture summaries of the machines (written by bin/posture, brought by the evidence module): read-only, local files
+# only, no network. One entry per file of the directory, cleaned by lib/posture.jq; `self` marks this machine's own.
+POSTURE_DIR="${XDG_STATE_HOME:-${HOME:-/nonexistent}/.local/state}/infra-agent-harness/posture"
+POSTURE='[]'
+if [ -d "$POSTURE_DIR" ]; then
+  ME="$("$HERE/posture" machine 2>/dev/null)"
+  POSTURE="$(for f in "$POSTURE_DIR"/*.json; do
+      [ -f "$f" ] || continue
+      [ -r "$f" ] || continue
+      [ "$(wc -c < "$f")" -le 200000 ] || continue
+      jq -c -f "$HERE/lib/posture.jq" "$f" 2>/dev/null
+    done | jq -s -c --arg me "$ME" --arg today "$TODAY" '
+      map(. + {self: (.machine == $me), age_days: (((($today + "T00:00:00Z") | fromdate) - ((.generated_at[0:10] + "T00:00:00Z") | fromdate)) / 86400 | floor)})
+      | unique_by(.machine) | sort_by([(.self | not), .machine])' 2>/dev/null)"
+  [ -n "$POSTURE" ] || POSTURE='[]'
+fi
+
 collect() {
 local rows="" waitdirs watched=""
 if [ "${#FILES[@]}" -gt 0 ]; then
@@ -577,7 +562,7 @@ $SINCE_AWK"
 } | jq -n -R \
     --arg now "$NOW" --arg today "$TODAY" --arg name "$(basename "$ROOT")" --arg branch "$BRANCH" --arg pull "$PULL" \
     --arg commit "$COMMIT" --arg cdate "$CDATE" --arg owner "$OWNER" --arg lang "${VOC_LANG:-en}" \
-    --arg exe "${VOC_EXECUTOR:-executor}" --argjson delegation "$DELEGATION" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" --argjson blocks "$BLOCKS" \
+    --arg exe "${VOC_EXECUTOR:-executor}" --argjson delegation "$DELEGATION" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" --argjson blocks "$BLOCKS" --argjson posture "$POSTURE" \
     '
   def nn: if . == "" or . == null then null else . end;
   def days($a; $b): try ((((($b + "T00:00:00Z") | fromdate) - (($a + "T00:00:00Z") | fromdate)) / 86400) | floor) catch null;
@@ -646,7 +631,8 @@ $SINCE_AWK"
       commits: [$rows[] | select(.[0] == "C") | {hash: .[1], date: .[2], subject: .[3], tasks: ((.[4] // "") | if . == "" then [] else split("\u001f") end)}],
       check: $check,
       check_info: $check_info,
-      blocks: $blocks
+      blocks: $blocks,
+      posture: $posture
     }'
 }
 

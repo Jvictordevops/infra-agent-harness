@@ -269,6 +269,10 @@ check('harness: no log, no view', B.viewHarness(Object.assign({}, data, { blocks
 check('harness: every day of the window, in order, zeros included', hv.days.length === 30 && hv.days[0].date === '2030-01-03' && hv.days[29].date === '2030-02-01' && hv.days[28].real === 7 && hv.days[10].real === 0 && hv.maxDay === 9, [hv.days.length, hv.maxDay]);
 check('harness: totals, friction and false positives counted over the reasons', hv.total === 15 && hv.real === 11 && hv.dev === 4 && hv.friction === 1 && hv.fp === 1, [hv.friction, hv.fp]);
 check('harness: real-work reasons apart from development-only, commands attached by id', hv.reasons.map(r => r.id).join() === '1,2' && hv.devOnly.map(r => r.id).join() === '3' && hv.reasons[0].commands.length === 1 && hv.reasons[1].commands.length === 0);
+const tpm = (m, o) => Object.assign({ schema: 1, machine: m, generated_at: '2030-02-01T08:00:00+01:00', harness: {}, doctor: {}, self: false }, o || {});
+const ttv = B.viewTeams(Object.assign({}, data, { posture: [tpm('host-a', { self: true }), tpm('host-b', { generated_at: '2030-01-29T10:00:00+01:00' }), tpm('host-c', { generated_at: '2030-01-30T10:00:00+01:00' })] }), today);
+check('machines: view model keeps the order, the age and flags old data after 2 days', ttv.map(t => t.machine).join() === 'host-a,host-b,host-c' && ttv[0].self === true && ttv[0].old === false && ttv[1].age === 3 && ttv[1].old === true && ttv[2].age === 2 && ttv[2].old === false, ttv.map(t => [t.machine, t.age, t.old]));
+check('machines: no posture, no cards', B.viewTeams(data, today).length === 0 && B.viewTeams(Object.assign({}, data, { posture: [] }), today).length === 0);
 process.exit(fail);
 JS
 
@@ -397,6 +401,23 @@ const hz = page(Object.assign({}, d, { blocks: Object.assign({}, blocks, { total
 check('harness: a log without blocks in the window', cls(hz.main, 'kpi').length === 5 && cls(hz.main, 'empty')[0].textContent === 'No blocks in these days.' && cls(hz.main, 'hbar').length === 0);
 const he = page(Object.assign({}, hd, { language: 'es' }), '#harness');
 check('harness: Spanish', tag(cls(he.top, 'seg')[0], 'a')[3].textContent === 'Harness' && cls(he.main, 'kpi').map(t => cls(t, 'lab')[0].textContent).join() === 'Bloqueos,Trabajo real,Desarrollo del harness,Fricción,Falsos positivos probables' && cls(he.main, 'hz-row')[1].textContent.includes('Falso positivo probable (1)'), cls(he.main, 'kpi').map(t => cls(t, 'lab')[0].textContent));
+// Harness screen: one card per machine (data.posture), this machine first, old data flagged after 2 days
+const tpm = (m, o) => Object.assign({ schema: 1, machine: m, platform: 'macos', generated_at: '2030-02-01T08:00:00+01:00', harness: { version: '0.4.0', commit: 'abc1234' }, ro_mode: true, self: false,
+  doctor: { ok: 4, warn: 1, fail: 0, issues: [{ id: 'k8s-none', level: 'warn', message: 'RO_CONTEXTS is empty' }] },
+  blocks: { window_days: 30, from: '2030-01-03', to: '2030-02-01', total: 5, real: 3, dev: 2, friction: 1, false_positive: 2, by_guard: [] } }, o || {});
+const tpd = Object.assign({}, hd, { posture: [tpm('host-a', { self: true, ro_mode: false }), tpm('host-b', { generated_at: '2030-01-29T10:00:00+01:00', doctor: { ok: 3, warn: 0, fail: 2, issues: [{ id: 'sandbox', level: 'fail', message: 'sandbox off' }] }, blocks: null })] });
+check('machines: no posture, no cards', cls(hp.main, 'team').length === 0 && !hp.main.textContent.includes('Machines'));
+const tpg = page(tpd, '#harness'), tcs = cls(tpg.main, 'team');
+check('machines: one card per machine, this machine first and marked', tcs.length === 2 && tag(tcs[0], 'h3')[0].textContent === 'host-a' && tcs[0].textContent.includes('This machine') && !tcs[1].textContent.includes('This machine'));
+check('machines: read-only mode, harness version and doctor counts', tcs[0].textContent.includes('Read-only mode off') && tcs[1].textContent.includes('Read-only mode on') && tcs[0].textContent.includes('0.4.0 · abc1234 · macos') && tcs[1].textContent.includes('ok 3 · warnings 0 · failures 2'));
+check('machines: warnings and failures listed with their message', tcs[0].textContent.includes('RO_CONTEXTS is empty') && tcs[1].textContent.includes('sandbox off') && tcs[1].textContent.includes('Failures: 2'));
+check('machines: block counts, or the lack of a log said in words', tcs[0].textContent.includes('5 in total · 3 real work · 2 development · 1 with friction · 2 probable false positives') && tcs[1].textContent.includes('No decision log on that machine'));
+check('machines: only the old summary carries the age warning', !tcs[0].textContent.includes('Old data') && tcs[1].textContent.includes('Old data: 3 days'));
+check('machines: the blocks of this machine still follow', cls(tpg.main, 'kpi').length === 5 && cls(tpg.main, 'hbar').length === 30);
+const tpn = page(Object.assign({}, tpd, { blocks: null }), '#harness');
+check('machines: cards without a decision log on this machine', cls(tpn.main, 'team').length === 2 && cls(tpn.main, 'empty').some(e => e.textContent.startsWith('There is no decision log')) );
+const tpe = page(Object.assign({}, tpd, { language: 'es' }), '#harness'), tce = cls(tpe.main, 'team');
+check('machines: Spanish', tce[0].textContent.includes('Este equipo') && tce[0].textContent.includes('Modo de solo lectura apagado') && tce[1].textContent.includes('Dato antiguo: 3 días') && tce[1].textContent.includes('ok 3 · avisos 0 · fallos 2'));
 process.exit(fail);
 JS
 
