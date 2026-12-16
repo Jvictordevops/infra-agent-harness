@@ -10,6 +10,7 @@
 #   archive  (on close) sync, encrypted archive in the archive dir, then delete from store and locally
 #   status   local folders, store packages and what is pending
 #   restore  <archive.enc> <dir>   decrypt and unpack an archive
+#   posture  [sync|push|pull|status]   (no work dir) the security summary of each machine, for the board
 # Key (encrypts archives): key-new | key-import (base64 from stdin) | key-backup (put it in the secrets
 #   backend) | key-restore (get it back from there). Settings: ~/.config/infra-agent-harness/evidence.conf.
 # Never prints the key.
@@ -26,7 +27,7 @@ CLI="$(ev_client_dir)"   # url, server.crt, token (bin/clip-server up | share)
 MAX=$((2 * 1024 * 1024 * 1024))
 
 die() { echo "evidence: $*" >&2; exit 1; }
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 sha() { ev_sha "$1"; }
 fsize() { stat -c %s "$1" 2>/dev/null || stat -f %z "$1"; }
 
@@ -152,6 +153,68 @@ cmd_status() {
   echo "key:      $([ -s "$KEY" ] && echo present || echo MISSING)"
 }
 
+# --- posture: the summary of each machine (bin/posture), moved through the store without changing the server ---------
+# The store keeps packages per "work" name: the reserved name `harness-posture` (no dot, so no real work collides with it,
+# as those are <company>.<id>) holds one package per machine and snapshot, <machine>.<UTC time>.tar.zst, with one file
+# <machine>.json inside. Packages are immutable and the server cannot delete one, so a machine uploads only when its
+# summary changed (the time of generation does not count) or after 12 h; the others take the newest package of each machine.
+# What comes down is cleaned by `bin/posture normalize` (known fields only) and written to the posture directory (700,
+# files 600). A machine never overwrites its own file from the store. Nothing here prints the token.
+PSK=harness-posture
+POSTURE="$(cd "$(dirname "$SELF")/../../.." && pwd)/bin/posture"
+posture_ts_re='^[A-Za-z0-9_-]+\.[0-9]{8}T[0-9]{6}Z\.tar\.zst '
+
+posture_push() { # upload this machine's summary if it changed or is 12 h old; prints one line
+  local me dir f hash last now tmp name
+  me="$("$POSTURE" machine)"; dir="$("$POSTURE" dir)"; f="$dir/$me.json"
+  [ -s "$f" ] || { echo "posture: no summary of $me yet (bin/posture build)"; return 0; }
+  hash="$(jq -S -c 'del(.generated_at)' "$f" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-64)"
+  now="$(date +%s)"; last="$(cat "$dir/.pushed" 2>/dev/null || true)"
+  case "${last##* }" in ''|*[!0-9]*) last="" ;; esac
+  if [ -n "$last" ] && [ "${last%% *}" = "$hash" ] && [ $((now - ${last##* })) -lt 43200 ]; then echo "posture: $me unchanged, not uploaded"; return 0; fi
+  name="$me.$(date -u +%Y%m%dT%H%M%SZ).tar.zst"; tmp="$(mktemp)"
+  tar -C "$dir" -cf - "$me.json" | zstd -q -c > "$tmp"
+  if API_TIMEOUT=30 api PUT "/ev/$PSK/$name" -T "$tmp" >/dev/null; then
+    rm -f "$tmp"; printf '%s %s\n' "$hash" "$now" > "$dir/.pushed"; echo "posture: uploaded $name"
+  else rm -f "$tmp"; echo "posture: upload of $name failed" >&2; return 1; fi
+}
+
+posture_pull() { # download the newest summary of every other machine into the posture directory
+  local me dir remote m name sum n=0 tmp out
+  me="$("$POSTURE" machine)"; dir="$("$POSTURE" dir)"
+  remote="$(API_TIMEOUT=30 api GET "/ev/$PSK/" | jq -r '.[] | "\(.name) \(.sha256)"')" || return 1
+  umask 077; mkdir -p "$dir" && chmod 700 "$dir"
+  while read -r m name sum; do
+    [ -n "$name" ] || continue
+    tmp="$(mktemp)"; API_TIMEOUT=30 api GET "/ev/$PSK/$name" -o "$tmp" || { rm -f "$tmp"; continue; }
+    [ "$(sha "$tmp")" = "$sum" ] || { rm -f "$tmp"; echo "posture: checksum mismatch for $name: skipped" >&2; continue; }
+    out="$(zstd -dc "$tmp" 2>/dev/null | tar -xOf - "$m.json" 2>/dev/null | "$POSTURE" normalize)" || { rm -f "$tmp"; echo "posture: $name is not a summary: skipped" >&2; continue; }
+    rm -f "$tmp"
+    printf '%s\n' "$out" > "$dir/.pull.$m.$$" && chmod 600 "$dir/.pull.$m.$$" && mv -f "$dir/.pull.$m.$$" "$dir/$m.json"; n=$((n + 1))
+  done < <(printf '%s\n' "$remote" | grep -E "$posture_ts_re" | awk -v me="$me" '
+      { split($1, p, "."); m = p[1]; if (m != me && $1 > best[m]) { best[m] = $1; sum[m] = $2 } }
+      END { for (m in best) print m, best[m], sum[m] }')
+  echo "posture: $n machine summary(ies) updated from the store"
+}
+
+cmd_posture() {
+  local sub="${1:-sync}"
+  command -v jq >/dev/null 2>&1 && command -v zstd >/dev/null 2>&1 || die "posture needs jq and zstd"
+  case "$sub" in
+    status)
+      echo "machine:  $("$POSTURE" machine)"
+      if reachable; then echo "store:    $(api GET "/ev/$PSK/" | jq -r '[.[].name | split(".")[0]] | unique | join(" ")')"
+      else echo "store:    not reachable ($(url || echo 'not configured'))"; fi
+      echo "here:     $(find "$("$POSTURE" dir)" -maxdepth 1 -name '*.json' -exec basename {} .json \; 2>/dev/null | sort | tr '\n' ' ')" ;;
+    sync|push|pull)
+      [ "$sub" = pull ] || "$POSTURE" build >/dev/null || echo "evidence: posture: could not build this machine's summary" >&2
+      if ! reachable; then echo "evidence: store not reachable ($(url || echo 'not configured')): posture pending; run again later."; return 0; fi
+      [ "$sub" = pull ] || posture_push || true
+      [ "$sub" = push ] || posture_pull || true ;;
+    *) usage ;;
+  esac
+}
+
 cmd_key_new() {
   [ -e "$KEY" ] && die "key already exists at $KEY (never overwrite it)"
   mkdir -p "$(dirname "$KEY")"; ( umask 077; openssl rand 64 > "$KEY" )
@@ -198,6 +261,7 @@ case "$cmd" in
   sync) cmd_sync "$@" ;;
   archive) cmd_archive "$@" ;;
   restore) cmd_restore "$@" ;;
+  posture) cmd_posture "$@" ;;
   status) cmd_status "$@" ;;
   key-new) cmd_key_new ;;
   key-import) cmd_key_import ;;

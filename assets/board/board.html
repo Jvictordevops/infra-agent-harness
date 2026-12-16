@@ -257,6 +257,14 @@ tr.detail ul { padding-left: 16px; }
 .tickets { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* harness */
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.team { display: flex; flex-direction: column; gap: 10px; }
+.team h3 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.team .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.team dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.team dt { color: var(--ink2); } .team dd { margin: 0; overflow-wrap: anywhere; }
+.team ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.team li { display: flex; gap: 6px; align-items: baseline; } .team li .chip { flex: none; }
 .hbars { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 4px 0 0; }
 .hbar { flex: 1; min-width: 4px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; border-radius: 3px 3px 0 0; }
 .hbar .seg-real { background: var(--accent); }
@@ -346,6 +354,11 @@ var Board = (function () {
       hz_friction: 'Friction: {n} on {d}', hz_fp_chip: 'Probable false positive ({n})', hz_legend_real: 'Real work', hz_legend_dev: 'Harness development',
       hz_show: 'Latest commands ({n})', hz_hide: 'Hide the commands', hz_cmd_note: 'The commands come from the log and may hold paths or data. They stay hidden until you open a row.',
       hz_day_title: '{d}: {r} in real work, {v} in development',
+      pt_title: 'Machines', pt_lede: 'The security summary each machine sends through the evidence store; this page only reads the local copies.',
+      pt_self: 'This machine', pt_fail: 'Failures: {n}', pt_ro_on: 'Read-only mode on', pt_ro_off: 'Read-only mode off', pt_old: 'Old data: {n} days', pt_updated: 'Updated', pt_harness: 'Harness',
+      pt_doctor: 'Doctor', pt_doctor_v: 'ok {o} · warnings {w} · failures {f}', pt_blocks: 'Blocks, last {n} days', pt_blocks_v: '{t} in total · {r} real work · {d} development',
+      pt_blocks_x: '{f} with friction · {p} probable false positives', pt_noblocks: 'No decision log on that machine', pt_clean: 'No warnings or failures.', pt_issues: 'Warnings and failures',
+      pt_guards: 'What the guards blocked',
       updated: 'Updated', reload: 'Reload', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
       menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
@@ -425,6 +438,11 @@ var Board = (function () {
       hz_friction: 'Fricción: {n} el {d}', hz_fp_chip: 'Falso positivo probable ({n})', hz_legend_real: 'Trabajo real', hz_legend_dev: 'Desarrollo del harness',
       hz_show: 'Últimos comandos ({n})', hz_hide: 'Ocultar los comandos', hz_cmd_note: 'Los comandos salen del registro y pueden llevar rutas o datos. Quedan ocultos hasta que abres una fila.',
       hz_day_title: '{d}: {r} en trabajo real, {v} en desarrollo',
+      pt_title: 'Equipos', pt_lede: 'El resumen de seguridad que envía cada equipo por el almacén de evidencias; esta página solo lee las copias locales.',
+      pt_self: 'Este equipo', pt_fail: 'Fallos: {n}', pt_ro_on: 'Modo de solo lectura activado', pt_ro_off: 'Modo de solo lectura apagado', pt_old: 'Dato antiguo: {n} días', pt_updated: 'Actualizado', pt_harness: 'Harness',
+      pt_doctor: 'Doctor', pt_doctor_v: 'ok {o} · avisos {w} · fallos {f}', pt_blocks: 'Bloqueos, últimos {n} días', pt_blocks_v: '{t} en total · {r} en trabajo real · {d} en desarrollo',
+      pt_blocks_x: '{f} con fricción · {p} falsos positivos probables', pt_noblocks: 'Sin registro de decisiones en ese equipo', pt_clean: 'Sin avisos ni fallos.', pt_issues: 'Avisos y fallos',
+      pt_guards: 'Lo que han bloqueado los guards',
       updated: 'Actualizado', reload: 'Recargar', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
       menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
@@ -932,6 +950,17 @@ var Board = (function () {
       days: days, maxDay: max, guards: b.by_guard || [], reasons: main, devOnly: devOnly
     };
   }
+  // The machines' posture summaries (data.posture, read from local files by bin/board): this machine first, old data flagged after 2 days
+  function viewTeams(data, today) {
+    return (data.posture || []).map(function (p) {
+      var age = p.generated_at ? diff(String(p.generated_at).slice(0, 10), today) : null, b = p.blocks || null, d = p.doctor || {};
+      return {
+        machine: p.machine, self: !!p.self, platform: p.platform || '', version: (p.harness && p.harness.version) || '', commit: (p.harness && p.harness.commit) || '',
+        ro: !!p.ro_mode, ok: d.ok || 0, warn: d.warn || 0, fail: d.fail || 0, issues: d.issues || [],
+        date: String(p.generated_at || '').slice(0, 10), age: age, old: age !== null && age > 2, blocks: b
+      };
+    });
+  }
   function summaryText(vm) {
     var s = T(vm.lang), k = vm.kpi, parts = [];
     if (!k.proyectos.n) return s.sum_none;
@@ -1066,7 +1095,7 @@ var Board = (function () {
     taskDesc: taskDesc, taskItem: taskItem, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
     workOrders: workOrders, taskOrders: taskOrders, waitAge: waitAge, viewHealth: viewHealth,
-    reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, viewHarness: viewHarness, exportPlain: exportPlain, phrase: phrase
+    reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, viewHarness: viewHarness, viewTeams: viewTeams, exportPlain: exportPlain, phrase: phrase
   };
 
   // ================================================================ render layer (browser only)
@@ -1701,8 +1730,36 @@ var Board = (function () {
     return out;
   }
 
-  function renderHarness(vm) {
+  // one card per machine: its harness, read-only mode, doctor warnings and failures, and the counts of blocks
+  function renderTeams(teams) {
+    var s = T(lang);
+    return teams.map(function (t) {
+      var chips = [];
+      if (t.self) chips.push(chip('accent', null, s.pt_self));
+      chips.push(chip(t.ro ? 'good' : 'warnt', t.ro ? 'okcircle' : 'alert', t.ro ? s.pt_ro_on : s.pt_ro_off));
+      if (t.fail) chips.push(chip('crit', 'xcircle', fill(s.pt_fail, { n: t.fail })));
+      if (t.old) chips.push(chip('warn', 'alert', fill(s.pt_old, { n: t.age })));
+      var b = t.blocks, rows = [
+        el('dt', null, [s.pt_harness]), el('dd', null, [[t.version, t.commit, t.platform].filter(Boolean).join(' · ') || '—']),
+        el('dt', null, [s.pt_updated]), el('dd', null, [t.date ? dayLabel(t.date, lang) + ' (' + t.date + ')' : '—']),
+        el('dt', null, [s.pt_doctor]), el('dd', null, [fill(s.pt_doctor_v, { o: t.ok, w: t.warn, f: t.fail })]),
+        el('dt', null, [b ? fill(s.pt_blocks, { n: b.window_days }) : s.hz_title]),
+        el('dd', null, [b ? fill(s.pt_blocks_v, { t: b.total, r: b.real, d: b.dev }) + (b.friction || b.false_positive ? ' · ' + fill(s.pt_blocks_x, { f: b.friction, p: b.false_positive }) : '') : s.pt_noblocks])
+      ];
+      var issues = t.issues.length ? el('ul', { 'aria-label': s.pt_issues }, t.issues.map(function (i) {
+        return el('li', null, [chip(i.level === 'fail' ? 'crit' : 'warnt', i.level === 'fail' ? 'xcircle' : 'alert', i.level), el('span', null, [i.message])]);
+      })) : emptyMsg(s.pt_clean);
+      return el('section', { class: 'card pad team' }, [el('h3', null, [t.machine]), el('div', { class: 'chips' }, chips), el('dl', null, rows), issues]);
+    });
+  }
+
+  function renderHarness(vm, teams) {
     var s = T(lang), out = [el('h1', { class: 'page-title' }, [s.hz_title])];
+    if (teams.length) {
+      out.push(el('div', { class: 'sec-head' }, [el('h2', null, [s.pt_title]), el('span', { class: 'count' }, [String(teams.length)])]));
+      out.push(el('p', { class: 'lede' }, [s.pt_lede])); out.push(el('div', { class: 'teams' }, renderTeams(teams)));
+      out.push(el('div', { class: 'sec-head' }, [el('h2', null, [s.pt_guards])]));
+    }
     if (!vm) { out.push(el('div', { class: 'card pad' }, [emptyMsg(s.hz_none, true)])); return out; }
     out.push(el('p', { class: 'lede' }, [fill(s.hz_lede, { n: vm.window, a: dayLabel(vm.from, lang), b: dayLabel(vm.to, lang) })]));
     function tile(label, n, sub, sig) { return el('div', { class: 'card kpi static' + (sig ? ' s-' + sig : '') }, [el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]), el('span', { class: 'sub' }, [sub || ' '])]); }
@@ -1817,7 +1874,7 @@ var Board = (function () {
     var kids;
     if (r.name === 'cartera') kids = renderCartera();
     else if (r.name === 'semana') kids = renderSemana(viewSemana(data, today));
-    else if (r.name === 'harness') kids = renderHarness(viewHarness(data, today));
+    else if (r.name === 'harness') kids = renderHarness(viewHarness(data, today), viewTeams(data, today));
     else if (r.name === 'ficha') { var vm = viewFicha(data, r.arg, today); kids = vm ? renderFicha(vm) : [el('p', null, [T(lang).not_found]), el('a', { href: '#cartera' }, [T(lang).back])]; }
     else kids = renderHoy(viewHoy(data, today));
     kids.forEach(function (k) { main.appendChild(k); });

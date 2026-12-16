@@ -37,6 +37,15 @@ check "on: log says exit 0" 'grep -q "exit 0$" "$ST/auto.log"'
 check "on: page and stored review written, 600" '[ "$(mode "$ST/index.html")" = 600 ] && [ "$(mode "$ST/check.json")" = 600 ] && [ "$(mode "$ST/auto.log")" = 600 ]'
 check "on: the review is of this repo" '[ "$(jq -r .repo_root "$ST/check.json")" = "$(cd "$R" && pwd -P)" ]'
 
+# the posture summary of this machine is refreshed before the page (local file; no module, no network)
+PM="$("$ROOT/bin/posture" machine)"
+check "posture: the summary of this machine is written, 600, and the page build still ends in exit 0" '[ "$(jq -r .schema "$XDG_STATE_HOME/infra-agent-harness/posture/$PM.json")" = 1 ] && [ "$(mode "$XDG_STATE_HOME/infra-agent-harness/posture/$PM.json")" = 600 ]'
+# with the evidence module on and no store client configured: pending, said in the log, never a failure
+printf 'owner=alice\nboard=auto\nmodules=evidence\n' > "$R/.harness.conf"
+rm -f "$ST/auto.log"; EVIDENCE_CLIENT_CONF="$TMP/no-client" auto
+check "posture: evidence module without a client: logged as pending, page still built (exit 0)" 'wait_log && grep -q "posture pending" "$ST/auto.log" && grep -q "exit 0$" "$ST/auto.log"'
+printf 'owner=alice\nboard=auto\n' > "$R/.harness.conf"
+
 # git's per-hook environment does not leak into the run
 rm -f "$ST/auto.log" "$ST/check.json"
 (cd "$R" && GIT_DIR=/nonexistent GIT_INDEX_FILE=/nonexistent/index "$ROOT/bin/board-auto")

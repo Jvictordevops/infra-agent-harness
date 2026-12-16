@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# posture: the security summary of this machine, one small JSON file the board shows next to the other machines'.
+# Usage: bin/posture build        write ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/posture/<machine>.json
+#        bin/posture machine      print the machine name used for that file
+#        bin/posture dir          print the directory
+#        bin/posture normalize    JSON on stdin -> the same summary cleaned (known fields only), exit 1 if it is not one
+# The summary (schema 1) holds: machine, platform, generated_at, harness{version, commit}, ro_mode,
+#   doctor{ok, warn, fail, issues[{id, level warn|fail, message}]}  (bin/doctor --security --json --no-network: no cloud call),
+#   blocks{window_days, from, to, total, real, dev, friction, false_positive, by_guard[{guard, real, dev}]} | null
+#   (counts of what the guards blocked in the last 30 days, from the decision log: no commands, no reasons, no paths).
+# Directory 700, files 600, written atomically. Nothing is sent: the evidence module (`evidence posture sync`) moves
+# the files between machines, and the board only reads this directory.
+# Needs bash, jq and awk. IAH_MACHINE overrides the machine name, IAH_TODAY today's date (tests).
+set -uo pipefail
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
+DIR="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/posture"
+HOOKLOG="${IAH_HOOK_LOG:-${HOME:-/nonexistent}/.local/state/infra-agent-harness/hook-decisions.jsonl}"
+
+machine() {
+  local m="${IAH_MACHINE:-$(hostname -s 2>/dev/null || hostname 2>/dev/null || echo unknown)}"
+  m="$(printf '%s' "$m" | tr -c 'A-Za-z0-9_-' '-' | cut -c1-60)"
+  printf '%s' "${m:-unknown}"
+}
+
+timeout_cmd() { # $1 seconds, rest: command (no limit when neither timeout nor gtimeout exists)
+  local s="$1"; shift
+  if command -v timeout >/dev/null 2>&1; then timeout "$s" "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
+  else "$@"; fi
+}
+
+build() {
+  command -v jq >/dev/null 2>&1 || { echo "posture: needs jq" >&2; return 1; }
+  local doc blocks=null today me tmp
+  doc="$(timeout_cmd "${IAH_POSTURE_DOCTOR_TIMEOUT:-60}" "$HERE/doctor" --security --no-network --json 2>/dev/null)"   # exit 1 = a FAIL, not an error
+  printf '%s' "$doc" | jq -e '.schema == 1' >/dev/null 2>&1 || { echo "posture: doctor --security --json gave no summary" >&2; return 1; }
+  today="${IAH_TODAY:-$(date +%Y-%m-%d)}"
+  if [ -f "$HOOKLOG" ] && [ -r "$HOOKLOG" ]; then
+    blocks="$(jq -R 'fromjson? // empty' "$HOOKLOG" 2>/dev/null | jq -s -c --arg today "$today" --argjson window 30 -f "$HERE/lib/blocks.jq" 2>/dev/null \
+      | jq -c '{window_days, from, to, total, real, dev, friction: ([.reasons[] | select(.friction)] | length),
+                false_positive: ([.reasons[].false_positive] | add // 0), by_guard}' 2>/dev/null)"
+    [ -n "$blocks" ] || blocks=null
+  fi
+  me="$(machine)"
+  umask 077
+  mkdir -p "$DIR" 2>/dev/null || { echo "posture: cannot create $DIR" >&2; return 1; }
+  chmod 700 "$DIR" 2>/dev/null
+  tmp="$(mktemp "$DIR/.build.XXXXXX")" || return 1
+  if printf '%s' "$doc" | jq -c --argjson blocks "$blocks" --arg machine "$me" '
+       {schema: 1, machine: $machine, platform, generated_at, harness, ro_mode,
+        doctor: {ok: .summary.ok, warn: .summary.warn, fail: .summary.fail, issues: [.checks[] | select(.level == "warn" or .level == "fail")]},
+        blocks: $blocks}' | jq -c -f "$HERE/lib/posture.jq" > "$tmp" 2>/dev/null && [ -s "$tmp" ] \
+     && chmod 600 "$tmp" && mv -f "$tmp" "$DIR/$me.json"; then
+    echo "posture: $DIR/$me.json"
+  else
+    rm -f "$tmp"; echo "posture: could not write the summary" >&2; return 1
+  fi
+}
+
+case "${1:-}" in
+  build) build ;;
+  machine) machine; echo ;;
+  dir) echo "$DIR" ;;
+  normalize) command -v jq >/dev/null 2>&1 || exit 1
+    out="$(head -c 200000 | jq -c -f "$HERE/lib/posture.jq" 2>/dev/null)"; [ -n "$out" ] || exit 1; printf '%s\n' "$out" ;;
+  -h|--help|help|"") sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] || exit 2 ;;
+  *) echo "posture: unknown command '$1' (build | machine | dir | normalize)" >&2; exit 2 ;;
+esac

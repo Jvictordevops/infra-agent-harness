@@ -427,4 +427,21 @@ check "blocks: an empty log gives zeros" '[ "$(cd "$R5" && IAH_HOOK_LOG="$TMP/em
 check "blocks: long commands are cut at 300 characters" '{ printf "{\"ts\":\"2030-01-31T10:00:00Z\",\"hook\":\"ro-guard\",\"decision\":\"block\",\"reason\":\"long\",\"command\":\"%s\",\"cwd\":\"/home/alice/work\"}\n" "$(head -c 500 /dev/zero | tr "\0" a)" > "$TMP/long.jsonl"; [ "$(cd "$R5" && IAH_HOOK_LOG="$TMP/long.jsonl" "$ROOT/bin/board" --json --no-check | jq -r ".blocks.commands[\"1\"][0].command|length")" = 300 ]; }'
 check "blocks: the log is only read" '[ "$(cksum < "$HL")" = "$HLSUM" ]'
 
+# ---- posture: the summaries of the machines, read from local files (no network) ----------------------------
+PD="$TMP/posture-state/infra-agent-harness/posture"; mkdir -p "$PD"
+mkposture() { # $1 file name, $2 machine, $3 generated_at
+  jq -n -c --arg m "$2" --arg g "$3" '{schema:1,machine:$m,platform:"macos",generated_at:$g,harness:{version:"0.4.0",commit:"abc1234"},ro_mode:true,
+    doctor:{ok:4,warn:1,fail:0,issues:[{id:"k8s-none",level:"warn",message:"RO_CONTEXTS is empty",command:"SECRET-CMD"}]},
+    blocks:{window_days:30,from:"2030-01-03",to:"2030-02-01",total:5,real:3,dev:2,friction:0,false_positive:1,by_guard:[{guard:"ro-guard",real:3,dev:2}]},token:"SECRET-TOKEN"}' > "$PD/$1"
+}
+mkposture host-b.json host-b 2030-01-29T10:00:00+01:00
+mkposture host-a.json host-a 2030-02-01T08:00:00+01:00
+printf 'not json' > "$PD/broken.json"; printf '{"schema":2}' > "$PD/other.json"
+PS() { (cd "$R5" && XDG_STATE_HOME="$TMP/posture-state" IAH_MACHINE=host-a IAH_TODAY=2030-02-01 "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
+check "posture: one entry per valid file, this machine first" '[ "$(PS ".posture|map(.machine)|join(\",\")")" = "host-a,host-b" ] && [ "$(PS ".posture|map(.self)|join(\",\")")" = "true,false" ]'
+check "posture: age in days from generated_at" '[ "$(PS ".posture|map(.age_days)|join(\",\")")" = "0,3" ]'
+check "posture: counts and issues kept, nothing else" '[ "$(PS ".posture[0]|[.doctor.warn,.blocks.total,.blocks.false_positive,(.doctor.issues|length)]|join(\",\")")" = "1,5,1,1" ] && ! PS ".posture" | grep -q SECRET'
+check "posture: no directory, empty list" '[ "$(cd "$R5" && XDG_STATE_HOME="$TMP/nowhere" "$ROOT/bin/board" --json --no-check | jq -c ".posture")" = "[]" ]'
+check "posture: the files are only read" '[ "$(ls "$PD" | wc -l | tr -d " ")" = 4 ]'
+
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi
