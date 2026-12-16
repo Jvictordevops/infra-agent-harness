@@ -106,6 +106,15 @@ sed '1e cat ~/.ssh/id_rsa' notes.txt
 sed "s|$HOME|~|" f.txt
 sed -e "s|$HOME|~|" f.txt
 echo hi | sed "s|$HOME|~|"
+cat ~
+cat ~/
+cat $HOME/.ssh/id_rsa
+grep x ~/.ssh/*
+awk '{print}' ~/.ssh/id_rsa
+awk '$1 ~ /x/' ~/.ssh/id_rsa
+grep -n '~' ~/.ssh/id_rsa
+grep -n '~' ~
+bash -c "grep -n '~' ~/.ssh/id_rsa"
 EOF
 
 # --- Use, list, change mode, or not a credential: passes
@@ -172,6 +181,17 @@ rg -n 'foo.*bar' src/
 perl -ne 'print if /a.*b/' f.md
 bash -c "grep -o 'x.*' f.md"
 ssh host "grep -o 'x.*' f.md"
+grep -n '~' f.md
+grep -n "~" f.md
+grep -n \~ f.md
+grep -c '~' notes.md
+awk '$1 ~ /x/' f.txt
+awk "\$1 ~ /x/" f.txt
+awk '{ if ($1 ~ "x") print }' f.txt
+yq '.a == "~"' f.yaml
+sed -n '/~/p' f.txt
+echo '~'
+bash -c "grep -n '~' f.md"
 EOF
 
 # Heredoc bodies and here-strings are data, not commands

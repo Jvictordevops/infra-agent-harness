@@ -18,10 +18,11 @@
 
 # Quick filter: only pieces that could be a credential path go to the shell side (an unquoted glob in raw, a bare
 # home directory, or an anchor of a pattern inside). An anchor "*" (a pattern with no fixed piece) lets
-# everything through.
+# everything through. A ~ typed inside quotes (or escaped) is text, as the shell does not expand it there
+# (grep '~' f, awk '$1 ~ /x/'): the parser marks it \004 in raw, like a quoted * ? [.
 function maybe(p, raw,   i) {
   sub(/\/+$/, "", p)
-  if (raw ~ /[*?[]/ || p == "~" || p == "$HOME" || p == "${HOME}" || p == home) return 1
+  if (raw ~ /[*?[]/ || (p == "~" && index(raw, "\004") == 0) || p == "$HOME" || p == "${HOME}" || p == home) return 1
   for (i = 1; i <= nanch; i++) if (anch[i] == "*" || index(p, anch[i]) > 0) return 1
   return 0
 }
@@ -44,7 +45,7 @@ function program_words(b, n, V,   j, w, given) {
   }
 }
 
-# The path-like pieces of a word as typed (raw, with its quoted * ? [ as \001-\003): split at the characters that
+# The path-like pieces of a word as typed (raw, with its quoted * ? [ ~ as \001-\004): split at the characters that
 # separate paths inside a word (a=b:~/.aws/credentials, --opt=@path, "a;b"). Calls report(flag, piece, lit).
 function pieces(raw, idx, redir,   t, n, parts, i, p, pr, flag, l) {
   t = raw; gsub(/file:\/\//, "@", t)

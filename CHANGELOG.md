@@ -32,6 +32,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Fixed
 
+- credential-guard: a tilde typed inside quotes or escaped is text, as the shell does not expand it there. `grep -n '~' f`, `awk '$1 ~ /x/' f` and `yq '.a == "~"' f` pass; a bare `~` or `~/...` still blocks, and so do `cat ~`, `grep x ~/.ssh/*` and `cat $HOME/.ssh/id_rsa`. The parser (`hooks/lib/cmdparse.awk`) marks a quoted `~` like a quoted `*`, `?` and `[`, and drops the marker character from the command line it reads. `gh auth token` and the other secret-printing commands stay blocked.
 - Board: code and bold in task names are rendered instead of showing backticks, and are plain text in the copied phrases.
 - Board: a long "Needs" line no longer covers its size label in the side lists.
 - Board: `git` settings such as `log.showRoot=false` or `log.showSignature` no longer change what the dashboard reads from the history.
