@@ -21,7 +21,8 @@
 #   works[]: path, context, id, slug, date, title, type, status, updated, tickets[], repos[], goal,
 #     status_text, in_progress[], next_steps[], objectives[{id,name,criterion}],
 #     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date,since}|null,
-#       needs{text,size(minutes|session|days|null)}|null}]}|null,
+#       needs{text,size(minutes|session|days|null)}|null,
+#       prs[{url,repo,number}]}]}|null,
 #     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle, readme_last_change,
 #     roadmap_last_change (author date of the last commit of the README / of the current ROADMAP, or null)
 #   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
@@ -37,6 +38,8 @@
 # break, read from the added lines of the history of ROADMAP/*.md (not git blame, which restarts on any edit): it
 # restarts when <who> changes (case ignored), ends on a task line without a marker or struck, and survives other edits
 # and a new ROADMAP revision that keeps the marker. null when git has no such date (no git, not committed yet).
+# prs: the pull request links of the task line, https://github.com/<org>/<repo>/pull/<N> (repo is "<org>/<repo>"),
+# in order, without repeats; a link inside a `code span` is text, and so is "PR #12" with no URL. No network, no gh.
 # Unknown values are null or empty; nothing here fails because a work is incomplete.
 # shellcheck disable=SC2016
 set -uo pipefail
@@ -188,8 +191,18 @@ AWK_EOF
 
 # --- awk: works files -> TSV rows (tabs inside text become spaces, no newlines) ------------------
 read -r -d '' FILES_AWK <<'AWK_EOF'
-function emit(kind, a, b, c, d, e, f, g, h, i, j) {
-  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h) (kind == "TSK" ? "\t" clean(i) "\t" clean(j) : "")
+function emit(kind, a, b, c, d, e, f, g, h, i, j, k) {
+  print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h) (kind == "TSK" ? "\t" clean(i) "\t" clean(j) "\t" clean(k) : "")
+}
+# the pull request links of a masked text (code spans already blanked), joined by \037, without repeats
+function prlinks(m,   out, u, seen) {
+  out = ""
+  while (match(m, /https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[0-9]+/)) {
+    u = substr(m, RSTART, RLENGTH); m = substr(m, RSTART + RLENGTH)
+    if (m ~ /^[A-Za-z0-9_]/) continue
+    if (!(u in seen)) { seen[u] = 1; out = out (out == "" ? "" : "\037") u }
+  }
+  return out
 }
 function sizekey(v) {
   v = tolower(trim(v))
@@ -239,7 +252,7 @@ function startfile(   n, p, b) {
     } else { rslug = p[5]; sub(/\.md$/, "", rslug) }
   } else kind = ""
 }
-function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, nt, nsz, inner, p) {
+function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, nt, nsz, inner, p, prs) {
   if (!read_task(line)) return
   id = tid
   state = tstruck ? "done" : "open"
@@ -261,7 +274,8 @@ function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, n
   name = trim(name); while (name ~ /\.$/) name = substr(name, 1, length(name) - 1)
   who = ""; dt = ""
   if (!tstruck && secname != "Dropped") { who = who_in(m); if (who != "") dt = tdate }
-  emit("TSK", wp, id, name, text, state, secname, who, dt, nt, nsz)
+  prs = prlinks(mask(ttext))
+  emit("TSK", wp, id, name, text, state, secname, who, dt, nt, nsz, prs)
 }
 BEGIN { nw = split(twords, tw, "|") }
 FILENAME != cur { if (cur != "") endfile(); cur = FILENAME; startfile() }
@@ -559,7 +573,8 @@ $SINCE_AWK"
                     waiting: (if .[7] == "" then null else .[7] as $who | $since[$p + "\t" + .[2]] as $s
                       | {who: $who, date: (.[8] | nn),
                          since: (if $s != null and ($s.who | ascii_downcase) == ($who | ascii_downcase) then $s.since else null end)} end),
-                    needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end)
+                    needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end),
+                    prs: ((.[11] // "") | if . == "" then [] else split("\u001f") | map(. as $u | capture("^https://github\\.com/(?<repo>[^/]+/[^/]+)/pull/(?<number>[0-9]+)$") | {url: $u, repo: .repo, number: (.number | tonumber)}) end)
                   }]
                 } end),
             records: [$r[] | select(.[0] == "REC") | {file: .[2], date: (.[3] | nn), slug: .[4], state: (.[5] | nn), title: (.[6] | nn), task: (.[7] | nn)}],

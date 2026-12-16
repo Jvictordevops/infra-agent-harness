@@ -323,6 +323,7 @@ var Board = (function () {
       h_title: 'Method health ({n})', h_small: '+ {n} on method health', h_names: 'See the records',
       h_wip: '{n} record half done, from {d} days ago|{n} records half done, the oldest from {d} days ago',
       h_readme: 'README behind: the ROADMAP changed {n} days later', h_lessons: 'No lessons: {d} days old and {r} records',
+      h_pr: '{n} pull request waiting 7 days or more|{n} pull requests waiting 7 days or more', h_prs: 'See the pull requests',
       ph_pause: 'pause the work {slug} ({path}): status paused, README up to date, check-work, commit and push',
       ph_close: 'close the work {slug} ({path}): first tell me which tasks are still open and wait for my yes; then status closed, closing record, check-work, commit and push',
       ph_done: 'I consider task {id} {name} of the work {slug} ({path}) done: strike it, remove it from In progress, record if needed, check-work, commit and push',
@@ -330,7 +331,7 @@ var Board = (function () {
       copy_path: 'Copy path', copy_resume: 'Copy phrase to resume', copy_claude: 'Copy phrase for Claude', open_work: 'Open work',
       head_today: 'Today, {d}', today_word: 'today',
       s_proyectos: 'Open projects', s_curso: 'Tasks in progress', s_fechas7: 'Upcoming dates (7 days)', s_avisos: 'Alerts', s_pausa: 'Paused ({n})',
-      s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates',
+      s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates', s_prs: 'Open pull requests', pr_of: 'Pull request {r}#{n}',
       e_proyectos: 'No open projects.', e_esperando: 'Nobody is keeping you waiting.', e_avisos: 'No alerts.', e_fechas: 'No dated tasks.',
       all_good: 'All up to date ✓',
       sum_none: 'There are no open projects.', sum_proj: '{n} open project|{n} open projects', sum_doing: '{n} task in progress|{n} tasks in progress',
@@ -392,6 +393,7 @@ var Board = (function () {
       h_title: 'Salud del método ({n})', h_small: '+ {n} de salud del método', h_names: 'Ver los records',
       h_wip: '{n} record a medias, de hace {d} días|{n} records a medias, el más antiguo de hace {d} días',
       h_readme: 'README atrasado: la ROADMAP cambió {n} días después', h_lessons: 'Sin lecciones: {d} días de vida y {r} records',
+      h_pr: '{n} PR esperando 7 días o más|{n} PR esperando 7 días o más', h_prs: 'Ver las PR',
       ph_pause: 'pon en pausa el trabajo {slug} ({path}): status paused, README al día, check-work, commit y push',
       ph_close: 'cierra el trabajo {slug} ({path}): dime antes qué tareas quedan abiertas y espera mi sí; después status closed, record de cierre, check-work, commit y push',
       ph_done: 'doy por hecha la tarea {id} {name} del trabajo {slug} ({path}): táchala, quítala de In progress, record si hace falta, check-work, commit y push',
@@ -399,7 +401,7 @@ var Board = (function () {
       copy_path: 'Copiar ruta', copy_resume: 'Copiar frase para retomar', copy_claude: 'Copiar frase para Claude', open_work: 'Abrir ficha',
       head_today: 'Hoy, {d}', today_word: 'hoy',
       s_proyectos: 'Proyectos abiertos', s_curso: 'Tareas en curso', s_fechas7: 'Próximas fechas (7 días)', s_avisos: 'Avisos', s_pausa: 'En pausa ({n})',
-      s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas',
+      s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas', s_prs: 'PR abiertas', pr_of: 'PR {r}#{n}',
       e_proyectos: 'No hay proyectos abiertos.', e_esperando: 'Nadie te hace esperar.', e_avisos: 'Sin avisos.', e_fechas: 'Ninguna tarea con fecha.',
       all_good: 'Todo al día ✓',
       sum_none: 'No hay proyectos abiertos.', sum_proj: '{n} proyecto abierto|{n} proyectos abiertos', sum_doing: '{n} tarea en curso|{n} tareas en curso',
@@ -581,6 +583,17 @@ var Board = (function () {
     var s = T(lang);
     return { days: n, since: since, warn: n >= 7, label: n === 0 ? s.age_today : n === 1 ? s.age_one : fill(s.age_n, { n: n }) };
   }
+  // pull requests linked in the open tasks of a work (roadmap.tasks[].prs): one entry per link, with its wait
+  function prItems(w, today, lang) {
+    var out = [];
+    tasksOf(w).filter(isOpenTask).forEach(function (t) {
+      (t.prs || []).forEach(function (pr) {
+        if (!pr || !/^https:\/\/github\.com\/[^\/]+\/[^\/]+\/pull\/\d+$/.test(String(pr.url))) return;
+        out.push({ work: w, task: t, pr: pr, label: pr.repo + '#' + pr.number, who: t.waiting ? t.waiting.who : null, age: t.waiting ? waitAge(lang, t.waiting.since, today) : null });
+      });
+    });
+    return out;
+  }
   // habits of the method that slip, in active works only: one entry per work and reason
   var README_LAG = 7, LESSONS_AGE = 30, LESSONS_RECORDS = 10;
   function viewHealth(data, today) {
@@ -595,6 +608,8 @@ var Board = (function () {
       if (lag !== null && lag >= README_LAG) add('readme', fill(s.h_readme, { n: lag }));
       var age = w.date ? diff(w.date, today) : null;
       if (age !== null && age >= LESSONS_AGE && recs.length >= LESSONS_RECORDS && !w.lessons) add('lessons', fill(s.h_lessons, { d: age, r: recs.length }));
+      var slow = prItems(w, today, lang).filter(function (x) { return x.age && x.age.warn; });
+      if (slow.length) add('pr', cnt(lang, 'h_pr', slow.length), slow.map(function (x) { return { text: x.label, href: x.pr.url }; }));
     });
     return out;
   }
@@ -836,6 +851,9 @@ var Board = (function () {
       .concat(delegado.map(function (x) { return Object.assign({ kind: 'deleg' }, x); }))
       .concat(dormidos.map(function (x) { return Object.assign({ kind: 'dorm' }, x); }));
     var health = viewHealth(data, today);
+    var prs = [];
+    active.forEach(function (c) { prItems(c.work, today, lang).forEach(function (x) { x.mine = !!(data.owner && x.who && same(x.who, data.owner)); prs.push(x); }); });
+    prs.sort(function (a, b) { return (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id) || a.pr.number - b.pr.number; });
     var nEsp = esperando.reduce(function (n, g) { return n + g.items.length; }, 0);
     var week = fechas.filter(function (x) { return x.due.delta <= 7; });
     var kpi = {
@@ -847,7 +865,7 @@ var Board = (function () {
       salud: { n: health.length }
     };
     return {
-      lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, avisos: avisos,
+      lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, avisos: avisos, prs: prs,
       resultados: resultados, delegado: delegado, dormidos: dormidos, incoherencias: incoh, health: health,
       projects: viewProjects(data, today, {})
     };
@@ -1310,6 +1328,18 @@ var Board = (function () {
     });
     return eb;
   }
+  function sidePrs(vm) {
+    return expandList(vm.prs, 5, function (x) {
+      var age = !x.age ? null : el('span', { class: x.age.warn ? 'age chip warnt' : 'age li-sub', title: x.age.since }, [x.age.label]);
+      return el('li', null, [el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title' }, [el('a', { href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(T(lang).pr_of, { r: x.pr.repo, n: x.pr.number }) }, [x.label])]),
+        wline(x.work, ctxSlot(data, x.work.context)),
+        el('div', { class: 'li-sub' }, [x.task.id + ' '].concat(md(x.task.name))),
+        x.who ? chip(x.mine ? 'accent' : 'neutral', null, x.mine ? T(lang).you : '⇢ ' + x.who) : null,
+        age
+      ])]);
+    });
+  }
   function healthBlock(vm) {
     var s = T(lang);
     if (!vm.health.length) return null;
@@ -1319,7 +1349,7 @@ var Board = (function () {
         return el('li', null, [el('div', { class: 'li-main' }, [
           wline(h.work, ctxSlot(data, h.work.context)),
           el('div', { class: 'li-sub' }, [h.text]),
-          h.names.length ? el('details', { class: 'names' }, [el('summary', null, [s.h_names]), el('ul', null, h.names.map(function (n) { return el('li', null, [n]); }))]) : null
+          h.names.length ? el('details', { class: 'names' }, [el('summary', null, [h.kind === 'pr' ? s.h_prs : s.h_names]), el('ul', null, h.names.map(function (n) { return el('li', null, [typeof n === 'string' ? n : el('a', { href: n.href, target: '_blank', rel: 'noopener noreferrer' }, [n.text])]); }))]) : null
         ]), copyBtn(h.phrase, s.copy_resume, true)]);
       }))
     ]);
@@ -1466,6 +1496,7 @@ var Board = (function () {
     var side = el('div', { class: 'stack' }, [
       sideCard('fechas', s.s_fechas, vm.fechas.length, sideFechas(vm)),
       sideCard('esperando', s.s_esperando, k.esperando.n, sideEsperando(vm)),
+      vm.prs.length ? sideCard('prs', s.s_prs, vm.prs.length, sidePrs(vm)) : null,
       sideCard('avisos', s.s_avisos, vm.avisos.length, sideAvisos(vm))
     ]);
     frag.push(el('div', { class: 'cols' }, [main, side]));

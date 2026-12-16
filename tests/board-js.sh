@@ -226,6 +226,22 @@ check('health: not at 29 days, 9 records or with a lesson', kinds({ date: '2030-
 check('health: active works only', kinds({ status: 'paused', records: [rec(1, '2030-01-01', 'WIP')] }) === '' && kinds({ status: 'closed', records: [rec(1, '2030-01-01', 'WIP')] }) === '');
 const sick = B.viewHoy(Object.assign({}, data, { works: data.works.map(w => w.slug === 'demo' ? Object.assign({}, w, { readme_last_change: '2030-01-01', roadmap_last_change: '2030-01-20' }) : w) }), today);
 check('health: outside the number of alerts', sick.kpi.salud.n === 1 && sick.kpi.avisos.n === hoy.kpi.avisos.n && sick.avisos.length === hoy.avisos.length, sick.kpi);
+// open pull requests
+const prl = (repo, n) => ({ url: 'https://github.com/' + repo + '/pull/' + n, repo, number: n });
+const pt = (id, who, since, prs, state) => ({ id, name: 'Task ' + id, text: '', state: state || 'open', section: 'New', objective: '1', waiting: who ? { who, date: null, since } : null, prs });
+const prw = (o, tasks) => Object.assign({}, demo, o || {}, { roadmap: { tasks } });
+const prHoy = tasks => B.viewHoy(Object.assign({}, data, { works: [prw({}, tasks)] }), today).prs;
+check('prs: none, the section is empty (also with tasks that have no prs field)', prHoy([pt('1.1', 'bob', '2030-01-20', [])]).length === 0 && prHoy([{ id: '1.1', name: 'n', text: '', state: 'open', section: 'New', objective: '1', waiting: null }]).length === 0 && hoy.prs.length === 0);
+const some = prHoy([pt('1.1', 'bob', '2030-01-30', [prl('acme/web', 12)]), pt('1.2', 'alice', '2030-01-10', [prl('acme/api', 7), prl('acme/web', 8)]), pt('1.3', null, null, [prl('acme/web', 3)]), pt('1.4', 'bob', '2030-01-30', [prl('acme/web', 30)], 'done'), pt('1.5', 'bob', '2030-01-30', [prl('acme/web', 31)], 'dropped')]);
+check('prs: open tasks only, longest wait first, unknown last', some.map(x => x.label).join() === 'acme/api#7,acme/web#8,acme/web#12,acme/web#3', some.map(x => x.label));
+check('prs: wait, who and owner', some[0].age.days === 22 && some[0].age.warn === true && some[0].who === 'alice' && some[0].mine === true && some[2].age.days === 2 && some[2].age.warn === false && some[2].mine === false && some[3].age === null && some[3].who === null, some.map(x => [x.label, x.who, x.mine, x.age && x.age.days]));
+check('prs: a link that is not a github pull request is ignored', prHoy([pt('1.1', 'bob', '2030-01-20', [{ url: 'https://example.com/acme/web/pull/1', repo: 'acme/web', number: 1 }, { url: 'javascript:alert(1)', repo: 'x/y', number: 2 }])]).length === 0);
+check('prs: paused and closed works do not list them', B.viewHoy(Object.assign({}, data, { works: [prw({ status: 'paused' }, [pt('1.1', 'bob', '2030-01-20', [prl('acme/web', 1)])]), prw({ status: 'closed', slug: 'z', path: 'work/acme/z' }, [pt('1.1', 'bob', '2030-01-20', [prl('acme/web', 2)])])] }), today).prs.length === 0);
+const hp = tasks => B.viewHealth(Object.assign({}, data, { works: [prw({ path: 'work/acme/2030-01-02.h', slug: 'h', date: '2030-01-25', status: 'active', records: [], lessons: 0 }, tasks)] }), today).filter(h => h.kind === 'pr');
+check('prs health: warns from 7 days, not at 6, not without a date', hp([pt('1.1', 'bob', '2030-01-25', [prl('acme/web', 1)])]).length === 1 && hp([pt('1.1', 'bob', '2030-01-26', [prl('acme/web', 1)])]).length === 0 && hp([pt('1.1', 'bob', null, [prl('acme/web', 1)])]).length === 0 && hp([pt('1.1', null, null, [prl('acme/web', 1)])]).length === 0);
+const hw1 = hp([pt('1.1', 'bob', '2030-01-10', [prl('acme/web', 1)]), pt('1.2', 'bob', '2030-01-01', [prl('acme/api', 2), prl('acme/web', 3)]), pt('1.3', 'bob', '2030-01-30', [prl('acme/web', 4)])])[0];
+check('prs health: one entry per work with its count and the PR names', hw1.text === '3 pull requests waiting 7 days or more' && hw1.names.map(n => n.text).join() === 'acme/web#1,acme/api#2,acme/web#3' && hw1.names[0].href === 'https://github.com/acme/web/pull/1', hw1);
+check('prs health: singular, and in Spanish', hp([pt('1.1', 'bob', '2030-01-10', [prl('acme/web', 1)])])[0].text === '1 pull request waiting 7 days or more' && B.viewHealth(Object.assign({}, data, { language: 'es', works: [prw({ slug: 'h', status: 'active', records: [], lessons: 0 }, [pt('1.1', 'bob', '2030-01-10', [prl('acme/web', 1)])])] }), today).filter(h => h.kind === 'pr')[0].text === '1 PR esperando 7 días o más');
 // text helpers
 check('markdown: link shows only the label', B.stripMd('a [b](https://example.com/p) **c** `d`') === 'a b c d');
 check('markdown: tokens never carry a url', JSON.stringify(B.mdTokens('[x](https://example.com)')) === '[{"k":"text","s":"x"}]');
@@ -323,6 +339,18 @@ const health = cls(p.main, 'health')[0];
 check('page: health block folded, outside the alerts number', !!health && health.getAttribute('open') === null && tag(health, 'summary')[0].textContent === 'Method health (1)' && health.textContent.includes('2030-01-01.old.WIP.md'), health && health.textContent);
 const tile = cls(p.main, 'kpi')[3], avisos = B => cls(p.main, 'side-card')[2];
 check('page: health mentioned small under the alerts tile', cls(tile, 'health-note')[0] !== undefined && cls(tile, 'health-note')[0].textContent === '+ 1 on method health' && cls(tile, 'num')[0].textContent === cls(avisos(), 'count')[0].textContent);
+const prl = (repo, n) => ({ url: 'https://github.com/' + repo + '/pull/' + n, repo, number: n });
+const prd = Object.assign({}, d, { works: [Object.assign({}, demo, { records: [], roadmap: { tasks: [
+  task('1.1', 'Fix `acme` thing', { who: 'bob', date: null, since: '2030-01-10' }, { prs: [prl('acme/web', 12)] }),
+  task('1.2', 'Review it', { who: 'alice', date: null, since: '2030-01-31' }, { prs: [prl('acme/api', 7)] }),
+  task('1.3', 'No PR here', null, { prs: [] })] } })] });
+const isPr = a => /\/pull\/\d+$/.test(a.getAttribute('href') || '');
+const pp = page(prd, '#hoy'), prCard = cls(pp.main, 'side-card').filter(n => n.getAttribute('id') === 'sec-prs')[0];
+check('page: the pull request card lists them, linked, longest wait first', !!prCard && cls(prCard, 'count')[0].textContent === '2' && tag(prCard, 'a').filter(isPr).map(a => a.textContent + '>' + a.getAttribute('href')).join() === 'acme/web#12>https://github.com/acme/web/pull/12,acme/api#7>https://github.com/acme/api/pull/7', prCard && tag(prCard, 'a').map(a => a.textContent));
+check('page: the pull request links are safe and say who and how long', tag(prCard, 'a').filter(isPr).every(a => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank') && prCard.textContent.includes('⇢ bob') && prCard.textContent.includes('You') && prCard.textContent.includes('for 22 days') && prCard.textContent.includes('1.1 Fix acme thing'), prCard && prCard.textContent);
+const prHealth = cls(pp.main, 'health')[0];
+check('page: a pull request waiting 7 days or more shows in the health block, linked', !!prHealth && prHealth.textContent.includes('1 pull request waiting 7 days or more') && tag(prHealth, 'a').filter(isPr).map(a => a.getAttribute('href')).join() === 'https://github.com/acme/web/pull/12', prHealth && prHealth.textContent);
+check('page: no pull request card when there are none', cls(page(d, '#hoy').main, 'side-card').every(n => n.getAttribute('id') !== 'sec-prs'));
 const PULL = 'cd ~/works && git pull --ff-only', refresh = pg => cls(pg.top, 'right')[0].children.slice(-1)[0];
 const up = page(Object.assign({}, d, { repo: Object.assign({}, d.repo, { pull: PULL }) }), '#hoy'), local = page(d, '#hoy');
 refresh(up).onclick(); refresh(local).onclick();

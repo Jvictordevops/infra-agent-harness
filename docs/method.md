@@ -62,6 +62,7 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 - One item = one task: `- **1.3** <short name>. <1-2 lines> → [record]`.
 - **States:** open; in progress `- **1.3** [~] …` (mark it, and list it in README `In progress`, *before* starting); done `- ~~**1.3** …~~ → [record]` (struck, never deleted).
 - **Waiting:** ` ⇢ <who>` at the end of an open task line (a person, a team or the executor word), optionally ` ⇢ <who> (YYYY-MM-DD)` with the absolute expected date (never "Monday"); one per line; drop it when the task is done. `owner=<who>` in `.harness.conf` is the name you use in markers.
+- **Pull requests:** when you open a PR for a task, put its full URL `https://github.com/<org>/<repo>/pull/<N>` on that task's line in the ROADMAP; the board lists it under "Open pull requests" until the task is struck (when the PR is merged). `PR #12` without the URL does not count.
 
 ## 5. Lifecycle
 
