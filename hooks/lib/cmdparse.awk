@@ -9,7 +9,7 @@
 # A sink may also see the target of each redirection with  function cmd_redir(depth, kind, target, lit)  (kind in | out |
 # fd = '>&1'); a sink that does not care defines it empty. A sink that must tell a glob typed bare from one
 # typed inside quotes (grep 'x.*') reads VL[1..n], set before each cmd_seen: the word as typed with its quoted
-# or escaped * ? [ as \001 \002 \003 (V holds them as plain characters); lit is the same for a redirection target.
+# or escaped * ? [ ~ as \001 \002 \003 \004 (V holds them as plain characters); lit is the same for a redirection target.
 # Every simple command, after dropping VAR=, shell keywords and wrappers (sudo -u x, timeout 5, nice -n 5…),
 # goes to cmd_seen(depth, kind, cls, n, V): V[1] is the command as typed, V[2..n] its arguments.
 #   kind top | sub ($(…) `…` <(…)) | sh (bash -c) | eval | ssh | su | watch | exec (find -exec) | pipe |
@@ -34,8 +34,8 @@
 # (QP, QPW, QO), so nothing is recursive.
 function base(s,   n, a) { sub(/\/+$/, "", s); n = split(s, a, "/"); return n ? a[n] : s }
 function join(A, from, to, sep,   k, o) { o = ""; for (k = from; k <= to; k++) o = o (k > from ? sep : "") A[k]; return o }
-function lit(c) { return c == "*" ? "\001" : c == "?" ? "\002" : c == "[" ? "\003" : c }
-function unlit(s) { gsub("\001", "*", s); gsub("\002", "?", s); gsub("\003", "[", s); return s }
+function lit(c) { return c == "*" ? "\001" : c == "?" ? "\002" : c == "[" ? "\003" : c == "~" ? "\004" : c }
+function unlit(s) { gsub("\001", "*", s); gsub("\002", "?", s); gsub("\003", "[", s); gsub("\004", "~", s); return s }
 function push(t, d, k, par, pw, out) { qn++; QT[qn] = t; QD[qn] = d; QK[qn] = k; QW[qn] = 0; QP[qn] = par + 0; QPW[qn] = (pw == "" ? -1 : pw); QO[qn] = out }
 function pushw(t, d, k, par, pw, out) { push(t, d, k, par, pw, out); QW[qn] = 1 }
 function hit(why) { print "B\t" why; exit 0 }
@@ -278,7 +278,7 @@ function command(cws, hs, hb, d, k, id, out,   n, W, RW, s, w, b, lb, m, V, j, c
 { buf = buf (NR > 1 ? "\n" : "") $0 }
 END {
   if (broken) exit 2
-  gsub(/[\001-\003\037]/, " ", buf)
+  gsub(/[\001-\004\037]/, " ", buf)
   push(buf, 0, "top", 0, -1, "-")
   while (qi < qn) {
     qi++
