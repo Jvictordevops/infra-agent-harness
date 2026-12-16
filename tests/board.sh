@@ -366,4 +366,29 @@ check "pull: full path outside the home" '[ "$(PC "$TMP/up" "$TMP/my home")" = "
 cm 2030-01-25 "New commit"; git -C "$R3" push -q "$TMP/remote.git" HEAD:refs/heads/main 2>/dev/null
 check "pull: a path with spaces works when pasted" '(cd "$TMP" && HOME="$TMP/my home" bash -c "$(PC "$TMP/my home/two words" "$TMP/my home")") >/dev/null 2>&1 && [ "$(git -C "$TMP/my home/two words" log -1 --format=%s)" = "New commit" ]'
 
+# ---- pull request links in the task lines (no network, no gh) --------------------------------
+R4="$TMP/prs"; git init -q "$R4"; mkdir -p "$R4/contexts/acme"; printf 'owner=alice\n' > "$R4/.harness.conf"
+(cd "$R4" && "$ROOT/bin/new-work" acme prj prs --date 2030-01-03 --title "Prs" >/dev/null)
+W4="$R4/work/acme/2030-01-03.prs"; rm -f "$W4"/ROADMAP/*.md "$W4"/RECORD/*.md
+cat > "$W4/ROADMAP/2030-01-05.md" <<'RM'
+## New
+- **1.1** One link. Fix it → [PR](https://github.com/acme/web/pull/12) ⇢ bob (2030-02-03)
+- **1.2** Link in code only: `https://github.com/acme/web/pull/13` end
+- **1.3** Two PR. https://github.com/acme/api/pull/7 and https://github.com/acme/web/pull/8, again https://github.com/acme/api/pull/7
+- ~~**1.4** Struck. https://github.com/acme/web/pull/9~~ → [r](x.md)
+- **1.5** No URL: PR #12 and PR-A of acme/web
+- **1.6** A code span and a link. `https://github.com/acme/web/pull/20` then https://github.com/acme/web/pull/21. · needs: merge it (minutes)
+- **1.7** Not a PR. https://github.com/acme/web/issues/5 and https://github.com/acme/web/pull/x and https://example.com/acme/web/pull/6
+RM
+P4() { (cd "$R4" && "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
+check "prs: one link gives url, repo and number" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.prs|tojson")" = "[{\"url\":\"https://github.com/acme/web/pull/12\",\"repo\":\"acme/web\",\"number\":12}]" ]'
+check "prs: a link in a code span is text" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.2\")|.prs|length")" = 0 ]'
+check "prs: two PR in a task, in order, without repeats" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.3\")|.prs|map(.repo+\"#\"+(.number|tostring))|join(\",\")")" = "acme/api#7,acme/web#8" ]'
+check "prs: a struck task still carries its link (the page ignores it)" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.4\")|[.state,(.prs|length)]|join(\",\")")" = "done,1" ]'
+check "prs: PR #12 and PR-A without a URL do not count" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.5\")|.prs|length")" = 0 ]'
+check "prs: the code span is skipped and the next link counts" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.6\")|.prs|map(.number)|tojson")" = "[21]" ]'
+check "prs: issues, non-numeric and other hosts do not count" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.7\")|.prs|length")" = 0 ]'
+check "prs: every task has the field" '[ "$(P4 "[.works[0].roadmap.tasks[]|has(\"prs\")]|all")" = true ]'
+check "prs: the waiting marker and the needs field are read as before" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.waiting.who")" = bob ] && [ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.6\")|.needs.text")" = "merge it" ]'
+
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi
