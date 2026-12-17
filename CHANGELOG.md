@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
+0.4.0 was tagged but not published: its macOS tests failed. This release has the same content plus the two fixes below.
+
 ### Fixed
 
 - `tests/posture.sh`: the `normalize` checks failed on macOS (system bash 3.2) with a jq syntax error, because bash 3.2 brace-expands the `{id:...,level:...}` objects inside the eval'd check strings. The jq programs now live in variables. Only the test was affected: `bin/posture` does not use `eval`.
