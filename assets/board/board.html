@@ -867,12 +867,18 @@ var Board = (function () {
         if (it.date) fechas.push(it);
         if (!it.who || it.mine) return;
         if (exe && same(it.who, exe)) {
+          // A brief (slug "brief" or "brief-...", done or WIP) is the architect's order, never a result:
+          // a result is a done record that is not a brief, dated on or after the last brief.
           var recs = (w.records || []).filter(function (r) { return r.task === t.id; });
-          var res = recs.filter(function (r) { return r.state === 'done'; })[0];
+          function isBrief(r) { return /^brief(-|$)/.test(r.slug || ''); }
+          var briefDates = recs.filter(isBrief).map(function (r) { return r.date; }).filter(Boolean).sort();
+          var lastBrief = briefDates.length ? briefDates[briefDates.length - 1] : null;
+          var res = recs.filter(function (r) { return !isBrief(r) && r.state === 'done' && (!lastBrief || !r.date || r.date >= lastBrief); })[0];
           if (res) resultados.push({ work: w, task: t, record: res, phrase: phrase(lang, 'review', w, t) });
           else {
             var dates = recs.map(function (r) { return r.date; }).filter(Boolean).sort();
-            delegado.push({ work: w, task: t, brief: dates[0] || null, since: dates.length ? diff(dates[0], today) : null, phrase: phrase(lang, 'review', w, t) });
+            var since = lastBrief || dates[0] || null;
+            delegado.push({ work: w, task: t, brief: since, since: since ? diff(since, today) : null, phrase: phrase(lang, 'review', w, t) });
           }
         }
         it.age = waitAge(lang, t.waiting.since, today);
