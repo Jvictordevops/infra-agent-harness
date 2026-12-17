@@ -8,6 +8,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Fixed
 
+- `tests/posture.sh`: the `normalize` checks failed on macOS (system bash 3.2) with a jq syntax error, because bash 3.2 brace-expands the `{id:...,level:...}` objects inside the eval'd check strings. The jq programs now live in variables. Only the test was affected: `bin/posture` does not use `eval`.
 - Board: a brief (a record whose slug is `brief` or starts with `brief-`, done or WIP) is no longer counted as the executor's result. A delegated task goes to "Result to review" only with a done record that is not a brief and is dated on or after the last brief; otherwise it stays in "Delegated, no answer", counting the days from the last brief.
 
 ## [0.4.0] - 2026-12-16

@@ -42,10 +42,14 @@ check "build: an existing file is replaced" '[ "$(jq -r .blocks.total "$F")" = 9
 # normalize: known fields only, anything else is not a summary
 good="$(jq -c . "$F")"
 check "normalize: its own output goes through unchanged" '[ "$(printf "%s" "$good" | "$P" normalize)" = "$good" ]'
-check "normalize: unknown fields are dropped (a token, a command in an issue)" 'out="$(jq -c ".token=\"SECRET-TOKEN\" | .doctor.issues += [{id:\"x\",level:\"warn\",message:\"m\",command:\"SECRET-CMD\"}]" "$F" | "$P" normalize)"; ! grep -q SECRET <<<"$out" && jq -e ".doctor.issues | map(.id) | index(\"x\") != null" <<<"$out" >/dev/null'
-check "normalize: control characters and long text are cut" '[ "$(jq -c ".machine=\"a\\u0001b\" | .doctor.issues=[{id:\"x\",level:\"warn\",message:(\"m\" * 400)}]" "$F" | "$P" normalize | jq -r "[.machine, (.doctor.issues[0].message|length)]|join(\",\")")" = "a b,300" ]'
+# The jq programs with {a,b} live in variables: bash 3.2 brace-expands them inside the eval'd checks below.
+JQ_DROP='.token="SECRET-TOKEN" | .doctor.issues += [{id:"x",level:"warn",message:"m",command:"SECRET-CMD"}]'
+JQ_CUT='.machine="a\u0001b" | .doctor.issues=[{id:"x",level:"warn",message:("m" * 400)}]'
+JQ_LEVELS='.doctor.issues=[{id:"a",level:"ok",message:"m"},{id:"b",level:"fail",message:"m"}]'
+check "normalize: unknown fields are dropped (a token, a command in an issue)" 'out="$(jq -c "$JQ_DROP" "$F" | "$P" normalize)"; ! grep -q SECRET <<<"$out" && jq -e ".doctor.issues | map(.id) | index(\"x\") != null" <<<"$out" >/dev/null'
+check "normalize: control characters and long text are cut" '[ "$(jq -c "$JQ_CUT" "$F" | "$P" normalize | jq -r "[.machine, (.doctor.issues[0].message|length)]|join(\",\")")" = "a b,300" ]'
 check "normalize: other schema, no machine, no date, not JSON: refused" '! echo "{\"schema\":2}" | "$P" normalize 2>/dev/null && ! echo "{\"schema\":1,\"generated_at\":\"2030-01-01T00:00:00Z\"}" | "$P" normalize 2>/dev/null && ! echo "{\"schema\":1,\"machine\":\"m\"}" | "$P" normalize 2>/dev/null && ! echo "garbage" | "$P" normalize 2>/dev/null'
-check "normalize: levels other than warn and fail are not issues" '[ "$(jq -c ".doctor.issues=[{id:\"a\",level:\"ok\",message:\"m\"},{id:\"b\",level:\"fail\",message:\"m\"}]" "$F" | "$P" normalize | jq -r ".doctor.issues|map(.id)|join(\",\")")" = b ]'
+check "normalize: levels other than warn and fail are not issues" '[ "$(jq -c "$JQ_LEVELS" "$F" | "$P" normalize | jq -r ".doctor.issues|map(.id)|join(\",\")")" = b ]'
 
 check "usage: unknown command exits 2" '"$P" nope >/dev/null 2>&1; [ $? = 2 ]'
 if [ "$fail" = 0 ]; then echo "posture: ok"; else echo "posture: FAILED"; exit 1; fi
