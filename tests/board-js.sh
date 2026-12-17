@@ -118,6 +118,12 @@ check('"Nothing" style items count as empty', ['Nothing', 'Nothing.', 'nothing y
 // executor
 check('results to review: only with a done record', hoy.resultados.length === 1 && hoy.resultados[0].task.id === '3.1' && hoy.resultados[0].phrase === 'you are the architect, review demo');
 check('delegated: WIP brief and none', hoy.delegado.length === 2 && hoy.delegado[0].task.id === '3.2' && hoy.delegado[0].since === 7 && hoy.delegado[1].task.id === '3.3' && hoy.delegado[1].since === null, hoy.delegado.map(x => [x.task.id, x.since]));
+const brf = (d, st, task, slug) => ({ file: 'RECORD/' + d + '.' + slug + '.' + st + '.md', date: d, slug: slug, state: st, title: slug, task: task });
+const hbr = B.viewHoy(Object.assign({}, data, { works: data.works.map(w => w.slug === 'demo' ? Object.assign({}, w, { records: [
+  brf('2030-01-20', 'done', '3.1', 'brief-a'),
+  brf('2030-01-20', 'done', '3.2', 'brief-b'), brf('2030-01-31', 'done', '3.2', 'moved'),
+  brf('2030-01-20', 'done', '3.3', 'brief-c'), brf('2030-01-25', 'done', '3.3', 'first-result'), brf('2030-01-28', 'done', '3.3', 'brief-c2')] }) : w) }), today);
+check('briefs: only a .done brief goes to delegated, with the days since it', hbr.delegado.map(x => x.task.id + ':' + x.since).join() === '3.1:12,3.3:4' && hbr.resultados.map(x => x.task.id).join() === '3.2', [hbr.delegado.map(x => [x.task.id, x.since]), hbr.resultados.map(x => x.task.id)]);
 // others
 check('waiting: by team with counts, executor included', JSON.stringify(hoy.esperando.map(g => g.who + ':' + g.items.length)) === JSON.stringify(['executor:3', 'bob:2', 'carol:1']), hoy.esperando.map(g => g.who));
 check('dropped tasks never show up', !JSON.stringify([hoy.fechas, hoy.resultados, hoy.delegado, hoy.esperando, P.active].map(l => JSON.stringify(l, (k, v) => k === 'work' ? undefined : v))).match(/5\.[12]/));

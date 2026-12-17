@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Fixed
+
+- Board: a brief (a record whose slug is `brief` or starts with `brief-`, done or WIP) is no longer counted as the executor's result. A delegated task goes to "Result to review" only with a done record that is not a brief and is dated on or after the last brief; otherwise it stays in "Delegated, no answer", counting the days from the last brief.
+
 ## [0.4.0] - 2026-12-16
 
 This release adds the local read-only board (`bin/board`): a static page with the state of your works, a posture summary per machine, and the guard blocks of the last 30 days. It also adds `bin/doctor --security --json` and a fix to `credential-guard` for a tilde inside quotes.
