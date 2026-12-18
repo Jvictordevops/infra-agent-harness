@@ -294,7 +294,7 @@ tr.detail ul { padding-left: 16px; }
 .hero .metas { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink2); }
 .hero .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .backlink { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none; margin-bottom: 12px; }
-.minikpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.minikpis { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
 .h3 { font-size: 16px; font-weight: 600; margin: 24px 0 12px; display: flex; gap: 8px; align-items: center; }
 .objs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .obj { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; transition: border-color 120ms; }
@@ -335,13 +335,15 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 .kline .kt b { font-size: 20px; font-weight: 600; margin-right: 4px; }
 .kline .ks { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
 .kline .ks.bad { color: var(--crit-ink); font-weight: 600; }
-.sit { font-size: 15px; font-weight: 600; margin: 16px 0 2px; display: flex; align-items: center; gap: 8px; }
-.pc-next { padding-left: 26px; font-size: 14px; overflow-wrap: anywhere; } .pc-next > * { margin-right: 8px; vertical-align: baseline; }
+.sit { font-size: 15px; font-weight: 600; margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
+.sit:first-child { margin-top: 8px; }
+.pc-next { display: flex; align-items: center; gap: 8px; padding-left: 26px; font-size: 14px; min-width: 0; }
+.pc-next > * { flex: none; }
 .pc-next .nl { color: var(--ink2); }
-.pc-next .nbtn { display: inline; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.pc-next .nbtn { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
 .pc-next .nbtn:hover { color: var(--accent); text-decoration: underline; }
-.pc-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 26px; font-size: 12px; color: var(--ink2); }
-.pc-stage .sb { width: 34px; height: 6px; border-radius: 3px; background: var(--neutral-bg); overflow: hidden; flex: none; }
+.pc-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; padding-left: 26px; font-size: 12px; color: var(--ink2); }
+.pc-stage .sb { width: 40px; height: 7px; border-radius: 3px; background: var(--neutral-bg); overflow: hidden; flex: none; }
 .pc-stage .sb span { display: block; height: 100%; background: var(--good); }
 .pc-stage .sb.now { outline: 1.5px solid var(--accent); outline-offset: 1px; } .pc-stage .sb.now span { background: var(--accent); }
 .pc-stage .ahora { margin-left: 8px; overflow-wrap: anywhere; }
@@ -351,7 +353,11 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 .pc-over p { font-size: 14px; }
 .diagbtn { border: 1px solid var(--hair); border-radius: 8px; background: #fff; padding: 4px; cursor: zoom-in; display: block; max-width: 100%; }
 .diagbtn img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
-.ostage { padding: 10px 20px 2px; } .ostage .ohead { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.ostage { padding: 10px 20px 2px; }
+.pcard .ohead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding-bottom: 4px; }
+.wdate { font-weight: 400; text-transform: none; color: var(--ink2); }
+.donecard { margin-top: 8px; }
+.donecard .donefold { padding: 0; }
 .donefold { padding: 4px 20px 8px; font-size: 13px; color: var(--ink2); } .donefold summary { cursor: pointer; } .donefold ul { padding-left: 18px; margin-top: 4px; }
 .tgl { width: 24px; height: 24px; flex: none; border: 0; border-radius: 6px; background: none; color: var(--ink2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .tgl:hover { background: var(--row-hover); color: var(--accent); }
@@ -364,10 +370,11 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 .doc-body { padding: 4px 14px 12px; max-height: 360px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .doc-body pre { white-space: pre-wrap; background: var(--neutral-bg); padding: 8px; border-radius: 6px; font-family: var(--mono); font-size: 12px; margin: 0; overflow: auto; }
 .doc-body .doc-h { font-weight: 600; }
-.wt { border-top: 1px solid var(--hair); }
-.wt > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 7px 0; font-size: 13px; }
+.list > li.wli { display: block; padding: 0; }
+.list > li.wli:first-child { padding: 0; }
+.wt > summary { padding: 10px 0; list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; }
 .wt > summary::-webkit-details-marker { display: none; }
-.wt .wwho { font-weight: 600; } .wt .wname { min-width: 0; overflow-wrap: anywhere; } .wt .wage { margin-left: auto; }
+.wt .wwho { font-weight: 600; } .wt .wname { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; } .wt .wage { margin-left: auto; }
 .wt-body { padding: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
 dialog#dlg { max-width: 94vw; max-height: 94vh; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); color: var(--ink); }
 dialog#dlg::backdrop { background: rgba(0, 0, 0, .5); }
@@ -439,7 +446,7 @@ var Board = (function () {
       needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
       x_g_need: 'Need something from you', x_g_wait: 'Waiting for others', x_g_run: 'Running, nothing pending from you',
-      x_mine: 'Yours: {n}|Yours: {n}', x_news: '{n} new record|{n} new records', x_next: 'Next', x_now: 'Now', x_tasks_of: '{d} of {t} tasks',
+      x_mine: 'Yours: {n}|Yours: {n}', x_news: '{n} new record|{n} new records', x_next: 'Next', x_now: 'Now', x_tasks_of: '{d} of {t} tasks', x_plan_now: 'of the current plan', x_old: 'Date of this note',
       x_what: 'What it is', x_where: 'Where we are', x_why: 'Why', x_steps: 'Steps', x_done_when: 'Done when', x_unexplained: 'Not explained yet',
       x_brief: 'Brief', x_result: 'Latest result', x_after: 'After', x_after_t: 'Comes after {ids}', x_blocked: 'Blocked',
       x_show: 'Show details', x_hide: 'Hide details', x_doc_cut: 'Long document: showing the first {n} of {m} characters.',
@@ -531,7 +538,7 @@ var Board = (function () {
       needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
       x_g_need: 'Necesitan algo de ti', x_g_wait: 'Esperando a otros', x_g_run: 'En marcha, sin nada pendiente de ti',
-      x_mine: 'Te toca {n}|Te tocan {n}', x_news: '{n} novedad|{n} novedades', x_next: 'Siguiente', x_now: 'Ahora', x_tasks_of: '{d} de {t} tareas',
+      x_mine: 'Te toca {n}|Te tocan {n}', x_news: '{n} novedad|{n} novedades', x_next: 'Siguiente', x_now: 'Ahora', x_tasks_of: '{d} de {t} tareas', x_plan_now: 'del plan vigente', x_old: 'Fecha de esta nota',
       x_what: 'Qué es', x_where: 'Dónde estamos', x_why: 'Para qué', x_steps: 'Pasos', x_done_when: 'Hecha cuando', x_unexplained: 'Sin explicar todavía',
       x_brief: 'Brief', x_result: 'Último resultado', x_after: 'Después', x_after_t: 'Va después de {ids}', x_blocked: 'Bloqueada',
       x_show: 'Ver el detalle', x_hide: 'Ocultar el detalle', x_doc_cut: 'Documento largo: se enseñan los primeros {n} de {m} caracteres.',
@@ -794,19 +801,39 @@ var Board = (function () {
     var n = w.summary && w.summary.next;
     if (!n || !n.text) return null;
     var it = n.id ? items.filter(function (x) { return x.task.id === String(n.id); })[0] : null;
-    return { id: n.id || null, text: it ? it.task.name : stripMd(n.text), item: it || null, who: it ? (it.who || null) : null, mine: !!(it && it.mine), size: it && it.needs ? it.needs.size : null };
+    return { id: n.id || null, text: it ? it.task.name : stripMd(n.text), item: it || null, who: it ? (it.who || null) : null, mine: !!(it && it.mine), size: it && it.needs ? it.needs.size : null, obj: n.id ? topObj(w, n.id) : null };
+  }
+  // done, open and total per top-level objective with the names of the done tasks: the data count (every revision for the done
+  // ones) when it is there, else the current revision
+  function objProgress(w, tasks) {
+    var out = {};
+    if (w.progress && Array.isArray(w.progress.objectives)) {
+      w.progress.objectives.forEach(function (o) { out[o.id] = { done: o.done, open: o.open, total: o.total, doneTasks: o.done_tasks || [] }; });
+      return out;
+    }
+    tasks.forEach(function (t) {
+      if (!t.objective) return;
+      var o = out[t.objective] || (out[t.objective] = { done: 0, open: 0, total: 0, doneTasks: [] });
+      o.total++;
+      if (t.state === 'done') { o.done++; o.doneTasks.push({ id: t.id, name: t.name }); } else o.open++;
+    });
+    return out;
   }
   // one stage per top-level objective: tasks done and total, and which one is the current one (the first not finished)
   function stagesOf(w, tasks) {
-    var out = [], now = false;
+    var out = [], now = false, op = objProgress(w, tasks);
     (w.objectives || []).forEach(function (o) {
       if (o.id.indexOf('.') >= 0) return;
-      var ts = tasks.filter(function (t) { return t.objective === o.id; }), d = ts.filter(function (t) { return t.state === 'done'; }).length;
-      var st = ts.length && d === ts.length ? 'done' : 'later';
-      if (st !== 'done' && ts.length && !now) { st = 'now'; now = true; }
-      out.push({ id: o.id, name: o.name, done: d, open: ts.length - d, total: ts.length, pct: ts.length ? Math.round(100 * d / ts.length) : 0, state: st });
+      var p = op[o.id] || { done: 0, open: 0, total: 0 };
+      var st = p.total && p.done === p.total ? 'done' : 'later';
+      if (st !== 'done' && p.total && !now) { st = 'now'; now = true; }
+      out.push({ id: o.id, name: o.name, done: p.done, open: p.open, total: p.total, pct: p.total ? Math.round(100 * p.done / p.total) : 0, state: st });
     });
     return out;
+  }
+  function topObj(w, id) {
+    var top = String(id || '').split('.')[0], o = (w.objectives || []).filter(function (x) { return x.id === top; })[0];
+    return o ? { id: top, name: o.name } : null;
   }
   // an embedded image is shown only when it is a base64 png, jpeg or svg
   function safeImg(src) { return typeof src === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+\/=]+$/.test(src) ? src : null; }
@@ -914,8 +941,8 @@ var Board = (function () {
         items: items, groups: groupItems(w, items, lang), allCount: items.length,
         doing: doing, done: done, total: total, pct: total ? Math.round(100 * done / total) : 0,
         waits: waitN, mineN: mineN, group: mineN ? 'need' : waitN ? 'wait' : 'run',
-        next: nextOf(w, items, owner), stages: stagesOf(w, all), doneTasks: doneTasks,
-        what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
+        next: nextOf(w, items, owner), stages: stagesOf(w, all), objP: objProgress(w, all), doneTasks: doneTasks, planNow: !!(w.progress && w.progress.source === 'current'),
+        what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
         nearest: near, nextDue: near ? near.due : null, dueSoon: soon, defaultOpen: doing > 0 || soon,
         lastChange: w.last_change || null, idle: w.days_idle === undefined ? null : w.days_idle, nextSteps: realItems(w.next_steps),
         narrowed: false, forceOpen: false
@@ -949,7 +976,8 @@ var Board = (function () {
         c = Object.assign({}, c, { forceOpen: true });
         if (!showAll[c.path]) { c.narrowed = true; c.items = qs; c.groups = groupItems(c.work, qs, lang); }
       }
-      if (f.kf) {   // the counters of Hoy filter: tasks in progress, tasks with a date in the next 7 days
+      if (f.kf) {   // the counters of Hoy filter (open projects only, as they count): tasks in progress, tasks with a date in the next 7 days
+        if (c.paused) return;
         var ks = c.items.filter(function (it) { return f.kf === 'doing' ? it.task.state === 'doing' : !!(it.date && it.due && it.due.delta <= 7); });
         if (!ks.length) return;
         c = Object.assign({}, c, { forceOpen: true });
@@ -1158,11 +1186,20 @@ var Board = (function () {
     });
     var open = tasks.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); });
     var groups = groupItems(w, open.map(function (t) { return taskItem(w, t, today, lang, owner); }), lang);
+    var objP = objProgress(w, tasks);
+    objectives.forEach(function (o) { var p = objP[o.id]; if (!o.sub && p) { o.done = p.done; o.total = p.total; o.pct = p.total ? Math.round(100 * p.done / p.total) : 0; } });
+    (w.objectives || []).forEach(function (o) {   // an objective with nothing open (finished) is listed too, with what is done
+      if (o.id.indexOf('.') >= 0 || groups.some(function (g) { return g.objective === o.id; }) || !objP[o.id] || !objP[o.id].total) return;
+      groups.push({ objective: o.id, name: o.name, tasks: [], items: [] });
+    });
+    groups.sort(function (a, b) { return a.objective === '' ? 1 : b.objective === '' ? -1 : cmpId(a.objective, b.objective); });
+    groups.forEach(function (g) { g.prog = objP[g.objective] || null; });
     var records = (w.records || []).slice().sort(function (a, b) { return cmpStr(b.date || '', a.date || '') || cmpStr(b.file, a.file); });
     var done = tasks.filter(function (t) { return t.state === 'done'; }).length, totalT = tasks.length;
     if (w.progress && typeof w.progress.total === 'number') { done = w.progress.done; totalT = w.progress.total; }
     return {
-      what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
+      what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
+      planNow: !!(w.progress && w.progress.source === 'current'),
       lang: lang, work: w, name: workName(w), slot: ctxSlot(data, w.context), objectives: objectives, inProgress: realItems(w.in_progress), open: groups, openCount: open.length,
       stats: { pct: totalT ? Math.round(100 * done / totalT) : 0, done: done, total: totalT, open: open.length, doing: open.filter(function (t) { return t.state === 'doing'; }).length, records: records.length },
       records: records, lessons: w.lessons || 0, phrase: phrase(lang, 'resume', w), readmePath: w.path + '/README.md'
@@ -1534,15 +1571,14 @@ var Board = (function () {
     if (!d || !safeImg(d.src)) return null;
     return el('button', { type: 'button', class: 'diagbtn', title: s.x_enlarge, 'aria-label': s.x_enlarge, onclick: function () { openDiagram(d); } }, [el('img', { src: d.src, alt: s.x_diagram })]);
   }
-  function overview(what, where, diagram, goal) {
+  function overview(what, where, diagram, goal, whereDate) {
     var s = T(lang), left = [], w0 = what || (goal ? stripMd(goal).slice(0, 400) : '');
     if (w0) left.push(el('h4', null, [s.x_what]), el('p', null, md(w0)));
-    if (where) left.push(el('h4', null, [s.x_where]), el('p', null, md(where)));
+    if (where) left.push(el('h4', null, [s.x_where, whereDate ? el('span', { class: 'wdate', title: s.x_old }, [' · ' + friendly(whereDate, today, lang, 'past').text]) : null]), el('p', null, md(where)));
     var diag = diagramBtn(diagram);
     if (!left.length && !diag) return null;
     return el('div', { class: 'pc-over' }, [el('div', null, left), diag]);
   }
-
   // one project card: a <details> whose summary says everything at a glance; the body has the open tasks by objective
   function projTaskRow(it) {
     var s = T(lang), t = it.task, mark = null, u = unfold(it);
@@ -1575,18 +1611,27 @@ var Board = (function () {
     }
     return el('div', { class: 'pc-next' }, kids);
   }
+  function doneFold(list) {
+    var s = T(lang);
+    return el('details', { class: 'donefold' }, [el('summary', null, [fill(s.x_see_done, { n: list.length })]),
+      el('ul', null, list.map(function (t) { return el('li', null, [pill(t.id, 'plain'), ' '].concat(md(t.name))); }))]);
+  }
+  function ofTxt(d, t, planNow) { return fill(T(lang).x_tasks_of, { d: d, t: t }) + (planNow ? ' ' + T(lang).x_plan_now : ''); }
+  // stages (240 px in all) and, beside them, the objective of the next step and how many tasks are done
   function stageLine(c) {
-    var s = T(lang), kids = [];
-    if (c.stages.length) {
+    var s = T(lang), kids = [], n = c.stages.length;
+    if (n) {
+      var wd = Math.max(14, Math.floor((240 - 4 * (n - 1)) / n));
       c.stages.forEach(function (st) {
-        kids.push(el('span', { class: 'sb' + (st.state === 'now' ? ' now' : ''), role: 'img', title: fill(s.x_stage, { id: st.id, name: stripMd(st.name), d: st.done, t: st.total }), 'aria-label': fill(s.x_stage, { id: st.id, name: stripMd(st.name), d: st.done, t: st.total }) }, [el('span', { style: 'width:' + st.pct + '%' })]));
+        var tt = fill(s.x_stage, { id: st.id, name: stripMd(st.name), d: st.done, t: st.total });
+        kids.push(el('span', { class: 'sb' + (st.state === 'now' ? ' now' : ''), role: 'img', title: tt, 'aria-label': tt, style: 'width:' + wd + 'px' }, [el('span', { style: 'width:' + st.pct + '%' })]));
       });
     } else if (c.total) {
       kids.push(el('span', { class: 'progress thin', role: 'img', 'aria-label': c.pct + '%' }, [el('span', { style: 'width:' + c.pct + '%' })]));
     }
-    var wh = c.where ? stripMd(c.where).replace(/^[-*]\s+/, '') : '';
-    var txt = wh + (c.total ? (wh ? ' · ' : '') + fill(s.x_tasks_of, { d: c.done, t: c.total }) : '');
-    if (txt) kids.push(el('span', { class: 'ahora' }, [(wh ? s.x_now + ': ' : ''), txt]));
+    var obj = c.next && c.next.obj ? stripMd(c.next.obj.name) : '';
+    var txt = (obj ? s.x_now + ': ' + obj : '') + (c.total ? (obj ? ' · ' : '') + ofTxt(c.done, c.total, c.planNow) : '');
+    if (txt) kids.push(el('span', { class: 'ahora' }, [txt]));
     return kids.length ? el('div', { class: 'pc-stage' }, kids) : null;
   }
   function projCard(c, onUnfilter) {
@@ -1614,20 +1659,21 @@ var Board = (function () {
       var un = el('button', { type: 'button', class: 'linkbtn', onclick: onUnfilter }, [fill(s.show_all_tasks, { n: c.allCount })]);
       body.push(el('div', { class: 'pc-narrow small muted' }, [cnt(lang, 'r_tasks', c.items.length) + ' · ', un]));
     } else {
-      var ov = overview(c.what, c.where, c.diagram, w.goal);
+      var ov = overview(c.what, c.where, c.diagram, w.goal, c.whereDate);
       if (ov) body.push(ov);
     }
     function groupBlock(g, st) {
-      var doneL = !c.narrowed && st ? c.doneTasks.filter(function (t) { return t.objective === st.id; }) : [];
-      var head = [];
-      if (g && g.objective) head.push(g.objective + ' · ');
-      head = head.concat(md(g ? g.name : st.name));
-      if (st && st.total) head.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: st.done, o: st.open })]));
-      if (st && st.state === 'done') head.push(chip('good', 'okcircle', s.x_finished));
+      var id = g ? g.objective : st.id, pr = c.objP[id] || null;
+      var doneL = !c.narrowed && pr ? pr.doneTasks : [];
+      var title = [];
+      if (id) title.push(id + ' · ');
+      title = title.concat(md(g ? g.name : st.name));
+      var head = [el('span', { class: 'otitle' }, title)];
+      if (!c.narrowed && pr && pr.total) head.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: pr.done, o: pr.open })]));
+      if (!c.narrowed && pr && pr.total && pr.open === 0) head.push(chip('good', 'okcircle', s.x_finished));
       var kids = [el('div', { class: 'ohead' }, head)];
       if (g) kids.push(el('div', null, g.items.map(projTaskRow)));
-      if (doneL.length) kids.push(el('details', { class: 'donefold' }, [el('summary', null, [fill(s.x_see_done, { n: doneL.length })]),
-        el('ul', null, doneL.map(function (t) { return el('li', null, [pill(t.id, 'plain'), ' '].concat(md(t.name))); }))]));
+      if (doneL.length) kids.push(doneFold(doneL));
       return el('div', { class: g ? 'ogroup' : 'ostage' }, kids);
     }
     if (!c.narrowed && c.stages.length) {
@@ -1707,7 +1753,7 @@ var Board = (function () {
         var nl = needsLi(x); if (nl) body.appendChild(nl);
         taskDetail(x).forEach(function (k) { body.appendChild(k); });
       });
-      return el('li', null, [d]);
+      return el('li', { class: 'wli' }, [d]);
     }));
     return eb;
   }
@@ -1985,10 +2031,10 @@ var Board = (function () {
       el('div', { class: 'metas' }, metas),
       el('div', { class: 'btns' }, [copyBtn(vm.phrase, s.resume, false), copyBtn(vm.readmePath, s.copy_path, false), orderMenu(workOrders(lang, w).slice(1))])
     ]));
-    var ovw = overview(vm.what, vm.where, vm.diagram, '');
+    var ovw = overview(vm.what, vm.where, vm.diagram, '', vm.whereDate);
     if (ovw) out.push(el('section', { class: 'card' }, [ovw]));
     function tile(label, n, sub) { return el('div', { class: 'card kpi static' }, [el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]), el('span', { class: 'sub' }, [sub || ' '])]); }
-    out.push(el('div', { class: 'minikpis' }, [tile(s.progress, st.pct + '%', fill(s.n_of, { d: st.done, t: st.total })), tile(s.open_n, st.open), tile(s.doing_n, st.doing), tile(s.records_n, st.records)]));
+    out.push(el('div', { class: 'minikpis' }, [tile(s.progress, st.pct + '%', ofTxt(st.done, st.total, vm.planNow)), tile(s.open_n, st.open), tile(s.doing_n, st.doing), tile(s.records_n, st.records)]));
     out.push(el('h2', { class: 'h3' }, [s.objectives]));
     if (!vm.objectives.length) out.push(el('div', { class: 'card pad' }, [emptyMsg(s.no_objs, true)]));
     else {
@@ -2010,10 +2056,13 @@ var Board = (function () {
     out.push(el('h2', { class: 'h3' }, [s.open_tasks, el('span', { class: 'count' }, [String(vm.openCount)])]));
     if (!vm.open.length) out.push(el('div', { class: 'card pad' }, [emptyMsg(s.no_open)]));
     vm.open.forEach(function (g) {
-      out.push(el('div', { class: 'objgroup', id: 'obj-' + g.objective }, [
-        el('div', { class: 'oghead' }, [g.objective ? pill(g.objective, 'plain') : null, el('span', null, md(g.name))]),
-        el('div', { class: 'card' }, g.items.map(function (it) { return taskRow(it, { showMine: true, showWait: true }); }))
-      ]));
+      var pr = g.prog, hd = [g.objective ? pill(g.objective, 'plain') : null, el('span', null, md(g.name))];
+      if (pr && pr.total) hd.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: pr.done, o: pr.open })]));
+      if (pr && pr.total && pr.open === 0) hd.push(chip('good', 'okcircle', s.x_finished));
+      var kids = [el('div', { class: 'oghead' }, hd)];
+      if (g.items.length) kids.push(el('div', { class: 'card' }, g.items.map(function (it) { return taskRow(it, { showMine: true, showWait: true }); })));
+      if (pr && pr.doneTasks.length) kids.push(el('div', { class: 'card pad donecard' }, [doneFold(pr.doneTasks)]));
+      out.push(el('div', { class: 'objgroup', id: 'obj-' + g.objective }, kids));
     });
     var recBody = null;
     recBody = (vm.records.length ? el('div', { class: 'card' }, [el('ul', { class: 'timeline' }, vm.records.map(function (r) {
@@ -2229,7 +2278,7 @@ var Board = (function () {
     setInterval(function () { if (document.visibilityState === 'visible' && !typing() && !openMenu) doReload(); }, RELOAD_MS);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !openMenu && Date.now() - loadedAt > RELOAD_MS) doReload(); });
   }
-  logic.boot = boot; logic.docNodes = docNodes; logic.taskDetail = taskDetail;
+  logic.objProgress = objProgress; logic.boot = boot; logic.docNodes = docNodes; logic.taskDetail = taskDetail;
   return logic;
 })();
 if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = Board; } else Board.boot();
