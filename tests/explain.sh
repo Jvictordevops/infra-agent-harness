@@ -21,7 +21,7 @@ R="$TMP/repo"; git init -q "$R"; mkdir -p "$R/contexts/acme"
 (cd "$R" && "$ROOT/bin/new-work" acme prj demo --date 2030-01-02 >/dev/null 2>&1)
 W="$R/work/acme/2030-01-02.demo"
 RF="$W/ROADMAP/2030-01-02.md"
-cw() { (cd "$R" && "$ROOT/bin/check-work" "$@" 2>&1); }
+cw() { (cd "$R" && "$ROOT/bin/check-work" 2>&1); }
 explain_warns() { cw | grep -c 'its explanation lacks'; }
 roadmap() { { printf '# Roadmap\n\n## Carried\n\n'; cat; } > "$RF"; }
 
