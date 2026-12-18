@@ -6,6 +6,11 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- Explained tasks: under a ROADMAP task line, indented, `Why`, `Steps` and `Done when` (`Para qué`, `Pasos`, `Hecha cuando` in `es`; keys `VOC_TASK_WHY`, `VOC_TASK_STEPS`, `VOC_TASK_DONE`). The template, both methods, and the skills `new-project` (tasks are born explained), `load-project` (an old work is explained only when resumed, only the tasks in progress, with a waiting marker or in `Next steps`), `close-task` and `role` know about them. `check-work` warns, never fails, for an open task of that kind that lacks one of the three, and only in a work whose current revision already explains a task. The extra lines do not change what the board, `check-work` and the hooks read from the task line.
+- Method: an optional diagram goes embedded in a record whose slug starts with `diagram-` or `diagrama-`, linked from the README, never inside the README.
+
 ## [0.4.1] - 2026-12-17
 
 0.4.0 was tagged but not published: its macOS tests failed. This release has the same content plus the two fixes below.

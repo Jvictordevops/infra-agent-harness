@@ -61,6 +61,11 @@ VOC_SIZE_MINUTES="minutes"
 VOC_SIZE_SESSION="one session"
 VOC_SIZE_DAYS="several days"
 
+# Labels of the indented lines that explain a ROADMAP task: "  - <why>: ...", "  - <steps>: ...", "  - <done>: ..."
+VOC_TASK_WHY="Why"
+VOC_TASK_STEPS="Steps"
+VOC_TASK_DONE="Done when"
+
 # README objectives table
 VOC_OBJECTIVE="Objective"
 VOC_DONE_WHEN="Done when"
