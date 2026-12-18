@@ -570,7 +570,7 @@ check "diagram: a record that is not a diagram is ignored" '[ "$(RWK rich ".diag
 check "diagram: none -> null" '[ "$(RWK plain ".diagram|tostring")" = null ]'
 check "diagram: README image when no diagram record, only png jpeg svg" '[ "$(RWK leg ".diagram|[.file,.src]|join(\" \")")" = "README.md data:image/jpeg;base64,/9j/4AAQ" ]'
 check "diagram: closed works carry none" '[ "$(RWK fin ".diagram|tostring")" = null ]'
-check "progress: every revision, each id once, the newest wins, dropped out" '[ "$(RWK rich ".progress|[.done,.open,.total,.source]|join(\",\")")" = "2,5,7,all" ]'
+check "progress: a done task counts from any revision, an open one only in the current, dropped out" '[ "$(RWK rich ".progress|[.done,.open,.total,.source]|join(\",\")")" = "2,4,6,all" ]'
 check "progress: numbering legacy keeps the current revision" '[ "$(RWK leg ".progress|[.done,.open,.total,.source]|join(\",\")")" = "0,1,1,current" ]'
 check "progress: renumbered ids keep the current revision" '[ "$(RWK ren ".progress|[.done,.open,.total,.source]|join(\",\")")" = "1,1,2,current" ]'
 check "progress: no ROADMAP -> null" '[ "$(RWK fin ".progress.total")" = 1 ] && [ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -r ".works[]|select(.slug==\"bare\")|.progress|tostring")" = null ]'
@@ -580,5 +580,40 @@ check "blocked: the section of the task" '[ "$(RT 2.2 ".section")" = Blocked ]'
 check "summary: first sentence of Goal and Status, first next step with its id" '[ "$(RWK rich ".summary|[.what,.where,.next.id,.next.text]|join(\"|\")")" = "The mail of the test box reaches the new box.|We are halfway there.|1.2|Two" ]'
 check "summary: no sections -> empty and null" '[ "$(RWK plain ".summary|[.what,.where,.next.id,.next.text]|map(tostring)|join(\"|\")")" = "||null|null" ] && [ "$(RWK ren ".summary.next|tostring")" = null ]'
 check "data: the fields that were there do not change" '[ "$(RT 1.2 "[.id,.state,.section,.objective]|join(\",\")")" = "1.2,doing,Carried,1" ] && [ "$(RWK rich "[.title,.status,.records[0].file]|join(\"|\")")" = "Rich work|active|RECORD/2030-01-02.diagram-old.done.md" ]'
+
+# --- review fixes: progress by objective, where we are, next
+R7="$TMP/rev"; git init -q "$R7"; mkdir -p "$R7/contexts/acme"; printf 'owner=alice\n' > "$R7/.harness.conf"
+mkw() {   # slug, Status text, Next steps text, roadmap text
+  (cd "$R7" && "$ROOT/bin/new-work" acme prj "$1" --date 2030-01-01 >/dev/null 2>&1)
+  printf -- '---\nstatus: active\n---\n# %s\n\n## Status\n\n%b\n\n## Next steps\n\n%b\n' "$1" "$2" "$3" > "$R7/work/acme/2030-01-01.$1/README.md"
+  printf '# Roadmap\n\n%b\n' "$4" > "$R7/work/acme/2030-01-01.$1/ROADMAP/2030-01-01.md"
+}
+mkw dated '- Session 2030-01-05: first thing done. More text.\n- Session 2030-01-09: later thing done.\n- Session 2030-01-09: same day, later in the list.' '- Nothing' '## Carried\n\n- **1.1** A'
+mkw plainfirst 'Plain first block. Then more.\n\nSession 2030-02-01: newer.' '- Nothing' '## Carried\n\n- **1.1** A'
+mkw datedfirst '2030-01-05: **old** thing.\n\n- Later 2030-01-02 thing.' '- Nothing' '## Carried\n\n- **1.1** A'
+mkw nxa 'ok.' '- **1.2** Two\n- **1.1** One' '## Carried\n\n- **1.1** One ⇢ alice\n- **1.2** Two ⇢ bob'
+mkw nxb 'ok.' '- Some free text' '## Carried\n\n- **1.1** One ⇢ alice · needs: wait for 1.3 (one session)\n- **1.2** Two ⇢ alice\n- **1.3** Three ⇢ bob'
+mkw nxc 'ok.' '- Some free text' '## Carried\n\n- **1.1** One ⇢ bob\n- **1.2** [~] Two ⇢ bob'
+mkw nxd 'ok.' '- Some free text\n- **1.2** Two' '## Carried\n\n- **1.1** One ⇢ bob\n- **1.2** Two ⇢ bob'
+mkw nxe 'ok.' '- Some free text' '## Carried\n\n- **1.1** One ⇢ bob'
+mkw nxf 'ok.' '- Some free text' '## Carried\n\n- **1.1** One ⇢ alice\n- **1.2** [~] Two ⇢ alice'
+mkw nxg 'ok.' '- Some free text' '## Blocked\n\n- **1.1** One ⇢ alice\n\n## Carried\n\n- **1.2** [~] Two ⇢ bob\n- **1.3** Three'
+mkw nxh 'ok.' '- **1.1** Done one' '## Carried\n\n- ~~**1.1** Done one~~\n- **1.2** Two ⇢ alice'
+RV() { (cd "$R7" && IAH_TODAY=2030-02-01 "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r ".works[]|select(.slug==\"$1\")|$2"; }
+NX() { RV "$1" '.summary.next|if . == null then "none" else .id + ":" + .text end'; }
+check "objectives: done, open, total and the done names per objective, same rule as the total" '[ "$(RWK rich ".progress.objectives|map([.id,.done,.open,.total]|join(\",\"))|join(\";\")")" = "1,2,2,4;2,0,2,2" ] && [ "$(RWK rich ".progress.objectives[0].done_tasks|map(.id+\"=\"+.name)|join(\";\")")" = "1.1=One;1.4=Four" ]'
+check "objectives: a done task that left the current revision still counts and is named" '[ "$(RWK leg ".progress.objectives[0]|[.done,.open,.total]|join(\",\")")" = "0,1,1" ]'
+check "where: the latest dated block, the first on a tie, without bullet and dated label" '[ "$(RV dated ".summary|[.where,.where_date]|join(\"|\")")" = "later thing done.|2030-01-09" ]'
+check "where: a first block without date stays, even when a later one has a date" '[ "$(RV plainfirst ".summary|[.where,(.where_date|tostring)]|join(\"|\")")" = "Plain first block.|null" ]'
+check "where: a dated first block only gives way to a later date" '[ "$(RV datedfirst ".summary|[.where,.where_date]|join(\"|\")")" = "**old** thing.|2030-01-05" ]'
+check "where: the field that was there (status_text) does not change" '[ "$(RV dated ".status_text|startswith(\"- Session 2030-01-05\")")" = true ] && [ "$(RV plainfirst ".status_text")" = "Session 2030-02-01: newer." ]'
+check "next: the task the first Next steps item starts with" '[ "$(NX nxa)" = "1.2:Two" ]'
+check "next: free text -> the first of the owner, not after another one" '[ "$(NX nxb)" = "1.2:Two" ]'
+check "next: free text -> the first in progress when none is the owner" '[ "$(NX nxc)" = "1.2:Two" ]'
+check "next: free text -> the first Next steps item that starts with an open task id" '[ "$(NX nxd)" = "1.2:Two" ]'
+check "next: nothing to point at -> null" '[ "$(NX nxe)" = none ]'
+check "next: the owner in progress comes before the first of theirs" '[ "$(NX nxf)" = "1.2:Two" ]'
+check "next: a Blocked task of the owner is skipped" '[ "$(NX nxg)" = "1.2:Two" ]'
+check "next: an id that is not open does not count" '[ "$(NX nxh)" = "1.2:Two" ]'
 
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi
