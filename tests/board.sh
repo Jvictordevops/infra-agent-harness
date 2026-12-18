@@ -444,4 +444,141 @@ check "posture: counts and issues kept, nothing else" '[ "$(PS ".posture[0]|[.do
 check "posture: no directory, empty list" '[ "$(cd "$R5" && XDG_STATE_HOME="$TMP/nowhere" "$ROOT/bin/board" --json --no-check | jq -c ".posture")" = "[]" ]'
 check "posture: the files are only read" '[ "$(ls "$PD" | wc -l | tr -d " ")" = 4 ]'
 
+# ---- explanations, briefs, diagrams, real progress, dependencies, summary ---------------------------------
+R6="$TMP/rich"; git init -q "$R6"; mkdir -p "$R6/contexts/acme"; printf 'owner=alice\n' > "$R6/.harness.conf"
+(cd "$R6" && "$ROOT/bin/new-work" acme prj rich --date 2030-01-01 >/dev/null 2>&1 && "$ROOT/bin/new-work" acme prj plain --date 2030-01-01 >/dev/null 2>&1 \
+  && "$ROOT/bin/new-work" acme prj leg --date 2030-01-01 >/dev/null 2>&1 && "$ROOT/bin/new-work" acme prj ren --date 2030-01-01 >/dev/null 2>&1 \
+  && "$ROOT/bin/new-work" acme prj fin --date 2030-01-01 >/dev/null 2>&1)
+RW="$R6/work/acme/2030-01-01.rich"
+cat > "$RW/README.md" <<'RD'
+---
+id: 2030-01-01.rich
+type: prj
+company: acme
+status: active
+updated: 2030-01-20
+---
+# Rich work
+
+## Goal
+
+The mail of the test box reaches the new box. Then we close the old one.
+
+## Objectives
+
+| Id | Objective | Done when |
+|---|---|---|
+| **1** | Base | **1.1** One |
+| **2** | More | **2.1** New task |
+
+## Status
+
+We are halfway there. The rest waits for the answer.
+
+## In progress
+
+- **1.2** Two
+
+## Next steps
+
+- **1.2** Two
+- **2.1** New task
+RD
+printf '# Roadmap\n\n## Carried\n\n- **1.1** One\n- **1.2** Two\n- **1.3** Three, only in the old revision\n- **1.4** Four\n- **1.5** Five\n\n## Dropped\n\n- ~~**1.5** Five~~ — not needed\n' > "$RW/ROADMAP/2030-01-01.md"
+cat > "$RW/ROADMAP/2030-01-10.md" <<'RM'
+# Roadmap
+
+## What landed since 2030-01-01
+
+- **9.1** A line of the landed list that is not a task of this revision
+
+## Carried
+
+- ~~**1.1** One~~ → [r](../RECORD/2030-01-05.one.done.md)
+- **1.2** [~] Two. ⇢ bob · needs: the answer (minutes)
+  - Why: so that the mail reaches the new box.
+  - Steps:
+    1. Tell the backend team.
+    2. Run `bash scripts/switch.sh status`
+       and read the last line.
+  - Done when: the test mail shows up in the box.
+- ~~**1.4** Four~~ → [r](../RECORD/2030-01-06.four.done.md)
+- **1.6** No explanation here.
+
+## New
+
+- **2.1** [~] New task. · needs: wait for 1.2 and 9.9, and not for 1.1 (one session)
+  - Why: one.
+  - Steps: do it.
+  - Done when: done.
+
+## Blocked
+
+- **2.2** Blocked one, after 1.2. ⇢ carol
+
+## Dropped
+
+- ~~**1.5** Five~~ — not needed
+RM
+printf '# Brief one\n\n**Task:** 1.2 Two\n\nold brief\n' > "$RW/RECORD/2030-01-07.brief-old.done.md"
+printf '# Brief two\n\n**Task:** 1.2 Two\n\nnew brief, with `code` and <b>html</b>\n' > "$RW/RECORD/2030-01-08.brief.done.md"
+printf '# A decision\n\n**Task:** 1.2 Two\n\nolder result\n' > "$RW/RECORD/2030-01-09.decision-x.done.md"
+printf '# Result\n\n**Task:** 1.2 Two\n\nlast result\n' > "$RW/RECORD/2030-01-12.result.done.md"
+printf '# Brief for a done task\n\n**Task:** 1.1 One\n\nx\n' > "$RW/RECORD/2030-01-03.brief-one.done.md"
+{ printf '# Long brief\n\n**Task:** 2.1 New task\n\n'; i=0; while [ "$i" -lt 400 ]; do printf 'line %03d of a very long brief with some words to fill it up\n' "$i"; i=$((i + 1)); done; } > "$RW/RECORD/2030-01-11.brief-long.done.md"
+printf '# Old diagram\n\n![d][d]\n\n[d]: data:image/png;base64,AAAA\n' > "$RW/RECORD/2030-01-02.diagram-old.done.md"
+printf '# Diagram\n\n![d](data:image/svg+xml;base64,PHN2Zy8+) and more\n' > "$RW/RECORD/2030-01-04.diagram-flow.done.md"
+printf '# Not a diagram\n\n[d]: data:image/png;base64,ZZZZ\n' > "$RW/RECORD/2030-01-15.other.done.md"
+cat > "$R6/work/acme/2030-01-01.plain/ROADMAP/2030-01-01.md" <<'RM'
+# Roadmap
+
+## Carried
+
+- **1.1** TODO plain
+- **1.2** Another. ⇢ bob
+RM
+printf -- '---\nstatus: active\n---\n# Plain\n\n## Next steps\n\n- Nothing\n' > "$R6/work/acme/2030-01-01.plain/README.md"
+rm -f "$R6/work/acme/2030-01-01.plain/RECORD/"*
+printf '# Doc\n\n![x](data:image/jpeg;base64,/9j/4AAQ)\n![y](data:text/html;base64,PHNjcmlwdD4=)\n' > "$R6/work/acme/2030-01-01.leg/README.md.tmp"
+{ printf -- '---\nstatus: active\nnumbering: legacy\n---\n# Legacy\n\n[img]: data:image/jpeg;base64,/9j/4AAQ\n\n## Next steps\n\n- **1.1** x\n'; } > "$R6/work/acme/2030-01-01.leg/README.md"; rm -f "$R6/work/acme/2030-01-01.leg/README.md.tmp"
+printf '# Roadmap\n\n## Carried\n\n- ~~**1.1** x~~\n- **1.2** y\n- **1.3** z\n' > "$R6/work/acme/2030-01-01.leg/ROADMAP/2030-01-01.md"
+printf '# Roadmap\n\n## Carried\n\n- **1.2** y\n' > "$R6/work/acme/2030-01-01.leg/ROADMAP/2030-01-09.md"
+printf -- '---\nstatus: active\n---\n# Renumbered\n' > "$R6/work/acme/2030-01-01.ren/README.md"
+printf '# Roadmap\n\n## Carried\n\n- **1.1** a\n- **1.2** b\n' > "$R6/work/acme/2030-01-01.ren/ROADMAP/2030-01-01.md"
+printf '# Roadmap\n\n## Carried\n\n- ~~**2.1** a~~\n- **2.2** b\n' > "$R6/work/acme/2030-01-01.ren/ROADMAP/2030-01-09.md"
+printf '# Mapping\n\n> **Ids renumbered in:** [m](x.md)\n' > "$R6/work/acme/2030-01-01.ren/RECORD/2030-01-08.old.done.md"
+printf -- '---\nstatus: closed\n---\n# Closed\n\n[d]: data:image/png;base64,AAAA\n' > "$R6/work/acme/2030-01-01.fin/README.md"
+printf '# Roadmap\n\n## Carried\n\n- **1.1** open task\n' > "$R6/work/acme/2030-01-01.fin/ROADMAP/2030-01-01.md"
+printf '# Brief\n\n**Task:** 1.1 open task\n\nx\n' > "$R6/work/acme/2030-01-01.fin/RECORD/2030-01-02.brief.done.md"
+RB() { (cd "$R6" && IAH_TODAY=2030-02-01 "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
+RT() { RB ".works[]|select(.slug==\"rich\")|.roadmap.tasks[]|select(.id==\"$1\")|$2"; }
+RWK() { RB ".works[]|select(.slug==\"$1\")|$2"; }
+check "explain: why, steps and done of a task" '[ "$(RT 1.2 ".explain.why")" = "so that the mail reaches the new box." ] && [ "$(RT 1.2 ".explain.done")" = "the test mail shows up in the box." ]'
+check "explain: a numbered list is a list of steps, a continuation joins the step" '[ "$(RT 1.2 ".explain.steps|length")" = 2 ] && [ "$(RT 1.2 ".explain.steps[1]")" = "Run \`bash scripts/switch.sh status\` and read the last line." ]'
+check "explain: one step on the same line" '[ "$(RT 2.1 ".explain.steps|join(\"|\")")" = "do it." ]'
+check "explain: none -> empty, same shape" '[ "$(RT 1.6 ".explain|[.why,(.steps|length),.done]|join(\",\")")" = ",0," ] && [ "$(RT 1.1 ".explain.why")" = "" ]'
+check "explain: the task line is the same with the extra lines" '[ "$(RT 1.2 ".name")" = "Two" ] && [ "$(RT 1.2 ".state")" = doing ] && [ "$(RT 1.2 "[.waiting.who,.needs.text]|join(\",\")")" = "bob,the answer" ]'
+check "explain: Spanish labels are read too" '{ ES="$TMP/es-explain"; git init -q "$ES"; mkdir -p "$ES/contexts/acme"; (cd "$ES" && "$ROOT/bin/new-work" acme prj demo --date 2030-01-01 >/dev/null 2>&1); printf "# R\n\n## Carried\n\n- **1.1** T\n  - Para qué: que sí.\n  - Pasos: uno.\n  - Hecha cuando: ya.\n" > "$ES/work/acme/2030-01-01.demo/ROADMAP/2030-01-01.md"; [ "$(cd "$ES" && "$ROOT/bin/board" --json --no-check | jq -r ".works[0].roadmap.tasks[0].explain|[.why,.steps[0],.done]|join(\"|\")")" = "que sí.|uno.|ya." ]; }'
+check "brief: the newest brief of an open task, with its text" '[ "$(RT 1.2 ".brief.file")" = "RECORD/2030-01-08.brief.done.md" ] && [ "$(RT 1.2 ".brief.text|contains(\"new brief, with\")")" = true ] && [ "$(RT 1.2 ".brief.truncated")" = false ]'
+check "result: the newest record that is not a brief" '[ "$(RT 1.2 ".result.file")" = "RECORD/2030-01-12.result.done.md" ] && [ "$(RT 1.2 ".result.text|contains(\"last result\")")" = true ]'
+check "brief: html stays text in the data" '[ "$(RT 1.2 ".brief.text|contains(\"<b>html</b>\")")" = true ]'
+check "brief and result: null without them, and for tasks that are done" '[ "$(RT 1.6 "[.brief,.result]|map(tostring)|join(\",\")")" = "null,null" ] && [ "$(RT 1.1 "[.brief,.result]|map(tostring)|join(\",\")")" = "null,null" ]'
+check "brief: a long one is cut at a whole line and flagged" '[ "$(RT 2.1 ".brief.truncated")" = true ] && [ "$(RT 2.1 ".brief.bytes>8000")" = true ] && [ "$(RT 2.1 ".brief.text|length<=8000")" = true ] && [ "$(RT 2.1 ".brief.text|endswith(\"fill it up\")")" = true ] && [ "$(RB ".doc_limit")" = 8000 ]'
+check "brief: closed works carry none" '[ "$(RWK fin ".roadmap.tasks[0].brief|tostring")" = null ]'
+check "diagram: the newest diagram record, only the image" '[ "$(RWK rich ".diagram.file")" = "RECORD/2030-01-04.diagram-flow.done.md" ] && [ "$(RWK rich ".diagram.src")" = "data:image/svg+xml;base64,PHN2Zy8+" ]'
+check "diagram: a record that is not a diagram is ignored" '[ "$(RWK rich ".diagram.src|contains(\"ZZZZ\")")" = false ]'
+check "diagram: none -> null" '[ "$(RWK plain ".diagram|tostring")" = null ]'
+check "diagram: README image when no diagram record, only png jpeg svg" '[ "$(RWK leg ".diagram|[.file,.src]|join(\" \")")" = "README.md data:image/jpeg;base64,/9j/4AAQ" ]'
+check "diagram: closed works carry none" '[ "$(RWK fin ".diagram|tostring")" = null ]'
+check "progress: every revision, each id once, the newest wins, dropped out" '[ "$(RWK rich ".progress|[.done,.open,.total,.source]|join(\",\")")" = "2,5,7,all" ]'
+check "progress: numbering legacy keeps the current revision" '[ "$(RWK leg ".progress|[.done,.open,.total,.source]|join(\",\")")" = "0,1,1,current" ]'
+check "progress: renumbered ids keep the current revision" '[ "$(RWK ren ".progress|[.done,.open,.total,.source]|join(\",\")")" = "1,1,2,current" ]'
+check "progress: no ROADMAP -> null" '[ "$(RWK fin ".progress.total")" = 1 ] && [ "$(cd "$R" && "$ROOT/bin/board" --json --no-check | jq -r ".works[]|select(.slug==\"bare\")|.progress|tostring")" = null ]'
+check "after: a needs that cites another open task" '[ "$(RT 2.1 ".after|join(\",\")")" = "1.2" ]'
+check "after: not a done task, not an unknown id, nothing by guessing the text" '[ "$(RT 2.1 ".after|index(\"1.1\")|tostring")" = null ] && [ "$(RT 2.2 ".after|length")" = 0 ] && [ "$(RT 1.6 ".after|length")" = 0 ]'
+check "blocked: the section of the task" '[ "$(RT 2.2 ".section")" = Blocked ]'
+check "summary: first sentence of Goal and Status, first next step with its id" '[ "$(RWK rich ".summary|[.what,.where,.next.id,.next.text]|join(\"|\")")" = "The mail of the test box reaches the new box.|We are halfway there.|1.2|Two" ]'
+check "summary: no sections -> empty and null" '[ "$(RWK plain ".summary|[.what,.where,.next.id,.next.text]|map(tostring)|join(\"|\")")" = "||null|null" ] && [ "$(RWK ren ".summary.next|tostring")" = null ]'
+check "data: the fields that were there do not change" '[ "$(RT 1.2 "[.id,.state,.section,.objective]|join(\",\")")" = "1.2,doing,Carried,1" ] && [ "$(RWK rich "[.title,.status,.records[0].file]|join(\"|\")")" = "Rich work|active|RECORD/2030-01-02.diagram-old.done.md" ]'
+
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi
