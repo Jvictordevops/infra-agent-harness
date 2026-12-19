@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+This release makes the board easier to read: projects grouped by what they need, the next step of each one, tasks explained in plain words that unfold in place with their brief and result, and the project diagram.
+
 ### Added
 
 - Board data (`bin/board --json` and the page): per task, its explanation (`explain`), the tasks it comes after (`after`, only from the ids named in its `needs` text) and, for open tasks of active and paused works, its newest brief and newest other record with their text (`brief`, `result`, at most 8000 characters each, cut at a whole line and flagged); per work, the real progress (`progress`: each id once, the newest revision decides, dropped ids out; a done task counts from any revision, an open one only when it is in the current revision; works with `numbering: legacy` or renumbered ids keep the current revision; `progress.objectives` gives the same count per objective with the names of the done tasks), a summary (`summary`: first sentence of Goal; `where` is the first block of Status, or the one with the latest date, with its date apart in `where_date`; `next` is always an open task: the one the first Next steps item names, else the first of the owner, else the first in progress) and the diagram (`diagram`: the newest `diagram-` record, else the README image; only base64 png, jpeg or svg). Fields that were there do not change.
