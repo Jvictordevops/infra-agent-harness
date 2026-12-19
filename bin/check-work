@@ -332,6 +332,49 @@ function badwho(t) {
 }
 AWK_EOF
 
+# Explained tasks: under an open task line, indented lines "  - <Why>:", "  - <Steps>:" and "  - <Done when>:"
+# (labels from the language). Warns for each open task that is in progress ([~]), has a waiting marker or is in
+# README 'Next steps' and lacks one of the three, but only when the revision explains at least one task (a work
+# that was never resumed stays quiet). Variables: nextids, lwhy, lsteps, ldone. Output: W|msg
+read -r -d '' EXPLAIN_AWK <<'AWK_EOF'
+function fin(   miss) {
+  if (cur == "") return
+  if (want) {
+    miss = ""
+    if (!hw) miss = miss (miss == "" ? "" : ", ") lwhy
+    if (!hs) miss = miss (miss == "" ? "" : ", ") lsteps
+    if (!hd) miss = miss (miss == "" ? "" : ", ") ldone
+    if (miss != "") msgs[++nm] = "task " cur " is open and in progress, waiting or in Next steps but its explanation lacks: " miss
+  }
+  cur = ""
+}
+function label(s, l) { return index(s, l ":") == 1 }
+BEGIN { nextids = " " nextids " " }
+/^## / { fin(); h = $0; sub(/[ \t\r]+$/, "", h); sec = substr(h, 4); next }
+/^- / {
+  fin()
+  if ($0 ~ /^- ~~/ || (sec != "Carried" && sec != "New")) next
+  rest = substr($0, 3)
+  if (!match(rest, /^\*\*[^*]+\*\*/)) next
+  id = substr(rest, 3, RLENGTH - 4); after = substr(rest, RLENGTH + 1); sub(/^[ \t]+/, "", after)
+  line = $0; gsub(/`[^`]*`/, "", line)
+  cur = id; hw = hs = hd = 0
+  want = (substr(after, 1, 3) == "[~]" || index(line, "⇢") > 0 || index(nextids, " " id " ") > 0)
+  next
+}
+/^[ \t]+- / {
+  t = $0; sub(/^[ \t]+- /, "", t)
+  if (label(t, lwhy)) { any = 1; hw = 1 }
+  else if (label(t, lsteps)) { any = 1; hs = 1 }
+  else if (label(t, ldone)) { any = 1; hd = 1 }
+  next
+}
+/^[ \t]*$/ { next }
+/^[ \t]/ { next }
+{ fin() }
+END { fin(); if (any) for (i = 1; i <= nm; i++) print "W|" msgs[i] }
+AWK_EOF
+
 # Numbering checks for one work.
 check_numbering() {
   local dir="$1" r="$2"
@@ -381,6 +424,9 @@ check_numbering() {
   while IFS= read -r out; do
     warn "$r/ROADMAP/$latest" "${out#*|}"
   done < <(awk -v needsword="$VOC_NEEDS" -v sz_min="$VOC_SIZE_MINUTES" -v sz_ses="$VOC_SIZE_SESSION" -v sz_day="$VOC_SIZE_DAYS" "$WAITING_AWK" "$rf")
+  while IFS= read -r out; do
+    warn "$r/ROADMAP/$latest" "${out#*|}"
+  done < <(awk -v nextids="$nxt" -v lwhy="$VOC_TASK_WHY" -v lsteps="$VOC_TASK_STEPS" -v ldone="$VOC_TASK_DONE" "$EXPLAIN_AWK" "$rf")
 }
 
 # True when the work is subject to numbering rules: active|paused and not 'numbering: legacy'.

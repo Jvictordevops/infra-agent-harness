@@ -60,6 +60,7 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 - Sections: `What landed since` · `Carried` · `New` · `Blocked` · `Dropped` · `Risks` (optional).
 - Tasks hang from objectives: `1.1`, `1.2`… (and `1.2.1` under a sub-objective, three levels at most). Ids are stable: never reused, never renumbered. Every id has a short name and goes with it in prose: `1.3 (key script)`, never `#3`.
 - One item = one task: `- **1.3** <short name>. <1-2 lines> → [record]`.
+- **Explained:** under the task line, indented: `  - Why:` (one sentence), `  - Steps:` (list) and `  - Done when:` (one sentence), in plain words; written when the work is created, or when an old work is resumed. Details: `method-full.md` §7.2.
 - **States:** open; in progress `- **1.3** [~] …` (mark it, and list it in README `In progress`, *before* starting); done `- ~~**1.3** …~~ → [record]` (struck, never deleted).
 - **Waiting:** ` ⇢ <who>` at the end of an open task line (a person, a team or the executor word), optionally ` ⇢ <who> (YYYY-MM-DD)` with the absolute expected date (never "Monday"); one per line; drop it when the task is done. `owner=<who>` in `.harness.conf` is the name you use in markers.
 - **Pull requests:** when you open a PR for a task, put its full URL `https://github.com/<org>/<repo>/pull/<N>` on that task's line in the ROADMAP; the board lists it under "Open pull requests" until the task is struck (when the PR is merged). `PR #12` without the URL does not count.
