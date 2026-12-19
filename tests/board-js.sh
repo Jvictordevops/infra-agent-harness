@@ -88,7 +88,7 @@ check('projects: order', P.active.map(c => c.work.slug).join() === 'demo,fresh,d
 const dm0 = P.active[0];
 check('projects: open tasks by id, dropped never, closed works never', dm0.items.map(i => i.task.id).join() === '1.2,2.1,2.2,2.3,3.1,3.2,3.3,4.1,4.2,4.3' && !P.active.some(c => c.work.slug === 'shut'));
 check('projects: progress counts done vs done+open, dropped excluded', dm0.done === 1 && dm0.total === 11 && dm0.pct === 9 && P.active[1].total === 0, [dm0.done, dm0.total]);
-check('projects: facts', dm0.doing === 2 && dm0.waits === 6 && dm0.nearest.task.id === '1.2' && dm0.nextDue.delta === -2 && dm0.dueSoon === true && dm0.lastChange === '2030-01-30', [dm0.doing, dm0.waits]);
+check('projects: facts', dm0.doing === 2 && dm0.waits === 3 && dm0.nearest.task.id === '1.2' && dm0.nextDue.delta === -2 && dm0.dueSoon === true && dm0.lastChange === '2030-01-30', [dm0.doing, dm0.waits]);
 check('projects: default open when doing or dated within 7 days or overdue', dm0.defaultOpen === true && P.active[1].defaultOpen === false && P.active[2].defaultOpen === false);
 const farOnly = B.viewProjects(Object.assign({}, data, { works: data.works.map(w => w.slug === 'demo' ? Object.assign({}, w, { roadmap: { tasks: [
   { id: '1.1', name: 'Far', text: '', state: 'open', section: 'New', objective: '1', waiting: { who: 'alice', date: '2030-02-20' } },
@@ -110,14 +110,14 @@ check('task item: owner is "mine" whatever the case, others are not', dI[0].mine
 check('task item: phrase', dI[0].phrase === "let's continue with demo, task 1.2 Inventory", dI[0].phrase);
 // strip and sentence
 const k = hoy.kpi;
-check('tiles: projects, in progress, dates (7 days), alerts', k.proyectos.n === 3 && k.proyectos.paused === 1 && k.curso.n === 2 && k.curso.projects === 1 && k.fechas.n === 3 && k.fechas.total === 4 && k.fechas.nearest === '2030-01-30' && k.fechas.overdue === 1 && k.avisos.n === 8 && k.avisos.incoh === 4 && k.avisos.dormidos === 1 && k.avisos.revisar === 3, k);
-check('summary sentence', B.summaryText(hoy) === '3 open projects · 2 tasks in progress · 3 with a date this week (Wednesday 30) · 6 tasks wait for other teams' && B.headTitle(hoy) === 'Today, Friday 1 February', [B.summaryText(hoy), B.headTitle(hoy)]);
+check('tiles: projects, in progress, dates (7 days), alerts', k.proyectos.n === 3 && k.proyectos.paused === 1 && k.curso.n === 2 && k.curso.projects === 1 && k.fechas.n === 3 && k.fechas.total === 4 && k.fechas.nearest === '2030-01-30' && k.fechas.overdue === 1 && k.avisos.n === 7 && k.avisos.incoh === 4 && k.avisos.dormidos === 1 && k.avisos.revisar === 1 && k.avisos.sinrespuesta === 1 && k.esperando.n === 3, k);
+check('summary sentence', B.summaryText(hoy) === '3 open projects · 2 tasks in progress · 3 with a date this week (Wednesday 30) · 3 tasks wait for other teams' && B.headTitle(hoy) === 'Today, Friday 1 February', [B.summaryText(hoy), B.headTitle(hoy)]);
 check('summary: singular and none', B.summaryText(B.viewHoy(Object.assign({}, data, { works: data.works.filter(w => w.slug === 'fresh') }), today)) === '1 open project · 0 tasks in progress' && B.summaryText(B.viewHoy(Object.assign({}, data, { works: [] }), today)) === 'There are no open projects.');
 check('upcoming dates: all dated open tasks of active works, mine and others', hoy.fechas.map(x => x.task.id).join() === '1.2,2.1,2.2,4.1', hoy.fechas.map(x => x.task.id));
 check('"Nothing" style items count as empty', ['Nothing', 'Nothing.', 'nothing yet.', 'Nada', 'Nada.', 'Nada todavía', 'NINGUNO', '—', '-', '- Nothing.', ''].every(x => B.isNothing(x) || x === '- Nothing.') && !B.isNothing('Nothing to report here') && !B.isNothing('Ninguno de los dos'));
 // executor
 check('results to review: only with a done record', hoy.resultados.length === 1 && hoy.resultados[0].task.id === '3.1' && hoy.resultados[0].phrase === 'you are the architect, review demo');
-check('delegated: WIP brief and none', hoy.delegado.length === 2 && hoy.delegado[0].task.id === '3.2' && hoy.delegado[0].since === 7 && hoy.delegado[1].task.id === '3.3' && hoy.delegado[1].since === null, hoy.delegado.map(x => [x.task.id, x.since]));
+check('delegated: only after 3 days from the last brief, never without a brief date', hoy.delegado.length === 1 && hoy.delegado[0].task.id === '3.2' && hoy.delegado[0].since === 7, hoy.delegado.map(x => [x.task.id, x.since]));
 const brf = (d, st, task, slug) => ({ file: 'RECORD/' + d + '.' + slug + '.' + st + '.md', date: d, slug: slug, state: st, title: slug, task: task });
 const hbr = B.viewHoy(Object.assign({}, data, { works: data.works.map(w => w.slug === 'demo' ? Object.assign({}, w, { records: [
   brf('2030-01-20', 'done', '3.1', 'brief-a'),
@@ -125,7 +125,7 @@ const hbr = B.viewHoy(Object.assign({}, data, { works: data.works.map(w => w.slu
   brf('2030-01-20', 'done', '3.3', 'brief-c'), brf('2030-01-25', 'done', '3.3', 'first-result'), brf('2030-01-28', 'done', '3.3', 'brief-c2')] }) : w) }), today);
 check('briefs: only a .done brief goes to delegated, with the days since it', hbr.delegado.map(x => x.task.id + ':' + x.since).join() === '3.1:12,3.3:4' && hbr.resultados.map(x => x.task.id).join() === '3.2', [hbr.delegado.map(x => [x.task.id, x.since]), hbr.resultados.map(x => x.task.id)]);
 // others
-check('waiting: by team with counts, executor included', JSON.stringify(hoy.esperando.map(g => g.who + ':' + g.items.length)) === JSON.stringify(['executor:3', 'bob:2', 'carol:1']), hoy.esperando.map(g => g.who));
+check('waiting: by team with counts, the executor is an agent of the owner and does not wait', JSON.stringify(hoy.esperando.map(g => g.who + ':' + g.items.length)) === JSON.stringify(['bob:2', 'carol:1']), hoy.esperando.map(g => g.who));
 check('dropped tasks never show up', !JSON.stringify([hoy.fechas, hoy.resultados, hoy.delegado, hoy.esperando, P.active].map(l => JSON.stringify(l, (k, v) => k === 'work' ? undefined : v))).match(/5\.[12]/));
 // dormant
 check('dormant: threshold 15, active only', JSON.stringify(hoy.dormidos.map(x => x.work.slug)) === JSON.stringify(['demo-two']), hoy.dormidos.map(x => x.work.slug));
@@ -134,7 +134,35 @@ check('dormant: threshold comes from data', B.viewHoy(Object.assign({}, data, { 
 // inconsistencies and the merged alerts
 const inc = hoy.incoherencias.map(x => x.level + ':' + (x.work ? x.work.slug : x.message));
 check('inconsistencies: ERROR first, then WARN, then closed with doing', JSON.stringify(inc.slice(0, 3)) === JSON.stringify(['ERROR:error one', 'WARN:warn one', 'WARN:warn two']) && inc.length === 4 && inc[3] === 'WARN:shut', inc);
-check('alerts: one list, inconsistencies then results, delegated, sleeping', hoy.avisos.map(a => a.kind).join() === 'incoh,incoh,incoh,incoh,result,deleg,deleg,dorm', hoy.avisos.map(a => a.kind));
+check('alerts: one list, inconsistencies then results, delegated, sleeping', hoy.avisos.map(a => a.kind).join() === 'incoh,incoh,incoh,incoh,result,deleg,dorm', hoy.avisos.map(a => a.kind));
+// one classification for every count and list of waits: review, mine, agent, others
+const cw = (tasks, recs, owner) => ({ path: 'work/acme/2030-01-09.cw', context: 'acme', id: '2030-01-09.cw', slug: 'cw', date: '2030-01-09', title: 'cw', type: 'prj', status: 'active', tickets: [], goal: '', status_text: '', in_progress: [], next_steps: [],
+  objectives: [{ id: '1', name: 'One' }], roadmap: { tasks: tasks }, records: recs || [], lessons: 0, last_change: '2030-01-30', days_idle: 2 });
+const ct = (id, who, more) => Object.assign({ id: id, name: 'Task ' + id, text: 'Task ' + id, state: 'open', section: 'Carried', objective: '1', waiting: who ? { who: who, date: null, since: null } : null }, more);
+const rc = (d, slug, task, st) => ({ file: 'RECORD/' + d + '.' + slug + '.' + (st || 'done') + '.md', date: d, slug: slug, state: st || 'done', title: slug, task: task });
+const cd = ws => Object.assign({}, data, { works: ws });
+const cardOfW = (w) => B.viewHoy(cd([w]), today).projects.active[0];
+const clsOf = (w, id) => cardOfW(w).items.filter(i => i.task.id === id)[0].cls;
+check('classify: given to the executor with a result to review', clsOf(cw([ct('1.1', 'executor')], [rc('2030-01-20', 'brief', '1.1'), rc('2030-01-25', 'result', '1.1')]), '1.1') === 'review');
+check('classify: given to the owner, free', clsOf(cw([ct('1.1', 'alice')]), '1.1') === 'mine');
+check('classify: given to the executor, no result: an agent has it', clsOf(cw([ct('1.1', 'executor')], [rc('2030-01-30', 'brief', '1.1')]), '1.1') === 'agent');
+check('classify: given to anybody else', clsOf(cw([ct('1.1', 'bob')]), '1.1') === 'others');
+check('classify: the owner task that depends on another or is Blocked is nobody', clsOf(cw([ct('1.1', 'alice', { after: ['1.2'] }), ct('1.2', null)]), '1.1') === null && clsOf(cw([ct('1.1', 'alice', { section: 'Blocked' })]), '1.1') === null);
+check('classify: a result to review is the owner turn even when it depends on another', clsOf(cw([ct('1.1', 'executor', { after: ['1.2'] }), ct('1.2', null)], [rc('2030-01-25', 'result', '1.1')]), '1.1') === 'review');
+const grp = w => cardOfW(w).group;
+check('groups: an executor order without result is running, not waiting for others', grp(cw([ct('1.1', 'executor')], [rc('2030-01-30', 'brief', '1.1')])) === 'run');
+check('groups: a result to review needs the owner, whoever else waits', grp(cw([ct('1.1', 'executor'), ct('1.2', 'bob')], [rc('2030-01-25', 'result', '1.1')])) === 'need');
+check('groups: only others -> waiting for others; an own free task -> needs', grp(cw([ct('1.1', 'bob')])) === 'wait' && grp(cw([ct('1.1', 'bob'), ct('1.2', 'alice')])) === 'need');
+check('groups: the owner task after another does not make the project need the owner', grp(cw([ct('1.1', 'alice', { after: ['1.2'] }), ct('1.2', 'bob')])) === 'wait');
+const cmw = cw([ct('1.1', 'executor'), ct('1.2', 'alice'), ct('1.3', 'bob'), ct('1.4', 'executor')], [rc('2030-01-25', 'result', '1.1'), rc('2030-01-20', 'brief', '1.4')]);
+const cmc = cardOfW(cmw), cmh = B.viewHoy(cd([cmw]), today);
+check('counters: Te tocan, esperan and the lists use the same classes', cmc.mineN === 2 && cmc.waits === 1 && cmh.kpi.esperando.n === 1 && cmh.espFlat.length === 1 && cmh.espFlat[0].task.id === '1.3' && cmh.resultados.length === 1 && cmh.kpi.avisos.revisar === 1, [cmc.mineN, cmc.waits, cmh.kpi.esperando.n]);
+check('next: a result to review comes first when the chosen next is not the owner', (() => { const c = cardOfW(cw([ct('1.1', 'executor'), ct('1.2', 'bob')], [rc('2030-01-25', 'result', '1.1')])); return c.next.id === '1.1' && c.next.text === 'Review the result: Task 1.1' && c.next.mine === true; })());
+check('next: the next of the data stays when it is the owner own', (() => { const c = cardOfW(Object.assign(cw([ct('1.1', 'executor'), ct('1.2', 'alice')], [rc('2030-01-25', 'result', '1.1')]), { summary: { what: '', where: '', next: { id: '1.2', text: 'Task 1.2' } } })); return c.next.id === '1.2' && c.next.text === 'Task 1.2'; })());
+const nrw = (briefDate, more) => B.viewHoy(cd([cw([ct('1.1', 'executor', more)], [rc(briefDate, 'brief', '1.1')])]), today).delegado.length;
+check('alerts: no answer after more than 3 days from the last brief (3 no, 4 yes), none without a brief', nrw('2030-01-29') === 0 && nrw('2030-01-28') === 1 && B.viewHoy(cd([cw([ct('1.1', 'executor')], [])]), today).delegado.length === 0);
+check('alerts: an order after another open task or Blocked does not warn', nrw('2030-01-10', { section: 'Blocked' }) === 0 && B.viewHoy(cd([cw([ct('1.1', 'executor', { after: ['1.2'] }), ct('1.2', null)], [rc('2030-01-10', 'brief', '1.1')])]), today).delegado.length === 0);
+check('alerts: the counter is the list: only results and answered-nothing orders, no answer shown only if any', (() => { const h = B.viewHoy(cd([cmw]), today); return h.avisos.filter(a => a.kind === 'result' || a.kind === 'deleg').length === h.kpi.avisos.revisar + h.kpi.avisos.sinrespuesta && h.kpi.avisos.sinrespuesta === 1 && h.avisos.length === h.kpi.avisos.n; })());
 check('closed work with only "Nothing." in progress is not inconsistent', !hoy.incoherencias.some(x => x.work && x.work.slug === 'calm'));
 check('inconsistency explained with the work title', hoy.incoherencias[0].plain.length > 0 && B.viewHoy(Object.assign({}, data, { check: [{ level: 'WARN', path: 'work/acme/2030-01-02.demo/prompts', message: 'legacy folder (kept)' }] }), today).incoherencias[0].work.title === 'Demo work');
 // needs field: line, size, fallback, filter
@@ -168,7 +196,7 @@ check('search: project fields are title, slug, id, context, goal, tickets', ['de
 const sv = B.viewProjects(data, today, { q: 'vendor' });
 check('search: only a task matches, the project narrows to it and is forced open', sv.active.length === 1 && sv.active[0].narrowed && sv.active[0].forceOpen && sv.active[0].items.map(i => i.task.id).join() === '2.1' && sv.active[0].allCount === 10 && sv.counts.tasks === 1 && sv.active[0].groups.length === 1, sv.active.map(c => c.items.length));
 check('search: show all tasks drops the narrowing', B.viewProjects(data, today, { q: 'vendor', showAll: { 'work/acme/2030-01-02.demo': true } }).active[0].items.length === 10);
-check('search: project match shows all its tasks and is not forced open', (() => { const c = B.viewProjects(data, today, { q: 'demo work' }).active[0]; return c.items.length === 10 && !c.narrowed && !c.forceOpen; })());
+check('search: project match shows all its tasks and is open', (() => { const c = B.viewProjects(data, today, { q: 'demo work' }).active[0]; return c.items.length === 10 && !c.narrowed && c.forceOpen; })());
 const mixed = B.viewProjects(data, today, { q: 'demo inventory' });
 check('search: terms may split between project and task', mixed.active.length === 1 && mixed.active[0].items.map(i => i.task.id).join() === '1.2', mixed.active.map(c => c.items.length));
 check('search: task fields are id, name, text and who', ['2.2', 'sign off', 'bob', 'care'].every(q => B.viewProjects(data, today, { q }).counts.tasks > 0));
@@ -279,6 +307,43 @@ const tpm = (m, o) => Object.assign({ schema: 1, machine: m, generated_at: '2030
 const ttv = B.viewTeams(Object.assign({}, data, { posture: [tpm('host-a', { self: true }), tpm('host-b', { generated_at: '2030-01-29T10:00:00+01:00' }), tpm('host-c', { generated_at: '2030-01-30T10:00:00+01:00' })] }), today);
 check('machines: view model keeps the order, the age and flags old data after 2 days', ttv.map(t => t.machine).join() === 'host-a,host-b,host-c' && ttv[0].self === true && ttv[0].old === false && ttv[1].age === 3 && ttv[1].old === true && ttv[2].age === 2 && ttv[2].old === false, ttv.map(t => [t.machine, t.age, t.old]));
 check('machines: no posture, no cards', B.viewTeams(data, today).length === 0 && B.viewTeams(Object.assign({}, data, { posture: [] }), today).length === 0);
+// ---- the redesigned Hoy and ficha: groups, next, counters that filter, news, documents
+const cardOf = (dd, slug) => B.buildCards(dd, today).find(c => c.work.slug === slug);
+const mkWork = (slug, tasks, extra) => Object.assign({ path: 'work/acme/2030-01-09.' + slug, context: 'acme', id: '2030-01-09.' + slug, slug, date: '2030-01-09', title: slug, type: 'prj', status: 'active', tickets: [], goal: '', status_text: '',
+  in_progress: [], next_steps: [], objectives: [{ id: '1', name: 'One' }, { id: '2', name: 'Two' }], roadmap: { tasks }, records: [], lessons: 0, last_change: '2030-01-30', days_idle: 2 }, extra || {});
+const tk = (id, who, more) => Object.assign({ id, name: 'Task ' + id, text: 'Task ' + id, state: 'open', section: 'Carried', objective: id.split('.')[0], waiting: who ? { who, date: null } : null }, more);
+const gd = Object.assign({}, data, { works: [
+  mkWork('need', [tk('1.1', 'alice'), tk('1.2', 'bob')]), mkWork('after', [tk('1.1', 'alice', { after: ['1.2'] }), tk('1.2', 'bob')]), mkWork('blocked', [tk('1.1', 'alice', { section: 'Blocked' }), tk('1.2', 'bob')]),
+  mkWork('wait', [tk('1.1', 'bob')]), mkWork('run', [tk('1.1', null)]), mkWork('empty', [])] });
+check('groups: needs you only with an open task of yours that is not after another one and not blocked', ['need', 'after', 'blocked', 'wait', 'run', 'empty'].map(x => cardOf(gd, x).group).join() === 'need,wait,wait,wait,run,run' && cardOf(gd, 'need').mineN === 1 && cardOf(gd, 'after').mineN === 0, ['need', 'after', 'blocked'].map(x => cardOf(gd, x).group));
+check('task item: after, blocked, explanation and documents come from the data', (() => { const it = B.taskItem(gd.works[1], Object.assign({}, gd.works[1].roadmap.tasks[0], { explain: { why: 'w', steps: ['a', 'b'], done: 'd' }, brief: { file: 'f' } }), today, 'en', 'alice'); return it.after.join() === '1.2' && it.exp.any && it.exp.steps.length === 2 && it.exp.why === 'w' && it.brief.file === 'f' && it.result === null && !B.taskItem(gd.works[2], gd.works[2].roadmap.tasks[0], today, 'en', 'alice').exp.any && B.taskItem(gd.works[2], gd.works[2].roadmap.tasks[0], today, 'en', 'alice').blocked; })());
+const nx = B.nextOf({ summary: { next: { id: '1.2', text: 'Ignored, the task name wins' } } }, cardOf(gd, 'need').items, 'alice');
+check('next: the open task it names, who has it and how big', nx.id === '1.2' && nx.text === 'Task 1.2' && nx.who === 'bob' && !nx.mine && nx.item.task.id === '1.2', nx);
+check('next: a text without a known open task stays as text, none without data', (() => { const n = B.nextOf({ summary: { next: { id: null, text: 'Free **words**' } } }, [], 'alice'); return n.id === null && n.text === 'Free words' && n.item === null && B.nextOf({}, [], 'alice') === null && B.nextOf({ summary: { next: null } }, [], 'alice') === null; })());
+const sg = B.stagesOf({ objectives: [{ id: '1', name: 'A' }, { id: '1.1', name: 'sub' }, { id: '2', name: 'B' }, { id: '3', name: 'C' }, { id: '4', name: 'D' }] }, [{ objective: '1', state: 'done' }, { objective: '1', state: 'done' }, { objective: '2', state: 'done' }, { objective: '2', state: 'open' }, { objective: '3', state: 'open' }]);
+check('stages: one per top-level objective with its share, the first unfinished is the current one', sg.map(x => x.id + ':' + x.state + ':' + x.pct).join() === '1:done:100,2:now:50,3:later:0,4:later:0', sg.map(x => x.id + x.state));
+check('progress: the real count of the data replaces the current revision only when there is one', (() => { const c = cardOf(Object.assign({}, data, { works: [mkWork('p', [tk('1.1', null)], { progress: { done: 30, open: 16, total: 46, source: 'all' } })] }), 'p'); return c.done === 30 && c.total === 46 && c.pct === 65 && cardOf(gd, 'run').total === 1; })());
+const kd = B.viewProjects(data, today, { kf: 'doing' });
+const opw = Object.assign({}, mkWork('op', [tk('1.1', 'alice'), tk('1.2', null, { state: 'doing' })], { objectives: [{ id: '1', name: 'One' }, { id: '2', name: 'Two' }, { id: '3', name: 'Three' }],
+  progress: { done: 4, open: 2, total: 6, source: 'current', objectives: [{ id: '1', done: 1, open: 2, total: 3, done_tasks: [{ id: '1.7', name: 'Old done' }] }, { id: '2', done: 2, open: 0, total: 2, done_tasks: [{ id: '2.1', name: 'A' }, { id: '2.2', name: 'B' }] }] } }));
+check('stages: done and total per objective come from the data count, not from the current revision', B.stagesOf(opw, opw.roadmap.tasks).map(x => x.id + ':' + x.done + '/' + x.total + ':' + x.state).join() === '1:1/3:now,2:2/2:done,3:0/0:later', B.stagesOf(opw, opw.roadmap.tasks).map(x => x.id + x.state));
+check('objectives: the done names come from the data, the finished objective has none open', (() => { const p = B.objProgress(opw, []); return p['1'].doneTasks[0].name === 'Old done' && p['2'].open === 0 && p['2'].doneTasks.length === 2; })());
+check('objectives: without the count of the data, the current revision', (() => { const p = B.objProgress(mkWork('x', [tk('1.1', null, { state: 'done' }), tk('1.2', null)]), [tk('1.1', null, { state: 'done' }), tk('1.2', null)]); return p['1'].done === 1 && p['1'].open === 1 && p['1'].doneTasks[0].id === '1.1'; })());
+check('next: carries the objective of the task', B.nextOf(mkWork('n', [tk('1.2', 'bob')], { summary: { next: { id: '1.2', text: 'Two' } } }), [], 'alice').obj.name === 'One' && B.nextOf(mkWork('n', [], { summary: { next: { id: '2.5', text: 'x' } } }), [], 'alice').obj.name === 'Two');
+const pw = mkWork('pz', [tk('1.1', null, { state: 'doing' })], { status: 'paused' });
+check('counter filters: paused projects are left out, like the counter', B.viewProjects(Object.assign({}, data, { works: [pw, mkWork('lv', [tk('1.1', null, { state: 'doing' })])] }), today, { kf: 'doing' }).paused.length === 0 && B.viewProjects(Object.assign({}, data, { works: [pw] }), today, { kf: 'doing' }).counts.projects === 0);
+check('ficha: a finished objective is listed with its done tasks and no open ones', (() => { const f = B.viewFicha(Object.assign({}, data, { works: [opw] }), opw.path, today); const g = f.open.filter(x => x.objective === '2')[0]; return !!g && g.items.length === 0 && g.prog.doneTasks.length === 2 && f.open.map(x => x.objective).join() === '1,2' && f.objectives.filter(o => o.id === '1')[0].total === 3 && f.planNow === true; })());
+check('ficha: the date of where we are comes apart', B.viewFicha(Object.assign({}, data, { works: [Object.assign({}, opw, { summary: { what: '', where: 'x.', where_date: '2030-01-03', next: null } })] }), opw.path, today).whereDate === '2030-01-03');
+check('counter filters: tasks in progress narrow the cards to those tasks and open them', kd.active.length === 1 && kd.active[0].narrowed && kd.active[0].forceOpen && kd.active[0].items.map(i => i.task.id).join() === '1.2,3.2' && kd.counts.tasks === 2, kd.active.map(c => c.items.length));
+const kdt = B.viewProjects(data, today, { kf: 'dated' });
+check('counter filters: dates in the next 7 days (the number of the counter)', kdt.active[0].items.map(i => i.task.id).join() === '1.2,2.1,2.2' && kdt.counts.tasks === hoy.kpi.fechas.n, kdt.active[0].items.map(i => i.task.id));
+check('counter filters: show all tasks and no filter leave the cards alone', B.viewProjects(data, today, { kf: 'doing', showAll: { 'work/acme/2030-01-02.demo': true } }).active[0].items.length === 10 && B.viewProjects(data, today, { kf: '' }).active.length === 3);
+const nw = { records: [{ file: 'a', slug: 'x' }, { file: 'b', slug: 'brief-y' }, { file: 'c', slug: 'result' }, { file: 'd', slug: 'brief' }] };
+check('news: records not seen, never a brief, none when nothing is known', B.newsOf(nw, ['a']).map(r => r.file).join() === 'c' && B.newsOf(nw, null).length === 0 && B.newsOf(nw, undefined).length === 0 && B.newsOf(nw, ['a', 'c']).length === 0);
+check('images: only base64 png, jpeg and svg', B.safeImg('data:image/png;base64,AAAA') === 'data:image/png;base64,AAAA' && B.safeImg('data:image/svg+xml;base64,PHN2Zy8+') !== null && B.safeImg('data:image/jpeg;base64,/9j/4A==') !== null && B.safeImg('data:text/html;base64,AAAA') === null && B.safeImg('javascript:alert(1)') === null && B.safeImg('data:image/png;base64,AA"AA') === null && B.safeImg('https://example.com/x.png') === null && B.safeImg(null) === null);
+check('documents: blocks of text, lists and code, html stays text', JSON.stringify(B.docBlocks('# T\n\nplain <b>x</b>\n- a\n- b\n1. one\n```\n<script>alert(1)</script>\n```\n> quote')) === JSON.stringify([{ k: 'h', t: 'T' }, { k: 'p', t: 'plain <b>x</b>' }, { k: 'li', t: 'a' }, { k: 'li', t: 'b' }, { k: 'oli', t: 'one' }, { k: 'pre', t: '<script>alert(1)</script>' }, { k: 'p', t: 'quote' }]));
+check('compact waiting list: one list, the longest wait first', hoy.espFlat.map(x => x.who).join() === hoy.esperando.flatMap(g => g.items).sort((a, b) => (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || (a.who < b.who ? -1 : a.who > b.who ? 1 : 0)).map(x => x.who).join() && hoy.espFlat.length === hoy.kpi.esperando.n);
+check('texts: groups, explanation and filters exist in both languages', ['x_g_need', 'x_g_wait', 'x_g_run', 'x_mine', 'x_news', 'x_next', 'x_why', 'x_steps', 'x_done_when', 'x_unexplained', 'x_brief', 'x_result', 'x_after', 'x_blocked', 'x_back_hoy', 'x_back_cart'].every(k => B.I18N.en[k] && B.I18N.es[k]) && B.I18N.es.x_why === 'Para qué' && B.I18N.es.x_done_when === 'Hecha cuando' && B.I18N.es.x_g_run === 'En marcha, sin nada pendiente de ti');
 process.exit(fail);
 JS
 
@@ -287,7 +352,7 @@ cat > "$TMP/dom.js" <<'JS'
 const fs = require('fs');
 const [, , dir] = process.argv;
 let fail = 0;
-function check(name, ok, got) { if (!ok) { fail = 1; console.log('FAIL: ' + name + (got === undefined ? '' : ' (got ' + JSON.stringify(got) + ')')); } }
+function check(name, ok, got) { if (!ok) { fail = 1; let g = ''; try { g = got === undefined ? '' : ' (got ' + JSON.stringify(got) + ')'; } catch (e) { g = ''; } console.log('FAIL: ' + name + g); } }
 class Node {
   constructor(tag) { this.tagName = tag; this.children = []; this.attrs = {}; this.className = ''; this.style = {}; this.dataset = {}; this.listeners = {}; this.parent = null; }
   get classList() { const n = this, l = () => n.className.split(' ').filter(Boolean); return {
@@ -300,24 +365,26 @@ class Node {
   set textContent(v) { this.children = []; if (v !== '') this.appendChild(text(v)); }
   get textContent() { return this.tagName === '#text' ? this.value : this.children.map(c => c.textContent).join(''); }
   contains(n) { while (n) { if (n === this) return true; n = n.parent; } return false; }
-  focus() {} scrollIntoView() {} querySelectorAll() { return []; }
+  focus() {} scrollIntoView() {} closest(t) { let n = this; while (n && n.tagName !== t) n = n.parent; return n; }
+  querySelectorAll(sel) { return sel[0] === '.' ? all(this, x => x.className.split(' ').includes(sel.slice(1))) : []; }
   getBoundingClientRect() { return { left: 100 }; }
 }
 function text(v) { const n = new Node('#text'); n.value = String(v); return n; }
 function all(n, f, out = []) { if (f(n)) out.push(n); n.children.forEach(c => all(c, f, out)); return out; }
 const cls = (n, c) => all(n, x => x.className.split(' ').includes(c));
 const tag = (n, t) => all(n, x => x.tagName === t);
-function page(data, hash, store = {}) {
-  const ids = {}; ['top', 'main', 'foot', 'toast', 'board-data'].forEach(i => { ids[i] = new Node('div'); });
+function page(data, hash, store = {}, local) {
+  const ids = {}; ['top', 'main', 'foot', 'toast', 'board-data', 'dlg', 'dlgx', 'dlgimg'].forEach(i => { ids[i] = new Node('div'); });
   ids['board-data'].textContent = JSON.stringify(data);
   const on = {}, copied = [];
   const document = { createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), createTextNode: text, getElementById: i => ids[i] || null,
     addEventListener: (k, f) => { on[k] = f; }, documentElement: {}, body: new Node('body'), activeElement: null, visibilityState: 'visible' };
   const win = { addEventListener() {}, scrollTo() {}, scrollY: 0 }, loc = { hash, pathname: '/', search: '', reloads: 0, reload() { this.reloads++; } };
   const session = { getItem: k => k in store ? JSON.stringify(store[k]) : null, setItem: (k, v) => { store[k] = JSON.parse(v); } };
+  const lst = local === undefined ? { getItem: () => null, setItem() {} } : local && local.fail ? { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } } : { getItem: k => k in local ? JSON.stringify(local[k]) : null, setItem: (k, v) => { local[k] = JSON.parse(v); } };
   const navigator = { clipboard: { writeText: t => { copied.push(t); return Promise.resolve(); } } };
-  new Function('document', 'window', 'location', 'navigator', 'sessionStorage', 'setInterval', 'setTimeout', 'history',
-    fs.readFileSync(dir + '/app.js', 'utf8'))(document, win, loc, navigator, session, () => 0, () => 0, {});
+  new Function('document', 'window', 'location', 'navigator', 'sessionStorage', 'localStorage', 'setInterval', 'setTimeout', 'history',
+    fs.readFileSync(dir + '/app.js', 'utf8'))(document, win, loc, navigator, session, lst, () => 0, () => 0, {});
   return { main: ids.main, top: ids.top, loc, on, copied };
 }
 const data = JSON.parse(fs.readFileSync(dir + '/fixture.json', 'utf8'));
@@ -334,8 +401,8 @@ const toggle = n => cls(n, 'more')[0].children[0];
 const p = page(d, '#hoy');
 const names = cls(p.main, 'tname');
 check('page: names render code, without backticks', names.length === 3 && names.every(n => tag(n, 'code')[0].textContent === 'acme' && !n.textContent.includes('`')), names.map(n => n.textContent));
-const side = cls(p.main, 'li-sub').filter(n => /task/.test(n.textContent));
-check('page: names render code in the side lists and alerts too', side.length >= 3 && side.every(n => tag(n, 'code').length === 1 && !n.textContent.includes('`')), side.map(n => n.textContent));
+const side = cls(p.main, 'li-sub').concat(cls(p.main, 'wname')).filter(n => /task/.test(n.textContent));
+check('page: names render code in the side lists and alerts too', side.length >= 2 && side.every(n => tag(n, 'code').length === 1 && !n.textContent.includes('`')), side.map(n => n.textContent));
 const marked = page(d, '#hoy', { 'board.q': 'acme' });
 check('page: search still highlights inside a name', cls(marked.main, 'tname').some(n => tag(tag(n, 'code')[0], 'mark').length === 1));
 check('page: task menu, delegate only when nobody is waited on', labels(rows(p)[0]) === 'Mark as done,Delegate' && labels(rows(p)[1]) === 'Mark as done', [labels(rows(p)[0]), labels(rows(p)[1])]);
@@ -352,15 +419,15 @@ check('page: Esc closes it', open() && (p.on.keydown({ key: 'Escape', preventDef
 check('page: a click outside closes it, a click inside does not', open() && (p.on.click({ target: menu(foot) }), !closed()) && (p.on.click({ target: p.main }), closed()));
 toggle(rows(p)[0]).onclick(); tag(menu(rows(p)[0]), 'button')[1].onclick();
 check('page: copying a menu order closes the menu, plain name', p.copied.pop() === 'you are the architect of demo (work/acme/2030-01-02.demo): delegate task 1.1 Free acme task; show me the brief before saving it' && menu(rows(p)[0]).classList.contains('hidden'), p.copied);
-const ages = cls(p.main, 'age');
-check('page: waiting age with its date, warning from 7 days', ages.map(a => a.textContent + '/' + a.getAttribute('title') + '/' + a.classList.contains('warnt')).join() === 'for 12 days/2030-01-20/true,since today/2030-02-01/false', ages.map(a => a.textContent));
-check('page: oldest wait next to the team', cls(p.main, 'oldest').map(n => n.textContent).join() === '12 days,today', cls(p.main, 'oldest').map(n => n.textContent));
+const ages = cls(p.main, 'wage');
+check('page: waiting age with its date, warning from 7 days', ages.map(a => a.textContent + '/' + a.getAttribute('title') + '/' + a.classList.contains('warnt')).join() === 'for 12 days/2030-01-20/true', ages.map(a => a.textContent));
+check('page: waiting list is one compact list, the oldest first', cls(p.main, 'wwho').map(n => n.textContent).join() === 'bob:', cls(p.main, 'wwho').map(n => n.textContent));
 const li = cls(p.main, 'sz-li')[0];
 check('page: only the needs text is cut, the size stays whole', !li.className.includes('clamp1') && cls(li, 'ntext').length === 1 && cls(cls(li, 'ntext')[0], 'sz').length === 0 && cls(li, 'sz').length === 1);
 const health = cls(p.main, 'health')[0];
 check('page: health block folded, outside the alerts number', !!health && health.getAttribute('open') === null && tag(health, 'summary')[0].textContent === 'Method health (1)' && health.textContent.includes('2030-01-01.old.WIP.md'), health && health.textContent);
-const tile = cls(p.main, 'kpi')[3], avisos = B => cls(p.main, 'side-card')[2];
-check('page: health mentioned small under the alerts tile', cls(tile, 'health-note')[0] !== undefined && cls(tile, 'health-note')[0].textContent === '+ 1 on method health' && cls(tile, 'num')[0].textContent === cls(avisos(), 'count')[0].textContent);
+const tile = cls(p.main, 'kb')[3], avisos = B => cls(p.main, 'side-card')[2];
+check('page: health mentioned small under the alerts tile', cls(tile, 'health-note')[0] !== undefined && cls(tile, 'health-note')[0].textContent === '+ 1 on method health' && tag(cls(tile, 'kt')[0], 'b')[0].textContent === cls(avisos(), 'count')[0].textContent);
 const prl = (repo, n) => ({ url: 'https://github.com/' + repo + '/pull/' + n, repo, number: n });
 const prd = Object.assign({}, d, { works: [Object.assign({}, demo, { records: [], roadmap: { tasks: [
   task('1.1', 'Fix `acme` thing', { who: 'bob', date: null, since: '2030-01-10' }, { prs: [prl('acme/web', 12)] }),
@@ -424,6 +491,73 @@ const tpn = page(Object.assign({}, tpd, { blocks: null }), '#harness');
 check('machines: cards without a decision log on this machine', cls(tpn.main, 'team').length === 2 && cls(tpn.main, 'empty').some(e => e.textContent.startsWith('There is no decision log')) );
 const tpe = page(Object.assign({}, tpd, { language: 'es' }), '#harness'), tce = cls(tpe.main, 'team');
 check('machines: Spanish', tce[0].textContent.includes('Este equipo') && tce[0].textContent.includes('Modo de solo lectura apagado') && tce[1].textContent.includes('Dato antiguo: 3 días') && tce[1].textContent.includes('ok 3 · avisos 0 · fallos 2'));
+{
+// ---- the new Hoy and ficha on the minimal DOM
+const mkw = (slug, tasks, extra) => Object.assign({ path: 'work/acme/2030-01-09.' + slug, context: 'acme', id: '2030-01-09.' + slug, slug, date: '2030-01-09', title: slug, type: 'prj', status: 'active', tickets: [], goal: 'A goal.', status_text: '',
+  in_progress: [], next_steps: [], objectives: [{ id: '1', name: 'One' }], roadmap: { tasks }, records: [], lessons: 0, last_change: '2030-01-30', days_idle: 2 }, extra || {});
+const t1 = (id, who, more) => Object.assign({ id, name: 'Task ' + id, text: 'Task ' + id, state: 'open', section: 'Carried', objective: '1', waiting: who ? { who, date: null } : null }, more);
+const EVIL = '<img src=x onerror=alert(1)>\n<script>alert(2)</script>\n[click](javascript:alert(3))\n- item <b>bold</b>';
+const bad = { file: 'RECORD/2030-01-20.brief.done.md', date: '2030-01-20', slug: 'brief', state: 'done', title: 'Brief <i>one</i>', task: '1.1', text: EVIL, bytes: 9000, truncated: true };
+const wmine = mkw('mine', [
+  t1('1.1', 'alice', { explain: { why: 'So that it works.', steps: ['Do `one`.', 'Do two.'], done: 'It works.' }, brief: bad, result: Object.assign({}, bad, { slug: 'result', title: 'Result', text: 'plain result' }) }),
+  t1('1.2', 'alice', { after: ['1.1'] }), t1('1.3', 'bob', { section: 'Blocked' }), t1('1.4', null)],
+  { objectives: [{ id: '1', name: 'One' }, { id: '2', name: 'Two' }], summary: { what: 'It does X.', where: 'Halfway.', where_date: '2030-01-20', next: { id: '1.1', text: 'Task 1.1' } },
+    progress: { done: 5, open: 4, total: 9, source: 'all', objectives: [{ id: '1', done: 3, open: 4, total: 7, done_tasks: [{ id: '1.9', name: 'Old done' }] }, { id: '2', done: 2, open: 0, total: 2, done_tasks: [{ id: '2.1', name: 'Finished one' }, { id: '2.2', name: 'Finished two' }] }] },
+    diagram: { file: 'README.md', src: 'data:image/png;base64,AAAA' },
+    records: [{ file: 'RECORD/2030-01-01.old.done.md', date: '2030-01-01', slug: 'old', state: 'done', title: 'Old', task: null }, { file: 'RECORD/2030-01-29.new.done.md', date: '2030-01-29', slug: 'new', state: 'done', title: 'New one', task: null }, { file: 'RECORD/2030-01-29.brief-z.done.md', date: '2030-01-29', slug: 'brief-z', state: 'done', title: 'A brief', task: null }] });
+const wwait = mkw('wait', [t1('1.1', 'bob')]), wrun = mkw('run', [t1('1.1', null, { explain: { why: '', steps: [], done: '' } })], { diagram: { file: 'README.md', src: 'javascript:alert(1)' }, summary: { what: 'Runs.', where: '', next: null } });
+const nd = Object.assign({}, data, { delegation: false, check: [], commits: [], works: [wrun, wwait, wmine] });
+const hp = page(nd, '#hoy', {}, { 'board.seen': { [wmine.path]: ['RECORD/2030-01-01.old.done.md'] } });
+check('hoy: three groups in order, with their count', cls(hp.main, 'sit').map(n => n.children[0].textContent + '=' + n.children[1].textContent).join() === 'Need something from you=1,Waiting for others=1,Running, nothing pending from you=1', cls(hp.main, 'sit').map(n => n.textContent));
+check('hoy: projects come folded', cls(hp.main, 'pcard').length === 3 && cls(hp.main, 'pcard').every(c => c.getAttribute('open') === null));
+const cm = cls(hp.main, 'pcard').find(c => c.textContent.includes('mine'));
+check('hoy: card says how many are yours, next with who holds it, stages and progress', cm.textContent.includes('Yours: 1') && cls(cm, 'pc-next')[0].textContent.includes('Next:Task 1.1') && cls(cm, 'pc-next')[0].textContent.includes('Your turn') && cls(cm, 'ahora')[0].textContent === 'Now: One · 5 of 9 tasks' && !cm.textContent.slice(0, cm.textContent.indexOf('What it is') < 0 ? 0 : cm.textContent.indexOf('What it is')).includes('Halfway.') && cls(cm, 'sb').length === 2 && cls(cm, 'sb')[0].getAttribute('style') === 'width:118px', [cls(cm, 'ahora')[0].textContent, cls(cm, 'sb').length]);
+check('hoy: news since the last visit, never a brief, and the first visit shows none', cls(cm, 'news')[0] && cls(cm, 'news')[0].textContent === '1 new record' && cls(hp.main, 'news').length === 1);
+const first = {}, fp = page(nd, '#hoy', {}, first);
+check('hoy: first visit has no news and stores what exists', cls(fp.main, 'news').length === 0 && Array.isArray(first['board.seen'][wmine.path]) && first['board.seen'][wmine.path].length === 3, first);
+const np = page(nd, '#hoy', {}, { fail: true });
+check('hoy: storage that does not let write shows no news and nothing fails', cls(np.main, 'news').length === 0 && cls(np.main, 'pcard').length === 3);
+const rowOf = id => cls(cm, 'trow').find(r => r.getAttribute('data-task') === id);
+const tgl = r => cls(r, 'tgl')[0], boxOf = r => cls(r, 'tdetail')[0];
+check('task: folded at first, with a button that says what it does', boxOf(rowOf('1.1')).classList.contains('hidden') && tgl(rowOf('1.1')).getAttribute('aria-expanded') === 'false');
+check('task: "After" and "Blocked" chips', rowOf('1.2').textContent.includes('After') && rowOf('1.3').textContent.includes('Blocked') && !rowOf('1.4').textContent.includes('After'));
+cls(cm, 'nbtn')[0].onclick({ preventDefault() {}, stopPropagation() {} });
+const b11 = boxOf(rowOf('1.1')), txt = b11.textContent;
+check('next: pressing it opens the card and that task', cm.open === true && !b11.classList.contains('hidden') && tgl(rowOf('1.1')).getAttribute('aria-expanded') === 'true');
+check('task detail: why, steps, done when, brief and latest result', txt.includes('Why') && txt.includes('So that it works.') && tag(b11, 'ol').length === 1 && tag(b11, 'li').length >= 2 && txt.includes('Done when') && txt.includes('It works.') && txt.includes('Brief') && txt.includes('Latest result') && txt.includes('plain result'), txt);
+check('documents: html in a brief is only text, no element and no link is built from it', all(b11, n => ['img', 'script', 'a', 'b', 'i'].includes(n.tagName)).length === 0 && txt.includes('<img src=x onerror=alert(1)>') && txt.includes('<script>alert(2)</script>') && txt.includes('click') && txt.includes('<b>bold</b>') && txt.includes('Brief <i>one</i>'), [txt.includes('<img src=x onerror=alert(1)>'), txt.includes('<script>alert(2)</script>'), txt.includes('click'), txt.includes('<b>bold</b>'), txt.includes('Brief <i>one</i>'), all(b11, n => n.tagName).filter(t => !['div', 'p', 'h5', 'details', 'summary', 'strong', 'span', 'ol', 'li', 'ul', 'code', '#text'].includes(t))]);
+check('documents: a long one says it was cut, with the numbers', txt.includes('Long document: showing the first') && txt.includes('of 9000 characters'), txt.slice(-120));
+const none = tag(boxOf(rowOf('1.4')) || { children: [] }, 'p');
+check('task without explanation keeps its text and says so (never inside the card until it opens)', (() => { tgl(rowOf('1.4')).onclick(); const t = boxOf(rowOf('1.4')).textContent; return t.includes('Not explained yet'); })());
+const crun = cls(hp.main, 'pcard').find(c => c.textContent.includes('Runs.'));
+check('diagram: a base64 image is a button with an img; other sources are never built', cls(cm, 'diagbtn').length === 1 && tag(cls(cm, 'diagbtn')[0], 'img')[0].getAttribute('src') === 'data:image/png;base64,AAAA' && cls(crun, 'diagbtn').length === 0);
+check('counters: one line, four of them, the two filters are pressable', cls(hp.main, 'kline').length === 1 && cls(hp.main, 'kb').length === 4 && cls(hp.main, 'kb').filter(b => b.getAttribute('aria-pressed') !== null).length === 2);
+const fl = page(nd, '#w/' + encodeURIComponent(wmine.path), {}, {});
+check('ficha: back to Today and to the portfolio, summary, diagram and records folded at the end', cls(fl.main, 'backlink').map(a => a.getAttribute('href')).join() === '#hoy,#cartera' && fl.main.textContent.includes('It does X.') && cls(fl.main, 'diagbtn').length === 1 && cls(fl.main, 'recfold').length === 1 && cls(fl.main, 'recfold')[0].tagName === 'details' && fl.main.textContent.includes('5 of 9') , fl.main.textContent.slice(0, 200));
+check('ficha: tasks unfold there too', cls(fl.main, 'trow').length === 4 && cls(fl.main, 'tgl').length === 4);
+const es2 = page(Object.assign({}, nd, { language: 'es' }), '#hoy', {}, {});
+check('hoy: Spanish group names and labels', cls(es2.main, 'sit').map(n => n.children[0].textContent).join() === 'Necesitan algo de ti,Esperando a otros,En marcha, sin nada pendiente de ti' && es2.main.textContent.includes('Siguiente:'));
+check('hoy: where we are only in the open card, with its date apart', cls(cm, 'pc-over')[0].textContent.includes('Where we are') && cls(cm, 'pc-over')[0].textContent.includes('Halfway.') && cls(cm, 'wdate').length === 1 && cls(cm, 'wdate')[0].textContent.length > 3);
+check('hoy: objectives of the open card with their counts and the done tasks folded, finished ones too', cls(cm, 'donefold').length === 2 && cls(cm, 'donefold')[0].textContent.includes('See what is done (1)') && cls(cm, 'donefold')[0].textContent.includes('Old done') && cm.textContent.includes('3 done, 4 open') && cm.textContent.includes('Finished'), cm.textContent.slice(-300));
+check('ficha: the finished objective is listed with what is done', cls(fl.main, 'objgroup').length === 2 && cls(fl.main, 'objgroup')[1].textContent.includes('2 done, 0 open') && cls(fl.main, 'objgroup')[1].textContent.includes('Finished') && cls(fl.main, 'objgroup')[1].textContent.includes('Finished two') && cls(cls(fl.main, 'objgroup')[1], 'trow').length === 0);
+const cur = Object.assign({}, wmine, { progress: Object.assign({}, wmine.progress, { source: 'current' }) });
+check('hoy: a plan that only has the current revision says so next to the number', cls(page(Object.assign({}, nd, { works: [cur] }), '#hoy', {}, {}).main, 'ahora')[0].textContent.endsWith('5 of 9 tasks of the current plan'));
+check('hoy: the waiting list rows are one list item each, with the age on the right and no second line', cls(hp.main, 'wli').length === cls(hp.main, 'wt').length && cls(hp.main, 'wt').every(d => cls(d, 'wwho').length === 1));
+const pz = mkw('pausedone', [t1('1.1', null, { state: 'doing' })], { status: 'paused' }), lv = mkw('liveone', [t1('1.1', null, { state: 'doing' })]);
+const kzp = page(Object.assign({}, nd, { works: [lv, pz] }), '#hoy', { 'board.kf': 'doing' }, {});
+check('counter filters: a paused project is not in the list, as the counter does not count it', cls(kzp.main, 'pcard').length === 1 && kzp.main.textContent.includes('liveone') && !kzp.main.textContent.includes('pausedone'));
+const wcl = mkw('cls', [t1('1.1', 'executor'), t1('1.2', 'alice'), t1('1.3', 'bob'), t1('1.4', 'executor')], { records: [
+  { file: 'RECORD/2030-01-25.result.done.md', date: '2030-01-25', slug: 'result', state: 'done', title: 'R', task: '1.1' }, { file: 'RECORD/2030-01-20.brief.done.md', date: '2030-01-20', slug: 'brief', state: 'done', title: 'B', task: '1.4' }] });
+const clp = page(Object.assign({}, nd, { works: [wcl] }), '#hoy', {}, {});
+check('page: alerts say what each one is, and the counter line only names no answer when there is one', clp.main.textContent.includes('Order with no answer for 12 days: 1.4') && clp.main.textContent.includes('No answer') && clp.main.textContent.includes('Result to review: 1.1') && clp.main.textContent.includes('1 to review · 1 with no answer'), clp.main.textContent.length);
+const clq = page(Object.assign({}, nd, { works: [mkw('cls2', [t1('1.1', 'executor')], { records: [{ file: 'RECORD/2030-01-30.brief.done.md', date: '2030-01-30', slug: 'brief', state: 'done', title: 'B', task: '1.1' }] })] }), '#hoy', {}, {});
+check('page: no "no answer" in the counter line when none', !clq.main.textContent.includes('with no answer') && cls(clq.main, 'sit').map(n => n.children[0].textContent).join() === 'Running, nothing pending from you');
+const rrow = cls(clp.main, 'trow').filter(r => r.getAttribute('data-task') === '1.1')[0];
+check('page: a task with a result to review carries the chip, the one with the agent does not', rrow.textContent.includes('To review') && !cls(clp.main, 'trow').filter(r => r.getAttribute('data-task') === '1.4')[0].textContent.includes('To review'));
+check('page: Spanish texts of the new alerts', (() => { const e = page(Object.assign({}, nd, { language: 'es', works: [wcl] }), '#hoy', {}, {}).main.textContent; return e.includes('Encargo sin respuesta desde hace 12 días: 1.4') && e.includes('Sin respuesta') && e.includes('1 sin respuesta'); })());
+const kfp = page(nd, '#hoy', { 'board.kf': 'doing' }, {});
+check('hoy: a counter filter that matches nothing says so', cls(kfp.main, 'sit').length === 0 && kfp.main.textContent.includes('No project has tasks for this counter.'));
+}
 process.exit(fail);
 JS
 

@@ -294,7 +294,7 @@ tr.detail ul { padding-left: 16px; }
 .hero .metas { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink2); }
 .hero .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .backlink { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none; margin-bottom: 12px; }
-.minikpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.minikpis { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
 .h3 { font-size: 16px; font-weight: 600; margin: 24px 0 12px; display: flex; gap: 8px; align-items: center; }
 .objs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .obj { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; transition: border-color 120ms; }
@@ -325,6 +325,61 @@ tr.detail ul { padding-left: 16px; }
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 16px; border-radius: 8px; font-size: 13px; z-index: 20; }
 footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px; }
+/* Hoy: counters in one line, groups, project cards, tasks that unfold */
+.kline { display: flex; flex-wrap: wrap; margin-bottom: 20px; overflow: hidden; }
+.kline .kb { flex: 1 1 190px; min-width: 0; text-align: left; background: none; border: 0; border-right: 1px solid var(--hair); padding: 10px 16px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.kline .kb:last-child { border-right: 0; }
+.kline .kb:hover { background: var(--row-hover); }
+.kline .kb[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
+.kline .kb.s-warn { box-shadow: inset 3px 0 0 var(--warn); } .kline .kb.s-crit { box-shadow: inset 3px 0 0 var(--crit); }
+.kline .kt b { font-size: 20px; font-weight: 600; margin-right: 4px; }
+.kline .ks { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+.kline .ks.bad { color: var(--crit-ink); font-weight: 600; }
+.sit { font-size: 15px; font-weight: 600; margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
+.sit:first-child { margin-top: 8px; }
+.pc-next { display: flex; align-items: center; gap: 8px; padding-left: 26px; font-size: 14px; min-width: 0; }
+.pc-next > * { flex: none; }
+.pc-next .nl { color: var(--ink2); }
+.pc-next .nbtn { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.pc-next .nbtn:hover { color: var(--accent); text-decoration: underline; }
+.pc-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; padding-left: 26px; font-size: 12px; color: var(--ink2); }
+.pc-stage .sb { width: 40px; height: 7px; border-radius: 3px; background: var(--neutral-bg); overflow: hidden; flex: none; }
+.pc-stage .sb span { display: block; height: 100%; background: var(--good); }
+.pc-stage .sb.now { outline: 1.5px solid var(--accent); outline-offset: 1px; } .pc-stage .sb.now span { background: var(--accent); }
+.pc-stage .ahora { margin-left: 8px; overflow-wrap: anywhere; }
+.chip.news { background: none; padding: 0 4px; color: var(--accent); } .chip.news .dot { background: var(--accent); }
+.pc-over { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--hair); }
+.pc-over h4 { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 8px 0 2px; } .pc-over h4:first-child { margin-top: 0; }
+.pc-over p { font-size: 14px; }
+.diagbtn { border: 1px solid var(--hair); border-radius: 8px; background: #fff; padding: 4px; cursor: zoom-in; display: block; max-width: 100%; }
+.diagbtn img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
+.ostage { padding: 10px 20px 2px; }
+.pcard .ohead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding-bottom: 4px; }
+.wdate { font-weight: 400; text-transform: none; color: var(--ink2); }
+.donecard { margin-top: 8px; }
+.donecard .donefold { padding: 0; }
+.donefold { padding: 4px 20px 8px; font-size: 13px; color: var(--ink2); } .donefold summary { cursor: pointer; } .donefold ul { padding-left: 18px; margin-top: 4px; }
+.tgl { width: 24px; height: 24px; flex: none; border: 0; border-radius: 6px; background: none; color: var(--ink2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.tgl:hover { background: var(--row-hover); color: var(--accent); }
+.tgl[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.tdetail { margin: 8px 0 4px; padding: 12px 14px; background: var(--page); border: 1px solid var(--hair); border-radius: 8px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; overflow-wrap: anywhere; }
+.tdetail h5 { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 0 0 2px; }
+.tdetail ol, .tdetail ul { padding-left: 20px; }
+.tdetail .doc { border: 1px solid var(--hair); border-radius: 8px; background: var(--surface); }
+.tdetail .doc > summary { cursor: pointer; padding: 8px 12px; font-size: 13px; }
+.doc-body { padding: 4px 14px 12px; max-height: 360px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.doc-body pre { white-space: pre-wrap; background: var(--neutral-bg); padding: 8px; border-radius: 6px; font-family: var(--mono); font-size: 12px; margin: 0; overflow: auto; }
+.doc-body .doc-h { font-weight: 600; }
+.list > li.wli { display: block; padding: 0; }
+.list > li.wli:first-child { padding: 0; }
+.wt > summary { padding: 10px 0; list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; }
+.wt > summary::-webkit-details-marker { display: none; }
+.wt .wwho { font-weight: 600; } .wt .wname { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; } .wt .wage { margin-left: auto; }
+.wt-body { padding: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
+dialog#dlg { max-width: 94vw; max-height: 94vh; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); color: var(--ink); }
+dialog#dlg::backdrop { background: rgba(0, 0, 0, .5); }
+dialog#dlg img { display: block; max-width: 88vw; max-height: 78vh; margin-top: 8px; background: #fff; }
+@media (max-width: 760px) { .pc-over { grid-template-columns: minmax(0, 1fr); } .kline .kb { flex-basis: 45%; } .pc-next, .pc-stage { padding-left: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -333,6 +388,7 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 <main id="main" tabindex="-1"></main>
 <footer id="foot"></footer>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"><button type="button" class="btn sm" id="dlgx"></button><img id="dlgimg" alt=""></dialog>
 <noscript>This page needs JavaScript to show the data.</noscript>
 <script type="application/json" id="board-data">
 __BOARD_DATA__
@@ -385,10 +441,18 @@ var Board = (function () {
       last_act: 'Last activity', next_steps: 'Next steps', show_all_tasks: 'show all ({n})', closed_title: 'In closed works',
       r_projects: '{n} project|{n} projects', r_tasks: '{n} task|{n} tasks', r_closed: '{n} in closed works', r_none: 'Nothing matches “{q}”.',
       search_ph: 'Search project or task', search_label: 'Search projects and tasks',
-      av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Delegated, no answer yet: {id} {name}',
+      av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Order with no answer for {n} days: {id} {name}', av_noans: 'No answer', k_av_nr: '{n} with no answer', x_review_next: 'Review the result: {name}',
       see_all: 'see all ({n})', show_less: 'show fewer', more: 'See more', less: 'See less', no_desc: 'No description in the ROADMAP',
       needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
+      x_g_need: 'Need something from you', x_g_wait: 'Waiting for others', x_g_run: 'Running, nothing pending from you',
+      x_mine: 'Yours: {n}|Yours: {n}', x_news: '{n} new record|{n} new records', x_next: 'Next', x_now: 'Now', x_tasks_of: '{d} of {t} tasks', x_plan_now: 'of the current plan', x_old: 'Date of this note',
+      x_what: 'What it is', x_where: 'Where we are', x_why: 'Why', x_steps: 'Steps', x_done_when: 'Done when', x_unexplained: 'Not explained yet',
+      x_brief: 'Brief', x_result: 'Latest result', x_after: 'After', x_after_t: 'Comes after {ids}', x_blocked: 'Blocked',
+      x_show: 'Show details', x_hide: 'Hide details', x_doc_cut: 'Long document: showing the first {n} of {m} characters.',
+      x_obj_counts: '{d} done, {o} open', x_see_done: 'See what is done ({n})', x_finished: 'Finished', x_back_hoy: 'Back to Today', x_back_cart: 'Back to the portfolio',
+      x_enlarge: 'Enlarge the diagram', x_close: 'Close', x_diagram: 'Diagram', x_stage: 'Stage {id}: {name}, {d} of {t}', x_filter_none: 'No project has tasks for this counter.',
+
       idle: 'idle', days: 'days', day: 'day', brief_since: 'brief sent', sleep_q: 'Keep going, pause or close?',
       level_ERROR: 'Error', level_WARN: 'Warning',
       closed_doing: 'This closed work still has tasks in progress.',
@@ -469,10 +533,18 @@ var Board = (function () {
       last_act: 'Última actividad', next_steps: 'Siguientes pasos', show_all_tasks: 'mostrar todas ({n})', closed_title: 'En trabajos cerrados',
       r_projects: '{n} proyecto|{n} proyectos', r_tasks: '{n} tarea|{n} tareas', r_closed: '{n} en trabajos cerrados', r_none: 'Nada coincide con «{q}».',
       search_ph: 'Buscar proyecto o tarea', search_label: 'Buscar proyectos y tareas',
-      av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Delegado, sin respuesta: {id} {name}',
+      av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Encargo sin respuesta desde hace {n} días: {id} {name}', av_noans: 'Sin respuesta', k_av_nr: '{n} sin respuesta', x_review_next: 'Revisar el resultado: {name}',
       see_all: 'ver todas ({n})', show_less: 'ver menos', more: 'Ver más', less: 'Ver menos', no_desc: 'Sin descripción en la ROADMAP',
       needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
+      x_g_need: 'Necesitan algo de ti', x_g_wait: 'Esperando a otros', x_g_run: 'En marcha, sin nada pendiente de ti',
+      x_mine: 'Te toca {n}|Te tocan {n}', x_news: '{n} novedad|{n} novedades', x_next: 'Siguiente', x_now: 'Ahora', x_tasks_of: '{d} de {t} tareas', x_plan_now: 'del plan vigente', x_old: 'Fecha de esta nota',
+      x_what: 'Qué es', x_where: 'Dónde estamos', x_why: 'Para qué', x_steps: 'Pasos', x_done_when: 'Hecha cuando', x_unexplained: 'Sin explicar todavía',
+      x_brief: 'Brief', x_result: 'Último resultado', x_after: 'Después', x_after_t: 'Va después de {ids}', x_blocked: 'Bloqueada',
+      x_show: 'Ver el detalle', x_hide: 'Ocultar el detalle', x_doc_cut: 'Documento largo: se enseñan los primeros {n} de {m} caracteres.',
+      x_obj_counts: '{d} hechas, {o} abiertas', x_see_done: 'Ver lo ya hecho ({n})', x_finished: 'Terminado', x_back_hoy: 'Volver a Hoy', x_back_cart: 'Volver a la cartera',
+      x_enlarge: 'Ampliar el diagrama', x_close: 'Cerrar', x_diagram: 'Diagrama', x_stage: 'Etapa {id}: {name}, {d} de {t}', x_filter_none: 'Ningún proyecto tiene tareas para este contador.',
+
       idle: 'parado', days: 'días', day: 'día', brief_since: 'encargo enviado', sleep_q: '¿Seguir, pausar o cerrar?',
       level_ERROR: 'Error', level_WARN: 'Aviso',
       closed_doing: 'Este trabajo cerrado aún tiene tareas en curso.',
@@ -711,12 +783,113 @@ var Board = (function () {
     var o = (w.objectives || []).filter(function (x) { return x.id === t.objective; })[0];
     return { id: t.objective, name: o ? o.name : '' };
   }
-  function taskItem(w, t, today, lang, owner) {
+  // THE classification of an open task, used by every count and list of waits:
+  //   review  : given to the executor and its result is waiting for the owner (the owner's turn, even when it depends on another)
+  //   mine    : given to the owner, not after another open task, not Blocked
+  //   agent   : given to the executor, no result yet (an agent has it: not waiting for others)
+  //   others  : given to anybody else
+  //   null    : not given to anybody, or the owner's but after another / Blocked
+  // A brief (slug "brief" or "brief-...") is the order, never a result: a result is a done record that is not a brief, dated
+  // on or after the last brief.
+  function classify(w, t, who, after, owner, exe, today) {
+    var out = { cls: null, res: null, brief: null, since: null };
+    if (!who) return out;
+    if (exe && same(who, exe)) {
+      var recs = (w.records || []).filter(function (r) { return r.task === t.id; });
+      var isBrief = function (r) { return /^brief(-|$)/.test(r.slug || ''); };
+      var bd = recs.filter(isBrief).map(function (r) { return r.date; }).filter(Boolean).sort();
+      var last = bd.length ? bd[bd.length - 1] : null;
+      var res = recs.filter(function (r) { return !isBrief(r) && r.state === 'done' && (!last || !r.date || r.date >= last); })[0];
+      if (res) { out.cls = 'review'; out.res = res; return out; }
+      out.cls = 'agent'; out.brief = last;   // only the date of a brief counts as the start of the order
+      out.since = last ? diff(last, today) : null;
+      return out;
+    }
+    if (owner && same(who, owner)) { out.cls = (!after.length && t.section !== 'Blocked') ? 'mine' : null; return out; }
+    out.cls = 'others';
+    return out;
+  }
+  function taskItem(w, t, today, lang, owner, exe) {
     var who = t.waiting ? t.waiting.who : null, date = t.waiting && t.waiting.date ? t.waiting.date : null;
+    var after = Array.isArray(t.after) ? t.after : [], cl = classify(w, t, who, after, owner, exe, today);
     return {
+      cls: cl.cls, yours: cl.cls === 'mine' || cl.cls === 'review', res: cl.res, briefDate: cl.brief, briefDays: cl.since,
       work: w, task: t, who: who, date: date, due: date ? friendly(date, today, lang, 'due') : null,
-      mine: !!(owner && same(who, owner)), desc: taskDesc(t), needs: needsOf(w, t), objective: objOf(w, t), phrase: phrase(lang, 'continue', w, t)
+      mine: !!(owner && same(who, owner)), desc: taskDesc(t), needs: needsOf(w, t), objective: objOf(w, t), phrase: phrase(lang, 'continue', w, t),
+      exp: expOf(t), after: Array.isArray(t.after) ? t.after : [], blocked: t.section === 'Blocked', brief: t.brief || null, result: t.result || null
     };
+  }
+  // the explanation of a task (why, steps, done when); empty parts when there is none
+  function expOf(t) {
+    var e = t.explain || {}, steps = Array.isArray(e.steps) ? e.steps.filter(Boolean) : [];
+    return { why: String(e.why || ''), steps: steps, done: String(e.done || ''), any: !!(e.why || steps.length || e.done) };
+  }
+  // the first open task is the one a project shows as "Next": its id comes from README Next steps (data.summary.next)
+  function nextOf(w, items, owner) {
+    var n = w.summary && w.summary.next;
+    if (!n || !n.text) return null;
+    var it = n.id ? items.filter(function (x) { return x.task.id === String(n.id); })[0] : null;
+    return { id: n.id || null, text: it ? it.task.name : stripMd(n.text), item: it || null, who: it ? (it.who || null) : null, mine: !!(it && it.yours), size: it && it.needs ? it.needs.size : null, obj: n.id ? topObj(w, n.id) : null };
+  }
+  // done, open and total per top-level objective with the names of the done tasks: the data count (every revision for the done
+  // ones) when it is there, else the current revision
+  function objProgress(w, tasks) {
+    var out = {};
+    if (w.progress && Array.isArray(w.progress.objectives)) {
+      w.progress.objectives.forEach(function (o) { out[o.id] = { done: o.done, open: o.open, total: o.total, doneTasks: o.done_tasks || [] }; });
+      return out;
+    }
+    tasks.forEach(function (t) {
+      if (!t.objective) return;
+      var o = out[t.objective] || (out[t.objective] = { done: 0, open: 0, total: 0, doneTasks: [] });
+      o.total++;
+      if (t.state === 'done') { o.done++; o.doneTasks.push({ id: t.id, name: t.name }); } else o.open++;
+    });
+    return out;
+  }
+  // one stage per top-level objective: tasks done and total, and which one is the current one (the first not finished)
+  function stagesOf(w, tasks) {
+    var out = [], now = false, op = objProgress(w, tasks);
+    (w.objectives || []).forEach(function (o) {
+      if (o.id.indexOf('.') >= 0) return;
+      var p = op[o.id] || { done: 0, open: 0, total: 0 };
+      var st = p.total && p.done === p.total ? 'done' : 'later';
+      if (st !== 'done' && p.total && !now) { st = 'now'; now = true; }
+      out.push({ id: o.id, name: o.name, done: p.done, open: p.open, total: p.total, pct: p.total ? Math.round(100 * p.done / p.total) : 0, state: st });
+    });
+    return out;
+  }
+  function topObj(w, id) {
+    var top = String(id || '').split('.')[0], o = (w.objectives || []).filter(function (x) { return x.id === top; })[0];
+    return o ? { id: top, name: o.name } : null;
+  }
+  // an embedded image is shown only when it is a base64 png, jpeg or svg
+  function safeImg(src) { return typeof src === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+\/=]+$/.test(src) ? src : null; }
+  function isBriefRec(r) { return /^brief(-|$)/.test(r.slug || ''); }
+  // records of a work that are new since the files last seen (a list of record files); none when nothing is known
+  function newsOf(w, seen) {
+    if (!Array.isArray(seen)) return [];
+    return (w.records || []).filter(function (r) { return !isBriefRec(r) && seen.indexOf(r.file) < 0; });
+  }
+  // a brief or a result: lines as blocks { k: 'p'|'h'|'li'|'oli'|'pre', t }. The text is never markup.
+  function docBlocks(text) {
+    var out = [], lines = String(text == null ? '' : text).split('\n'), i = 0, m, buf;
+    while (i < lines.length) {
+      var l = lines[i];
+      if (/^\s*```/.test(l)) {
+        buf = []; i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) buf.push(lines[i++]);
+        i++; out.push({ k: 'pre', t: buf.join('\n') }); continue;
+      }
+      if (!l.trim()) { i++; continue; }
+      if ((m = /^\s*#{1,6}\s+(.*)$/.exec(l))) out.push({ k: 'h', t: m[1] });
+      else if ((m = /^\s*[-*]\s+(.*)$/.exec(l))) out.push({ k: 'li', t: m[1] });
+      else if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) out.push({ k: 'oli', t: m[1] });
+      else if ((m = /^>\s?(.*)$/.exec(l))) out.push({ k: 'p', t: m[1] });
+      else out.push({ k: 'p', t: l.trim() });
+      i++;
+    }
+    return out;
   }
   function cmpItems(a, b) {   // dated first by date, then undated, then by id
     if (a.date && !b.date) return -1;
@@ -782,8 +955,16 @@ var Board = (function () {
     (data.works || []).forEach(function (w) {
       if (!isLive(w)) return;
       var all = tasksOf(w).filter(function (t) { return t.section !== 'Dropped' && t.state !== 'dropped'; });
-      var items = all.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); }).map(function (t) { return taskItem(w, t, today, lang, owner); });
-      var done = all.filter(function (t) { return t.state === 'done'; }).length, total = done + items.length;
+      var items = all.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); }).map(function (t) { return taskItem(w, t, today, lang, owner, data.executor_word); });
+      var doneTasks = all.filter(function (t) { return t.state === 'done'; }).sort(function (a, b) { return cmpId(a.id, b.id); });
+      var done = doneTasks.length, total = done + items.length;
+      if (w.progress && typeof w.progress.total === 'number') { done = w.progress.done; total = w.progress.total; }   // every revision counts (bin/board)
+      var waitN = items.filter(function (x) { return x.cls === 'others'; }).length;
+      var mineN = items.filter(function (x) { return x.yours; }).length;
+      var nextC = nextOf(w, items, owner), rv = items.filter(function (x) { return x.cls === 'review'; })[0];
+      if (rv && (!nextC || !nextC.item || !nextC.item.yours || nextC.item.cls === 'review')) {   // a result to review comes first when the chosen next is not the owner's
+        nextC = { id: rv.task.id, text: fill(T(lang).x_review_next, { name: stripMd(rv.task.name) }), item: rv, who: rv.who, mine: true, size: rv.needs ? rv.needs.size : null, obj: topObj(w, rv.task.id) };
+      }
       var dated = items.filter(function (x) { return x.date; }).sort(function (a, b) { return cmpStr(a.date, b.date) || cmpId(a.task.id, b.task.id); });
       var doing = items.filter(function (x) { return x.task.state === 'doing'; }).length;
       var near = dated.length ? dated[0] : null, soon = !!near && near.due.delta <= 7;
@@ -791,7 +972,9 @@ var Board = (function () {
         work: w, path: w.path, name: workName(w), slot: ctxSlot(data, w.context), paused: w.status === 'paused',
         items: items, groups: groupItems(w, items, lang), allCount: items.length,
         doing: doing, done: done, total: total, pct: total ? Math.round(100 * done / total) : 0,
-        waits: items.filter(function (x) { return x.who && !x.mine; }).length,
+        waits: waitN, mineN: mineN, group: mineN ? 'need' : waitN ? 'wait' : 'run',
+        next: nextC, stages: stagesOf(w, all), objP: objProgress(w, all), doneTasks: doneTasks, planNow: !!(w.progress && w.progress.source === 'current'),
+        what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
         nearest: near, nextDue: near ? near.due : null, dueSoon: soon, defaultOpen: doing > 0 || soon,
         lastChange: w.last_change || null, idle: w.days_idle === undefined ? null : w.days_idle, nextSteps: realItems(w.next_steps),
         narrowed: false, forceOpen: false
@@ -816,7 +999,7 @@ var Board = (function () {
         var hits = c.items.filter(function (it) { var th = taskHay(it.task); return hasAll(ts, th) || (!pm && hasAll(ts, wh + ' ' + th)); });
         if (!pm && !hits.length) return;
         nTasks += hits.length;
-        c = Object.assign({}, c, { projectMatch: pm, hits: hits.length, forceOpen: !pm });
+        c = Object.assign({}, c, { projectMatch: pm, hits: hits.length, forceOpen: true });
         if (!pm && !showAll[c.path]) { c.narrowed = true; c.items = hits; c.groups = groupItems(c.work, hits, lang); }
       }
       if (f.quick) {
@@ -825,9 +1008,16 @@ var Board = (function () {
         c = Object.assign({}, c, { forceOpen: true });
         if (!showAll[c.path]) { c.narrowed = true; c.items = qs; c.groups = groupItems(c.work, qs, lang); }
       }
+      if (f.kf) {   // the counters of Hoy filter (open projects only, as they count): tasks in progress, tasks with a date in the next 7 days
+        if (c.paused) return;
+        var ks = c.items.filter(function (it) { return f.kf === 'doing' ? it.task.state === 'doing' : !!(it.date && it.due && it.due.delta <= 7); });
+        if (!ks.length) return;
+        c = Object.assign({}, c, { forceOpen: true });
+        if (!showAll[c.path]) { c.narrowed = true; c.items = ks; c.groups = groupItems(c.work, ks, lang); }
+      }
       (c.paused ? paused : active).push(c);
     });
-    if (f.quick) nTasks = active.concat(paused).reduce(function (n, c) { return n + c.items.length; }, 0);
+    if (f.quick || f.kf) nTasks = active.concat(paused).reduce(function (n, c) { return n + c.items.length; }, 0);
     var closed = [];
     if (ts.length && !f.quick) (data.works || []).forEach(function (w) {
       if (!isClosed(w) || (ctx.length && ctx.indexOf(w.context) < 0)) return;
@@ -865,24 +1055,15 @@ var Board = (function () {
       c.items.forEach(function (it) {
         var t = it.task;
         if (it.date) fechas.push(it);
-        if (!it.who || it.mine) return;
-        if (exe && same(it.who, exe)) {
-          // A brief (slug "brief" or "brief-...", done or WIP) is the architect's order, never a result:
-          // a result is a done record that is not a brief, dated on or after the last brief.
-          var recs = (w.records || []).filter(function (r) { return r.task === t.id; });
-          function isBrief(r) { return /^brief(-|$)/.test(r.slug || ''); }
-          var briefDates = recs.filter(isBrief).map(function (r) { return r.date; }).filter(Boolean).sort();
-          var lastBrief = briefDates.length ? briefDates[briefDates.length - 1] : null;
-          var res = recs.filter(function (r) { return !isBrief(r) && r.state === 'done' && (!lastBrief || !r.date || r.date >= lastBrief); })[0];
-          if (res) resultados.push({ work: w, task: t, record: res, phrase: phrase(lang, 'review', w, t) });
-          else {
-            var dates = recs.map(function (r) { return r.date; }).filter(Boolean).sort();
-            var since = lastBrief || dates[0] || null;
-            delegado.push({ work: w, task: t, brief: since, since: since ? diff(since, today) : null, phrase: phrase(lang, 'review', w, t) });
-          }
+        if (it.cls === 'review') resultados.push({ work: w, task: t, record: it.res, phrase: phrase(lang, 'review', w, t) });
+        else if (it.cls === 'agent') {
+          // an order with no answer warns after 3 days from the last brief, and only when it is not after another open task nor Blocked
+          if (it.briefDate && it.briefDays > 3 && !it.after.length && !it.blocked)
+            delegado.push({ work: w, task: t, brief: it.briefDate, since: it.briefDays, phrase: phrase(lang, 'review', w, t) });
+        } else if (it.cls === 'others') {
+          it.age = waitAge(lang, t.waiting.since, today);
+          (byWho[it.who] = byWho[it.who] || []).push(it);
         }
-        it.age = waitAge(lang, t.waiting.since, today);
-        (byWho[it.who] = byWho[it.who] || []).push(it);
       });
       if (w.days_idle !== null && w.days_idle !== undefined && w.days_idle >= dorm) dormidos.push({ work: w, days: w.days_idle, phrase: phrase(lang, 'resume', w) });
     });
@@ -893,6 +1074,10 @@ var Board = (function () {
       return { who: who, items: its, max: its[0].age ? its[0].age.days : null };
     }).sort(function (a, b) {
       return (b.max === null ? -1 : b.max) - (a.max === null ? -1 : a.max) || b.items.length - a.items.length || cmpStr(a.who, b.who);
+    });
+    // the same waits as one flat list, the oldest first (the compact list of Hoy)
+    var espFlat = [].concat.apply([], esperando.map(function (g) { return g.items; })).sort(function (a, b) {
+      return waited(b) - waited(a) || cmpStr(a.who, b.who) || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id);
     });
     resultados.sort(function (a, b) { return cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id); });
     delegado.sort(function (a, b) { return (b.since === null ? -1 : b.since) - (a.since === null ? -1 : a.since) || cmpStr(a.work.slug, b.work.slug); });
@@ -924,11 +1109,11 @@ var Board = (function () {
       curso: { n: doing, projects: doingProj },
       fechas: { n: week.length, total: fechas.length, nearest: week.length ? week[0].date : null, overdue: fechas.filter(function (x) { return x.due.delta < 0; }).length },
       esperando: { n: nEsp },
-      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length + delegado.length },
+      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length, sinrespuesta: delegado.length },
       salud: { n: health.length }
     };
     return {
-      lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, avisos: avisos, prs: prs,
+      lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, espFlat: espFlat, avisos: avisos, prs: prs,
       resultados: resultados, delegado: delegado, dormidos: dormidos, incoherencias: incoh, health: health,
       projects: viewProjects(data, today, {})
     };
@@ -1023,12 +1208,23 @@ var Board = (function () {
       return { id: o.id, name: o.name, criterion: o.criterion, done: d, total: ts.length, pct: ts.length ? Math.round(100 * d / ts.length) : 0, sub: o.id.indexOf('.') >= 0 };
     });
     var open = tasks.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); });
-    var groups = groupItems(w, open.map(function (t) { return taskItem(w, t, today, lang, owner); }), lang);
+    var groups = groupItems(w, open.map(function (t) { return taskItem(w, t, today, lang, owner, data.executor_word); }), lang);
+    var objP = objProgress(w, tasks);
+    objectives.forEach(function (o) { var p = objP[o.id]; if (!o.sub && p) { o.done = p.done; o.total = p.total; o.pct = p.total ? Math.round(100 * p.done / p.total) : 0; } });
+    (w.objectives || []).forEach(function (o) {   // an objective with nothing open (finished) is listed too, with what is done
+      if (o.id.indexOf('.') >= 0 || groups.some(function (g) { return g.objective === o.id; }) || !objP[o.id] || !objP[o.id].total) return;
+      groups.push({ objective: o.id, name: o.name, tasks: [], items: [] });
+    });
+    groups.sort(function (a, b) { return a.objective === '' ? 1 : b.objective === '' ? -1 : cmpId(a.objective, b.objective); });
+    groups.forEach(function (g) { g.prog = objP[g.objective] || null; });
     var records = (w.records || []).slice().sort(function (a, b) { return cmpStr(b.date || '', a.date || '') || cmpStr(b.file, a.file); });
-    var done = tasks.filter(function (t) { return t.state === 'done'; }).length;
+    var done = tasks.filter(function (t) { return t.state === 'done'; }).length, totalT = tasks.length;
+    if (w.progress && typeof w.progress.total === 'number') { done = w.progress.done; totalT = w.progress.total; }
     return {
+      what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
+      planNow: !!(w.progress && w.progress.source === 'current'),
       lang: lang, work: w, name: workName(w), slot: ctxSlot(data, w.context), objectives: objectives, inProgress: realItems(w.in_progress), open: groups, openCount: open.length,
-      stats: { pct: tasks.length ? Math.round(100 * done / tasks.length) : 0, done: done, total: tasks.length, open: open.length, doing: open.filter(function (t) { return t.state === 'doing'; }).length, records: records.length },
+      stats: { pct: totalT ? Math.round(100 * done / totalT) : 0, done: done, total: totalT, open: open.length, doing: open.filter(function (t) { return t.state === 'doing'; }).length, records: records.length },
       records: records, lessons: w.lessons || 0, phrase: phrase(lang, 'resume', w), readmePath: w.path + '/README.md'
     };
   }
@@ -1098,7 +1294,7 @@ var Board = (function () {
   var logic = {
     I18N: I18N, fill: fill, cnt: cnt, dnum: dnum, diff: diff, addDays: addDays, friendly: friendly, dayLabel: dayLabel, fullDay: fullDay, weekdayDay: weekdayDay,
     stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed, isNothing: isNothing, initials: initials,
-    taskDesc: taskDesc, taskItem: taskItem, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
+    taskDesc: taskDesc, taskItem: taskItem, expOf: expOf, nextOf: nextOf, stagesOf: stagesOf, safeImg: safeImg, newsOf: newsOf, docBlocks: docBlocks, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
     workOrders: workOrders, taskOrders: taskOrders, waitAge: waitAge, viewHealth: viewHealth,
     reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, viewHarness: viewHarness, viewTeams: viewTeams, exportPlain: exportPlain, phrase: phrase
@@ -1271,14 +1467,14 @@ var Board = (function () {
     opts = opts || {};
     var s = T(lang), t = it.task;
     var cb = clampBlock(it.desc ? md(it.desc) : [s.no_desc], it.desc ? '' : ' none', 2, !!it.desc), desc = cb[0], more = cb[1];
-    var chips = [];
-    if (opts.showMine && it.mine) chips.push(chip('accent', null, s.your_turn_chip));
+    var chips = [], u = unfold(it);
+    if (opts.showMine && it.yours) chips.push(chip('accent', null, s.your_turn_chip));
     else if (opts.showWait && it.who && !it.mine) chips.push(chip('neutral', null, '⇢ ' + it.who));
     if (t.state === 'doing') chips.push(chip('neutral', 'play', s.doing_chip));
-    return el('div', { class: 'trow' + (opts.showMine && it.mine ? ' mine' : '') }, [
+    return el('div', { class: 'trow' + (opts.showMine && it.yours ? ' mine' : ''), 'data-task': t.id }, [
       el('div', { class: 'tmain' }, [
-        el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, md(t.name))].concat(chips)),
-        needsLine(it), desc, more
+        el('div', { class: 'thead' }, [u.btn, pill(t.id), el('span', { class: 'tname' }, md(t.name))].concat(chips, taskChips(it))),
+        needsLine(it), desc, more, u.box
       ].reduce(flat, [])),
       el('div', { class: 'tside' }, [dueChip(it.due)].concat(taskButtons(it)))
     ]);
@@ -1322,25 +1518,152 @@ var Board = (function () {
     var h = d.querySelector('h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); }
   }
 
+  function lstore(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } return null; }
+  // what changed since the last visit to each project: the record files seen then, kept in the browser (nothing before the first visit)
+  var seen = {}, seenOk = false;
+  function recFiles(w) { return (w.records || []).map(function (r) { return r.file; }); }
+  function loadSeen() {
+    var m = lstore('board.seen'), changed = false;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) m = {};
+    (data.works || []).forEach(function (w) { if (!Array.isArray(m[w.path])) { m[w.path] = recFiles(w); changed = true; } });
+    if (changed) lstore('board.seen', m);
+    seenOk = lstore('board.seen') !== null;
+    seen = m;
+  }
+  function newsFor(w) { return seenOk ? newsOf(w, seen[w.path]) : []; }
+  function markSeen(w) { seen[w.path] = recFiles(w); lstore('board.seen', seen); }
+
+  // a brief or a result of a task: a folded block made with nodes only (the text of a record is somebody else's text)
+  function docNodes(d, label) {
+    var s = T(lang), body = el('div', { class: 'doc-body' }), list = null, tag = '';
+    docBlocks(d.text).forEach(function (b) {
+      if (b.k === 'li' || b.k === 'oli') {
+        var t = b.k === 'li' ? 'ul' : 'ol';
+        if (!list || tag !== t) { list = el(t, null, []); tag = t; body.appendChild(list); }
+        list.appendChild(el('li', null, md(b.t)));
+        return;
+      }
+      list = null;
+      if (b.k === 'pre') body.appendChild(el('pre', null, [b.t]));
+      else if (b.k === 'h') body.appendChild(el('p', { class: 'doc-h' }, md(b.t)));
+      else body.appendChild(el('p', null, md(b.t)));
+    });
+    if (d.truncated) body.appendChild(el('p', { class: 'muted small' }, [fill(s.x_doc_cut, { n: (data && data.doc_limit) || String(d.text || '').length, m: d.bytes })]));
+    return el('details', { class: 'doc' }, [el('summary', null, [el('strong', null, [label]), ' ', el('span', { class: 'muted' }, [d.title || d.slug || '']), d.date ? el('span', { class: 'muted' }, [' · ' + d.date]) : null]), body]);
+  }
+  // what unfolds under a task: why, steps, done when; the old text and "not explained yet" when there is none; brief and latest result
+  function taskDetail(it) {
+    var s = T(lang), e = it.exp, kids = [];
+    if (e.any) {
+      if (e.why) kids.push(el('div', null, [el('h5', null, [s.x_why]), el('p', null, md(e.why))]));
+      if (e.steps.length) kids.push(el('div', null, [el('h5', null, [s.x_steps]), e.steps.length === 1 ? el('p', null, md(e.steps[0])) : el('ol', null, e.steps.map(function (x) { return el('li', null, md(x)); }))]));
+      if (e.done) kids.push(el('div', null, [el('h5', null, [s.x_done_when]), el('p', null, md(e.done))]));
+    } else {
+      if (it.desc) kids.push(el('p', null, md(it.desc)));
+      kids.push(el('p', { class: 'muted small' }, [s.x_unexplained]));
+    }
+    if (it.brief) kids.push(docNodes(it.brief, s.x_brief));
+    if (it.result) kids.push(docNodes(it.result, s.x_result));
+    return kids;
+  }
+  // the toggle of a task and its detail box (built the first time it opens); what is unfolded survives the minute reload
+  function unfold(it) {
+    var s = T(lang), key = it.work.path + '|' + it.task.id, box = el('div', { class: 'tdetail hidden' }), built = false;
+    var btn = el('button', { type: 'button', class: 'tgl', 'aria-expanded': 'false', 'aria-label': s.x_show + ': ' + it.task.name, title: s.x_show }, [svg('chevron', 'sm')]);
+    function set(o, keep) {
+      if (o && !built) { taskDetail(it).forEach(function (k) { box.appendChild(k); }); built = true; }
+      box.classList.toggle('hidden', !o); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); btn.setAttribute('title', o ? s.x_hide : s.x_show);
+      if (!keep) { var st = store('board.tasks') || {}; if (o) st[key] = 1; else delete st[key]; store('board.tasks', st); }
+    }
+    btn.onclick = function () { set(btn.getAttribute('aria-expanded') !== 'true'); };
+    if ((store('board.tasks') || {})[key]) set(true, true);
+    return { btn: btn, box: box, open: function () { set(true); } };
+  }
+  function taskChips(it) {
+    var s = T(lang);
+    return [it.cls === 'review' ? chip('good', 'okcircle', s.av_review) : null, it.after.length ? chip('neutral', 'clock', s.x_after, fill(s.x_after_t, { ids: it.after.join(', ') })) : null, it.blocked ? chip('warnt', 'pause', s.x_blocked) : null];
+  }
+  function openDiagram(d) {
+    var dlg = document.getElementById('dlg'), img = document.getElementById('dlgimg');
+    if (!dlg || !safeImg(d.src)) return;
+    img.setAttribute('src', d.src); img.setAttribute('alt', T(lang).x_diagram);
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function diagramBtn(d) {
+    var s = T(lang);
+    if (!d || !safeImg(d.src)) return null;
+    return el('button', { type: 'button', class: 'diagbtn', title: s.x_enlarge, 'aria-label': s.x_enlarge, onclick: function () { openDiagram(d); } }, [el('img', { src: d.src, alt: s.x_diagram })]);
+  }
+  function overview(what, where, diagram, goal, whereDate) {
+    var s = T(lang), left = [], w0 = what || (goal ? stripMd(goal).slice(0, 400) : '');
+    if (w0) left.push(el('h4', null, [s.x_what]), el('p', null, md(w0)));
+    if (where) left.push(el('h4', null, [s.x_where, whereDate ? el('span', { class: 'wdate', title: s.x_old }, [' · ' + friendly(whereDate, today, lang, 'past').text]) : null]), el('p', null, md(where)));
+    var diag = diagramBtn(diagram);
+    if (!left.length && !diag) return null;
+    return el('div', { class: 'pc-over' }, [el('div', null, left), diag]);
+  }
   // one project card: a <details> whose summary says everything at a glance; the body has the open tasks by objective
   function projTaskRow(it) {
-    var s = T(lang), t = it.task, mark = null;
+    var s = T(lang), t = it.task, mark = null, u = unfold(it);
     var cb = it.desc ? clampBlock(md(it.desc), '', 2, true) : [null, null];
     if (t.state === 'doing') mark = el('span', { class: 'ndoing' }, [s.doing_chip]);
     var who = it.mine ? chip('accent', null, s.you) : it.who ? chip('neutral', null, '⇢ ' + it.who) : null;
-    return el('div', { class: 'trow' + (it.who && !it.mine ? ' other' : '') }, [
-      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [pill(t.id), el('span', { class: 'tname' }, md(t.name)), mark]), needsLine(it), cb[0], cb[1]].reduce(flat, [])),
+    var row = el('div', { class: 'trow' + (it.cls === 'others' ? ' other' : ''), 'data-task': t.id }, [
+      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [u.btn, pill(t.id), el('span', { class: 'tname' }, md(t.name)), mark].concat(taskChips(it))), needsLine(it), cb[0], cb[1], u.box].reduce(flat, [])),
       el('div', { class: 'tside' }, [who, dueChip(it.due)].concat(taskButtons(it)))
     ]);
+    row.__unfold = u.open;
+    return row;
+  }
+  function nextLine(c) {
+    var s = T(lang), n = c.next, kids = [el('span', { class: 'nl' }, [s.x_next + ':'])];
+    var btn = el('button', { type: 'button', class: 'nbtn' }, hl(n.text));
+    btn.onclick = function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var d = btn.closest('details'); if (d) d.open = true;
+      var rows = d ? d.querySelectorAll('.trow') : [], row = null;
+      Array.prototype.forEach.call(rows, function (r) { if (n.id && r.getAttribute('data-task') === n.id) row = r; });
+      if (row && row.__unfold) { row.__unfold(); row.scrollIntoView({ block: 'center' }); }
+    };
+    kids.push(btn);
+    if (n.item) {
+      if (n.mine) kids.push(chip('accent', null, s.your_turn_chip));
+      else if (n.who) kids.push(chip('neutral', null, '⇢ ' + n.who));
+      var v = needsView(n.item.needs, lang);
+      if (v && v.size) kids.push(el('span', { class: 'chip sz sz-' + v.size }, [v.sizeLabel]));
+    }
+    return el('div', { class: 'pc-next' }, kids);
+  }
+  function doneFold(list) {
+    var s = T(lang);
+    return el('details', { class: 'donefold' }, [el('summary', null, [fill(s.x_see_done, { n: list.length })]),
+      el('ul', null, list.map(function (t) { return el('li', null, [pill(t.id, 'plain'), ' '].concat(md(t.name))); }))]);
+  }
+  function ofTxt(d, t, planNow) { return fill(T(lang).x_tasks_of, { d: d, t: t }) + (planNow ? ' ' + T(lang).x_plan_now : ''); }
+  // stages (240 px in all) and, beside them, the objective of the next step and how many tasks are done
+  function stageLine(c) {
+    var s = T(lang), kids = [], n = c.stages.length;
+    if (n) {
+      var wd = Math.max(14, Math.floor((240 - 4 * (n - 1)) / n));
+      c.stages.forEach(function (st) {
+        var tt = fill(s.x_stage, { id: st.id, name: stripMd(st.name), d: st.done, t: st.total });
+        kids.push(el('span', { class: 'sb' + (st.state === 'now' ? ' now' : ''), role: 'img', title: tt, 'aria-label': tt, style: 'width:' + wd + 'px' }, [el('span', { style: 'width:' + st.pct + '%' })]));
+      });
+    } else if (c.total) {
+      kids.push(el('span', { class: 'progress thin', role: 'img', 'aria-label': c.pct + '%' }, [el('span', { style: 'width:' + c.pct + '%' })]));
+    }
+    var obj = c.next && c.next.obj ? stripMd(c.next.obj.name) : '';
+    var txt = (obj ? s.x_now + ': ' + obj : '') + (c.total ? (obj ? ' · ' : '') + ofTxt(c.done, c.total, c.planNow) : '');
+    if (txt) kids.push(el('span', { class: 'ahora' }, [txt]));
+    return kids.length ? el('div', { class: 'pc-stage' }, kids) : null;
   }
   function projCard(c, onUnfilter) {
     var s = T(lang), w = c.work, saved = store('board.proj') || {};
-    var open = c.forceOpen ? true : (c.path in saved ? !!saved[c.path] : c.defaultOpen);
+    var open = c.forceOpen ? true : !!saved[c.path];
+    var news = newsFor(w), newsEl = null;
+    if (news.length) newsEl = el('span', { class: 'chip news', title: news.map(function (r) { return r.title || r.slug; }).join('\n') }, [el('span', { class: 'dot' }), cnt(lang, 'x_news', news.length)]);
     var facts = [];
-    if (c.total) facts.push(el('span', { class: 'pc-prog', title: fill(s.n_of, { d: c.done, t: c.total }) }, [
-      el('span', { class: 'pc-pn' }, [c.done + '/' + c.total]),
-      el('span', { class: 'progress thin', role: 'img', 'aria-label': c.pct + '%' }, [el('span', { style: 'width:' + c.pct + '%' })])
-    ]));
+    if (c.mineN) facts.push(chip('accent', null, cnt(lang, 'x_mine', c.mineN)));
     if (c.doing) facts.push(chip('accent', 'play', fill(s.n_doing, { n: c.doing })));
     facts.push(dueChip(c.nextDue));
     if (c.waits) facts.push(el('span', { class: 'muted small' }, [cnt(lang, 'n_waits', c.waits)]));
@@ -1348,22 +1671,45 @@ var Board = (function () {
     if (last) facts.push(el('span', { class: 'muted small', title: s.last_act + ': ' + w.last_change }, [last]));
     var sum = el('summary', null, [
       el('div', { class: 'pc-row' }, [
-        el('div', { class: 'pc-lead' }, [svg('chevron', 'caret'), ctxChip(c.slot, w.context), el('span', { class: 'pc-title' }, hl(c.name))]),
+        el('div', { class: 'pc-lead' }, [svg('chevron', 'caret'), ctxChip(c.slot, w.context), el('span', { class: 'pc-title' }, hl(c.name)), newsEl]),
         el('div', { class: 'pc-facts' }, facts)
       ]),
-      w.goal ? el('div', { class: 'pc-goal clamp1', title: stripMd(w.goal) }, hl(stripMd(w.goal))) : null
+      c.next ? nextLine(c) : null,
+      stageLine(c)
     ]);
     var body = [];
     if (c.narrowed) {
       var un = el('button', { type: 'button', class: 'linkbtn', onclick: onUnfilter }, [fill(s.show_all_tasks, { n: c.allCount })]);
       body.push(el('div', { class: 'pc-narrow small muted' }, [cnt(lang, 'r_tasks', c.items.length) + ' · ', un]));
+    } else {
+      var ov = overview(c.what, c.where, c.diagram, w.goal, c.whereDate);
+      if (ov) body.push(ov);
     }
-    c.groups.forEach(function (g) {
-      body.push(el('div', { class: 'ogroup' }, [
-        el('div', { class: 'ohead' }, (g.objective ? [g.objective + ' · '] : []).concat(md(g.name))),
-        el('div', null, g.items.map(projTaskRow))
-      ]));
-    });
+    function groupBlock(g, st) {
+      var id = g ? g.objective : st.id, pr = c.objP[id] || null;
+      var doneL = !c.narrowed && pr ? pr.doneTasks : [];
+      var title = [];
+      if (id) title.push(id + ' · ');
+      title = title.concat(md(g ? g.name : st.name));
+      var head = [el('span', { class: 'otitle' }, title)];
+      if (!c.narrowed && pr && pr.total) head.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: pr.done, o: pr.open })]));
+      if (!c.narrowed && pr && pr.total && pr.open === 0) head.push(chip('good', 'okcircle', s.x_finished));
+      var kids = [el('div', { class: 'ohead' }, head)];
+      if (g) kids.push(el('div', null, g.items.map(projTaskRow)));
+      if (doneL.length) kids.push(doneFold(doneL));
+      return el('div', { class: g ? 'ogroup' : 'ostage' }, kids);
+    }
+    if (!c.narrowed && c.stages.length) {
+      var used = {};
+      c.stages.forEach(function (st) {
+        var g = c.groups.filter(function (x) { return x.objective === st.id; })[0];
+        if (g) used[st.id] = true;
+        if (g || st.total) body.push(groupBlock(g || null, st));
+      });
+      c.groups.forEach(function (g) { if (!used[g.objective] && !c.stages.some(function (st) { return st.id === g.objective; })) body.push(groupBlock(g, null)); });
+    } else {
+      c.groups.forEach(function (g) { body.push(groupBlock(g, null)); });
+    }
     if (!c.items.length) {
       body.push(el('p', { class: 'pc-none muted' }, [s.no_open]));
       if (c.nextSteps.length) {
@@ -1377,9 +1723,10 @@ var Board = (function () {
     ]);
     d.addEventListener('toggle', function () {
       measureClamps();
+      if (d.open && news.length) { markSeen(w); news = []; if (newsEl && newsEl.parentNode) newsEl.parentNode.removeChild(newsEl); }
       if (c.forceOpen) return;
       var st = store('board.proj') || {};
-      if (!(c.path in st) && d.open === c.defaultOpen) return;
+      if (!(c.path in st) && d.open === false) return;
       if (st[c.path] === d.open) return;
       st[c.path] = d.open; store('board.proj', st);
     });
@@ -1414,15 +1761,23 @@ var Board = (function () {
   }
   function sideEsperando(vm) {
     var s = T(lang), eb = el('div', null, []);
-    if (!vm.esperando.length) eb.appendChild(emptyMsg(s.e_esperando));
-    vm.esperando.forEach(function (g) {
-      eb.appendChild(el('div', { class: 'who' }, [el('span', { class: 'avatar', 'aria-hidden': 'true' }, [initials(g.who)]), el('span', null, [g.who]), el('span', { class: 'count' }, [String(g.items.length)]),
-        g.max === null ? null : el('span', { class: 'oldest chip ' + (g.max >= 7 ? 'warnt' : 'neutral') }, [g.max === 0 ? s.today : days(g.max)])]));
-      eb.appendChild(expandList(g.items, 3, function (x) {
-        var age = !x.age ? null : el('span', { class: x.age.warn ? 'age chip warnt' : 'age li-sub', title: x.age.since }, [x.age.label]);
-        return el('li', null, [el('div', { class: 'li-main' }, [wline(x.work, ctxSlot(data, x.work.context)), el('div', { class: 'li-sub' }, [x.task.id + ' '].concat(md(x.task.name))), needsLi(x), age]), dueChip(x.due)]);
-      }));
-    });
+    if (!vm.espFlat.length) { eb.appendChild(emptyMsg(s.e_esperando)); return eb; }
+    eb.appendChild(expandList(vm.espFlat, 6, function (x) {
+      var age = !x.age ? null : el('span', { class: 'wage ' + (x.age.warn ? 'chip warnt' : 'li-sub'), title: x.age.since }, [x.age.label]);
+      var body = el('div', { class: 'wt-body' }), built = false;
+      var d = el('details', { class: 'wt' }, [
+        el('summary', null, [el('span', { class: 'wwho' }, [x.who + ':']), el('span', { class: 'wname' }, md(x.task.name)), age, dueChip(x.due)]),
+        body
+      ]);
+      d.addEventListener('toggle', function () {
+        if (!d.open || built) return;
+        built = true;
+        body.appendChild(wline(x.work, ctxSlot(data, x.work.context)));
+        var nl = needsLi(x); if (nl) body.appendChild(nl);
+        taskDetail(x).forEach(function (k) { body.appendChild(k); });
+      });
+      return el('li', { class: 'wli' }, [d]);
+    }));
     return eb;
   }
   function sidePrs(vm) {
@@ -1472,8 +1827,8 @@ var Board = (function () {
         text = s.idle + ' ' + days(a.days) + ' · ' + s.sleep_q;
         copy = copyBtn(a.phrase, s.copy_resume, true);
       } else {
-        kind = chip(a.kind === 'result' ? 'good' : 'warnt', a.kind === 'result' ? 'okcircle' : 'clock', s.av_review);
-        var tpl = fill(a.kind === 'result' ? s.av_result : s.av_deleg, { id: a.task.id, name: '\u0000' }).split('\u0000');
+        kind = chip(a.kind === 'result' ? 'good' : 'warnt', a.kind === 'result' ? 'okcircle' : 'clock', a.kind === 'result' ? s.av_review : s.av_noans);
+        var tpl = fill(a.kind === 'result' ? s.av_result : s.av_deleg, { id: a.task.id, n: a.since, name: '\u0000' }).split('\u0000');
         nodes = [tpl[0]].concat(md(a.task.name), [tpl[1] || '']);
         if (a.kind === 'deleg' && a.since !== null) extra = el('div', { class: 'li-sub' }, [s.brief_since + ': ' + friendly(a.brief, vm.today, lang, 'past').rel]);
         copy = copyBtn(a.phrase, s.copy_claude, true);
@@ -1485,24 +1840,40 @@ var Board = (function () {
     return rl ? el('div', null, [list, rl]) : list;
   }
 
+  // the project cards in three groups: what needs you, what waits for others, what runs without you
+  function appendBySituation(box, list, build) {
+    var s = T(lang);
+    [['need', s.x_g_need], ['wait', s.x_g_wait], ['run', s.x_g_run]].forEach(function (g) {
+      var cs = list.filter(function (c) { return c.group === g[0]; });
+      if (!cs.length) return;
+      box.appendChild(el('h3', { class: 'sit' }, [g[1], el('span', { class: 'count' }, [String(cs.length)])]));
+      cs.forEach(function (c) { box.appendChild(build(c)); });
+    });
+  }
   function renderHoy(vm) {
     var s = T(lang), k = vm.kpi, frag = [];
+    loadSeen();
     frag.push(el('h1', { class: 'page-title' }, [headTitle(vm)]));
     frag.push(el('p', { class: 'lede' }, [summaryText(vm)]));
 
     var projBox = el('div', { class: 'projbox' });
-    function showDoing() {
-      var ds = projBox.querySelectorAll('details.pcard.doing');
-      Array.prototype.forEach.call(ds, function (d) { d.open = true; });
-      if (ds.length) ds[0].scrollIntoView({ block: 'start' }); else goSec('proyectos');
-    }
     var fSub = k.fechas.nearest ? dayLabel(k.fechas.nearest, lang) + (k.fechas.overdue ? ' · ' + fill(s.k_overdue, { n: k.fechas.overdue }) : '') : s.k_nodate;
-    frag.push(el('div', { class: 'kpis' }, [
-      kpiTile(s.s_proyectos, k.proyectos.n, k.proyectos.paused ? fill(s.k_paused, { n: k.proyectos.paused }) : ' ', '', '', '', function () { goSec('proyectos'); }),
-      kpiTile(s.s_curso, k.curso.n, cnt(lang, 'k_in_projects', k.curso.projects), '', '', '', showDoing),
-      kpiTile(s.s_fechas7, k.fechas.n, fSub, k.fechas.overdue ? 'bad' : '', k.fechas.overdue ? 'crit' : '', '', function () { goSec('fechas'); }),
-      kpiTile(s.s_avisos, k.avisos.n, fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }), '', k.avisos.n ? 'warn' : '', s.all_good, function () { goSec('avisos'); }, k.salud.n ? el('span', null, [el('span', { class: 'review health-note' }, [fill(s.h_small, { n: k.salud.n })]), reviewLine(vm.review)]) : reviewLine(vm.review))
-    ]));
+    var kf = store('board.kf'), kB = {};
+    kf = kf === 'doing' || kf === 'dated' ? kf : '';
+    function setKf(v) { kf = kf === v ? '' : v; unfilter = {}; store('board.kf', kf); draw(); }
+    function kBtn(label, n, sub, act, sig, bad, filter) {
+      return el('button', { type: 'button', class: 'kb' + (sig ? ' s-' + sig : ''), 'aria-pressed': filter ? 'false' : null, onclick: act }, [
+        el('span', { class: 'kt' }, [el('b', null, [String(n)]), label]), el('span', { class: 'ks' + (bad ? ' bad' : '') }, sub)
+      ]);
+    }
+    kB.all = kBtn(s.s_proyectos, k.proyectos.n, [k.proyectos.paused ? fill(s.k_paused, { n: k.proyectos.paused }) : ' '], function () {
+      ctxSel = []; quick = false; unfilter = {}; kf = ''; store('board.hctx', []); store('board.hquick', false); store('board.kf', '');
+      Q = ''; store('board.q', ''); if (searchEl) searchEl.value = ''; draw();
+    });
+    kB.doing = kBtn(s.s_curso, k.curso.n, [cnt(lang, 'k_in_projects', k.curso.projects)], function () { setKf('doing'); }, '', false, true);
+    kB.dated = kBtn(s.s_fechas7, k.fechas.n, [fSub], function () { setKf('dated'); }, k.fechas.overdue ? 'crit' : '', k.fechas.overdue > 0, true);
+    kB.av = kBtn(s.s_avisos, k.avisos.n, [k.avisos.n ? fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }) + (k.avisos.sinrespuesta ? ' · ' + fill(s.k_av_nr, { n: k.avisos.sinrespuesta }) : '') : s.all_good, k.salud.n ? el('span', { class: 'review health-note' }, [fill(s.h_small, { n: k.salud.n })]) : null, reviewLine(vm.review)], function () { goSec('avisos'); }, k.avisos.n ? 'warn' : '');
+    frag.push(el('div', { class: 'card kline' }, [kB.all, kB.doing, kB.dated, kB.av]));
 
     // main column: open projects, one collapsible card each
     var ctxSel = store('board.hctx'), unfilter = {}, lastQ = Q, ctxBtns = [], quick = store('board.hquick') === true, quickBtn = null;
@@ -1537,7 +1908,8 @@ var Board = (function () {
       if (Q !== lastQ) { lastQ = Q; unfilter = {}; }
       ctxBtns.forEach(function (b) { b.el.setAttribute('aria-pressed', (b.v ? ctxSel.indexOf(b.v) >= 0 : !ctxSel.length) ? 'true' : 'false'); });
       quickBtn.setAttribute('aria-pressed', quick ? 'true' : 'false');
-      var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick }), c = pv.counts, searching = pv.terms.length > 0 || quick;
+      kB.doing.setAttribute('aria-pressed', kf === 'doing' ? 'true' : 'false'); kB.dated.setAttribute('aria-pressed', kf === 'dated' ? 'true' : 'false');
+      var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick, kf: kf }), c = pv.counts, searching = pv.terms.length > 0 || quick || !!kf;
       clamps = []; hlTerms = pv.terms; openMenu = null;
       projBox.textContent = '';
       function card(x) {
@@ -1548,9 +1920,9 @@ var Board = (function () {
       if (searching) projBox.appendChild(el('p', { class: 'muted small', role: 'status', style: 'margin-bottom:10px' }, [
         cnt(lang, 'r_projects', c.projects) + ' · ' + cnt(lang, 'r_tasks', c.tasks) + (c.closed ? ' · ' + fill(s.r_closed, { n: c.closed }) : '')
       ]));
-      pv.active.forEach(function (x) { projBox.appendChild(card(x)); });
+      appendBySituation(projBox, pv.active, card);
       if (!c.projects && !c.closed) {
-        projBox.appendChild(el('div', { class: 'card pad' }, [emptyMsg(pv.terms.length ? fill(s.r_none, { q: Q.trim() }) : (ctxSel.length || quick ? s.none : s.e_proyectos), true)]));
+        projBox.appendChild(el('div', { class: 'card pad' }, [emptyMsg(pv.terms.length ? fill(s.r_none, { q: Q.trim() }) : (kf ? s.x_filter_none : ctxSel.length || quick ? s.none : s.e_proyectos), true)]));
       }
       if (pv.paused.length) {
         var saved = store('board.proj') || {}, pOpen = searching ? true : !!saved._paused;
@@ -1664,7 +2036,11 @@ var Board = (function () {
 
   function renderFicha(vm) {
     var s = T(lang), w = vm.work, out = [], st = vm.stats;
-    out.push(el('a', { class: 'backlink', href: '#cartera' }, [svg('back'), s.back]));
+    loadSeen(); markSeen(w);
+    out.push(el('div', { class: 'backlinks', style: 'display:flex;flex-wrap:wrap;gap:4px 18px' }, [
+      el('a', { class: 'backlink', href: '#hoy' }, [svg('back'), s.x_back_hoy]),
+      el('a', { class: 'backlink', href: '#cartera' }, [svg('back'), s.x_back_cart])
+    ]));
     var metas = [];
     if (w.type) metas.push(el('span', null, [w.type]));
     if (w.date) metas.push(el('span', null, [s.created + ' ' + friendly(w.date, today, lang, 'past').text]));
@@ -1678,8 +2054,10 @@ var Board = (function () {
       el('div', { class: 'metas' }, metas),
       el('div', { class: 'btns' }, [copyBtn(vm.phrase, s.resume, false), copyBtn(vm.readmePath, s.copy_path, false), orderMenu(workOrders(lang, w).slice(1))])
     ]));
+    var ovw = overview(vm.what, vm.where, vm.diagram, '', vm.whereDate);
+    if (ovw) out.push(el('section', { class: 'card' }, [ovw]));
     function tile(label, n, sub) { return el('div', { class: 'card kpi static' }, [el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]), el('span', { class: 'sub' }, [sub || ' '])]); }
-    out.push(el('div', { class: 'minikpis' }, [tile(s.progress, st.pct + '%', fill(s.n_of, { d: st.done, t: st.total })), tile(s.open_n, st.open), tile(s.doing_n, st.doing), tile(s.records_n, st.records)]));
+    out.push(el('div', { class: 'minikpis' }, [tile(s.progress, st.pct + '%', ofTxt(st.done, st.total, vm.planNow)), tile(s.open_n, st.open), tile(s.doing_n, st.doing), tile(s.records_n, st.records)]));
     out.push(el('h2', { class: 'h3' }, [s.objectives]));
     if (!vm.objectives.length) out.push(el('div', { class: 'card pad' }, [emptyMsg(s.no_objs, true)]));
     else {
@@ -1701,16 +2079,20 @@ var Board = (function () {
     out.push(el('h2', { class: 'h3' }, [s.open_tasks, el('span', { class: 'count' }, [String(vm.openCount)])]));
     if (!vm.open.length) out.push(el('div', { class: 'card pad' }, [emptyMsg(s.no_open)]));
     vm.open.forEach(function (g) {
-      out.push(el('div', { class: 'objgroup', id: 'obj-' + g.objective }, [
-        el('div', { class: 'oghead' }, [g.objective ? pill(g.objective, 'plain') : null, el('span', null, md(g.name))]),
-        el('div', { class: 'card' }, g.items.map(function (it) { return taskRow(it, { showMine: true, showWait: true }); }))
-      ]));
+      var pr = g.prog, hd = [g.objective ? pill(g.objective, 'plain') : null, el('span', null, md(g.name))];
+      if (pr && pr.total) hd.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: pr.done, o: pr.open })]));
+      if (pr && pr.total && pr.open === 0) hd.push(chip('good', 'okcircle', s.x_finished));
+      var kids = [el('div', { class: 'oghead' }, hd)];
+      if (g.items.length) kids.push(el('div', { class: 'card' }, g.items.map(function (it) { return taskRow(it, { showMine: true, showWait: true }); })));
+      if (pr && pr.doneTasks.length) kids.push(el('div', { class: 'card pad donecard' }, [doneFold(pr.doneTasks)]));
+      out.push(el('div', { class: 'objgroup', id: 'obj-' + g.objective }, kids));
     });
-    out.push(el('h2', { class: 'h3' }, [s.records, el('span', { class: 'count' }, [String(vm.records.length)])]));
-    out.push(vm.records.length ? el('div', { class: 'card' }, [el('ul', { class: 'timeline' }, vm.records.map(function (r) {
+    var recBody = null;
+    recBody = (vm.records.length ? el('div', { class: 'card' }, [el('ul', { class: 'timeline' }, vm.records.map(function (r) {
       return el('li', null, [el('span', { class: 'd' }, [r.date ? friendly(r.date, today, lang, 'past').text : '']), el('span', { class: 't' }, [r.title || r.slug]),
         el('span', { class: 'r' }, [r.task ? pill(r.task, 'plain') : null, r.state === 'WIP' ? chip('warn', 'clock', s.wip) : null])]);
     }))]) : el('div', { class: 'card pad' }, [emptyMsg(s.no_records, true)]));
+    out.push(el('details', { class: 'recfold' }, [el('summary', { class: 'h3', style: 'cursor:pointer' }, [s.records, ' ', el('span', { class: 'count' }, [String(vm.records.length)])]), recBody]));
     out.push(el('p', { class: 'muted small', style: 'margin-top:16px' }, [vm.lessons + ' ' + s.lessons_in]));
     return out;
   }
@@ -1898,6 +2280,12 @@ var Board = (function () {
     document.documentElement.lang = lang;
     today = data.today || String(data.generated_at || '').slice(0, 10);
     document.getElementById('foot').textContent = T(lang).title + ' · ' + (data.repo.name || '') + ' · ' + (data.generated_at || '');
+    var dlg = document.getElementById('dlg'), dx = document.getElementById('dlgx');
+    if (dlg && dx) {
+      dx.textContent = T(lang).x_close;
+      dx.onclick = function () { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dx.onclick(); });
+    }
     var q0 = store('board.q'); Q = typeof q0 === 'string' ? q0 : '';
     makeSearch();
     takeHashQuery();
@@ -1913,7 +2301,7 @@ var Board = (function () {
     setInterval(function () { if (document.visibilityState === 'visible' && !typing() && !openMenu) doReload(); }, RELOAD_MS);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !openMenu && Date.now() - loadedAt > RELOAD_MS) doReload(); });
   }
-  logic.boot = boot;
+  logic.objProgress = objProgress; logic.classify = classify; logic.boot = boot; logic.docNodes = docNodes; logic.taskDetail = taskDetail;
   return logic;
 })();
 if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = Board; } else Board.boot();
