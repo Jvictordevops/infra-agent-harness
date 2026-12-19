@@ -44,6 +44,25 @@
 #     blocks{window_days, from, to, total, real, dev, friction, false_positive, by_guard[{guard, real, dev}]}|null (counts only),
 #     self (this machine), age_days (today minus the day of generated_at); this machine first, then by name
 #   check.json: schema 1, generated_at, repo_root, commit, check[]
+# Added fields (the old ones keep name and meaning):
+#   doc_limit (8000): max characters of each brief or result text; a longer one is cut at a whole line
+#   works[].progress: null (no ROADMAP) or {done, open, total, source, objectives}: each id once, the newest revision where it
+#     appears decides, "Dropped" ids do not count, an open task counts only when it is in the current revision (source "all"); with `numbering: legacy` or a
+#     record that carries the "Ids renumbered in" banner only the current revision counts (source "current")
+#   works[].progress.objectives: [{id, done, open, total, done_tasks[{id,name}]}] per top-level objective, same rule: an open
+#     task counts only when it is in the current revision, a done one when it is in any revision
+#   works[].summary: {what, where, where_date, next}: first sentence of Goal; `where` is the first block (paragraph or list
+#     item) of Status, or the one with the latest date when the first has one (a tie keeps the first), without bullet and
+#     dated label (where_date apart); `next` is always an open task {id, text: its name in the ROADMAP} or null: the one
+#     the first Next steps item starts with, else the first that is the owner's (in progress first, not after another one,
+#     not Blocked), else the first in progress, else the first Next steps item that starts with an open task id
+#   works[].diagram: null or {file, src}: the first data:image/png, jpeg or svg+xml;base64 image of the newest
+#     `diagram-`/`diagrama-` record, else of the README (active and paused works only); src goes only in an <img>
+#   tasks[].explain: {why, steps[], done} from the indented lines under the task line ("" and [] when there are none)
+#   tasks[].after: ids of the open tasks of the same work that the `needs` text names (nothing is guessed from the text)
+#   tasks[].brief and tasks[].result (open tasks of active and paused works; else null): the newest `brief`/`brief-...`
+#     record and the newest other record whose Task line is the task: {file, date, slug, title, state, task, bytes,
+#     truncated, text}
 # Beyond the basic shape: roadmap.tasks only holds the sections Carried, New, Blocked, Dropped and any other
 # section except "What landed since ..." and "Risks"; every item under Dropped has state "dropped" (struck or not) and
 # section "Dropped"; text has the [~] marker, the strike-through ~~ and the ` · <needs word>: ...` field removed
@@ -128,6 +147,7 @@ for d in "$ROOT"/work/*/*/; do
 done
 
 FILES=()
+OLDREV=""   # older ROADMAP revisions (newline-separated paths): they only feed the real progress
 WATCH=()   # READMEs and current ROADMAPs: their last commit is published per work
 for d in "${DIRS[@]+"${DIRS[@]}"}"; do
   r="work/${d#"$ROOT"/work/}"
@@ -138,7 +158,14 @@ for d in "${DIRS[@]+"${DIRS[@]}"}"; do
     b="${f##*/}"
     case "$b" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md) latest="$b" ;; esac   # glob is sorted: the last wins
   done
-  [ -n "$latest" ] && FILES+=("$r/ROADMAP/$latest") && WATCH+=("$r/ROADMAP/$latest")
+  [ -n "$latest" ] && WATCH+=("$r/ROADMAP/$latest")
+  for f in "$d"/ROADMAP/*.md; do
+    b="${f##*/}"
+    case "$b" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md) ;; *) continue ;; esac
+    FILES+=("$r/ROADMAP/$b")
+    [ "$b" = "$latest" ] || OLDREV="$OLDREV$r/ROADMAP/$b
+"
+  done
   for f in "$d"/RECORD/*.md; do
     [ -f "$f" ] && FILES+=("$r/RECORD/${f##*/}")
   done
@@ -238,33 +265,76 @@ function flushpara() {
   if (para != "") last = para
   para = ""
 }
+function flushsb() {
+  if (sb != "" && nsb < 20) { emit("STB", wp, sb); nsb++ }
+  sb = ""
+}
 function endsec() {
   if (sec == "In progress" || sec == "Next steps") flushitem()
-  else if (sec == "Status") { flushpara(); if (last != "") emit("STA", wp, last); last = "" }
+  else if (sec == "Status") { flushpara(); flushsb(); if (last != "") emit("STA", wp, last); last = "" }
   else if (sec == "Goal" && goal != "") emit("GOA", wp, goal)
-  goal = ""; goaldone = 0; para = ""; last = ""; item = ""
+  goal = ""; goaldone = 0; para = ""; last = ""; item = ""; sb = ""; nsb = 0
 }
 function endfile() {
+  if (kind == "roadmap") flushexp()
   if (kind == "readme") endsec()
-  else if (kind == "record") emit("REC", wp, rfile, rdate, rslug, rstate, title, rtask)
+  else if (kind == "record") { emit("REC", wp, rfile, rdate, rslug, rstate, title, rtask); if (renum) emit("RNM", wp) }
   else if (kind == "lessons") emit("LES", wp, nles)
   kind = ""
+}
+# the explanation of the last task line: "  - Why: ...", "  - Steps:" (a list, or one line), "  - Done when: ..."
+function flushexp() {
+  if (cur_id != "" && (ex_why != "" || ex_steps != "" || ex_done != "")) emit("EXP", wp, cur_id, ex_why, ex_steps, ex_done)
+  cur_id = ""; ex_why = ""; ex_steps = ""; ex_done = ""; ex_mode = ""
+}
+function labelrest(t, words,   n, a, i, w) {   # the text after "<word>:" when t starts with one of the words, else "\001"
+  n = split(words, a, "|")
+  for (i = 1; i <= n; i++) { w = a[i] ":"; if (a[i] != "" && index(t, w) == 1) return trim(substr(t, length(w) + 1)) }
+  return "\001"
+}
+function addstep(t) { ex_steps = ex_steps (ex_steps == "" ? "" : "\037") t; ex_mode = "steps" }
+function explain_line(line,   t, v, n) {
+  t = trim(line)
+  if (substr(t, 1, 2) == "- ") t = trim(substr(t, 3))
+  else if (ex_mode == "steps" && match(t, /^[0-9]+[.)][ \t]+/)) { addstep(trim(substr(t, RLENGTH + 1))); return }
+  else {   # a continuation of the current field
+    if (ex_mode == "why") ex_why = ex_why " " t
+    else if (ex_mode == "done") ex_done = ex_done " " t
+    else if (ex_mode == "steps" && ex_steps != "") ex_steps = ex_steps " " t
+    return
+  }
+  if ((v = labelrest(t, whywords)) != "\001") { ex_why = v; ex_mode = "why"; return }
+  if ((v = labelrest(t, stepswords)) != "\001") { ex_steps = ""; ex_mode = "steps"; if (v != "") addstep(v); return }
+  if ((v = labelrest(t, donewords)) != "\001") { ex_done = v; ex_mode = "done"; return }
+  if (ex_mode == "steps") addstep(t)
 }
 function startfile(   n, p, b) {
   n = split(FILENAME, p, "/")
   wp = p[1] "/" p[2] "/" p[3]; b = p[4]
-  sec = ""; goal = ""; goaldone = 0; para = ""; last = ""; item = ""
+  sec = ""; goal = ""; goaldone = 0; para = ""; last = ""; item = ""; sb = ""; nsb = 0; imgdone = 0; secname = ""; skipsec = 0
   infm = 0; fmdone = 0; curkey = ""; title = ""; nles = 0; rtask = ""
   if (b == "README.md" && n == 4) kind = "readme"
   else if (b == "LESSONS.md" && n == 4) kind = "lessons"
-  else if (b == "ROADMAP" && n == 5) { kind = "roadmap"; emit("RMF", wp, "ROADMAP/" p[5]) }
+  else if (b == "ROADMAP" && n == 5) {
+    if (index("\n" oldrev, "\n" FILENAME "\n") > 0) { kind = "oldroadmap"; ofile = p[5] }
+    else { kind = "roadmap"; emit("RMF", wp, "ROADMAP/" p[5]); cur_id = ""; ex_why = ""; ex_steps = ""; ex_done = ""; ex_mode = "" }
+  }
   else if (b == "RECORD" && n == 5) {
-    kind = "record"; rfile = "RECORD/" p[5]; rdate = ""; rslug = ""; rstate = ""
+    kind = "record"; rfile = "RECORD/" p[5]; rdate = ""; rslug = ""; rstate = ""; renum = 0; imgdone = 0
     if (match(p[5], /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\..+\.(WIP|done)\.md$/)) {
       rdate = substr(p[5], 1, 10); rstate = (p[5] ~ /\.WIP\.md$/) ? "WIP" : "done"
       rslug = substr(p[5], 12); sub(/\.(WIP|done)\.md$/, "", rslug)
     } else { rslug = p[5]; sub(/\.md$/, "", rslug) }
   } else kind = ""
+}
+function taskname(text,   m, name, ws, best, i, p) {
+  m = mask(text); name = text
+  ws[1] = ". "; ws[2] = " → "; ws[3] = " — "; ws[4] = " ⇢ "
+  best = 0
+  for (i = 1; i <= 4; i++) { p = index(m, ws[i]); if (p > 0 && (best == 0 || p < best)) best = p }
+  if (best > 0) name = substr(text, 1, best - 1)
+  name = trim(name); while (name ~ /\.$/) name = substr(name, 1, length(name) - 1)
+  return name
 }
 function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, nt, nsz, inner, p, prs) {
   if (!read_task(line)) return
@@ -280,20 +350,22 @@ function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, n
     if (nsz != "") nt = trim(substr(nt, 1, RSTART - 1))
   }
   # the name ends at the first delimiter that is not inside a code span
-  m = mask(text); name = text
-  ws[1] = ". "; ws[2] = " → "; ws[3] = " — "; ws[4] = " ⇢ "
-  best = 0
-  for (i = 1; i <= 4; i++) { p = index(m, ws[i]); if (p > 0 && (best == 0 || p < best)) best = p }
-  if (best > 0) name = substr(text, 1, best - 1)
-  name = trim(name); while (name ~ /\.$/) name = substr(name, 1, length(name) - 1)
+  m = mask(text); name = taskname(text)
   who = ""; dt = ""
   if (!tstruck && secname != "Dropped") { who = who_in(m); if (who != "") dt = tdate }
   prs = prlinks(mask(ttext))
   emit("TSK", wp, id, name, text, state, secname, who, dt, nt, nsz, prs)
 }
-BEGIN { nw = split(twords, tw, "|") }
+BEGIN { nw = split(twords, tw, "|"); nrw = split(renumwords, rw, "|") }
 FILENAME != cur { if (cur != "") endfile(); cur = FILENAME; startfile() }
 { sub(/\r$/, "") }
+# the first embedded image of the README and of the diagram records: only base64 png, jpeg or svg
+(kind == "readme" || (kind == "record" && rslug ~ /^diagram(a)?(-|$)/)) && !imgdone && index($0, "data:image/") > 0 {
+  if (match($0, /data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+\/=]+/)) {
+    imgdone = 1; emit("IMG", wp, (kind == "readme" ? "README.md" : rfile), rdate, substr($0, RSTART, RLENGTH))
+  }
+}
+kind == "record" && renum == 0 && index($0, "> **") == 1 { for (i = 1; i <= nrw; i++) if (index($0, "> **" rw[i]) == 1) renum = 1 }
 kind == "readme" {
   if (FNR == 1 && $0 == "---") { infm = 1; next }
   if (infm) {
@@ -317,7 +389,11 @@ kind == "readme" {
     if (trim($0) == "") { if (goal != "") goaldone = 1; next }
     goal = (goal == "" ? "" : goal " ") trim($0)
   } else if (sec == "Status") {
-    if (trim($0) == "") flushpara(); else para = (para == "" ? "" : para " ") trim($0)
+    if (trim($0) == "") { flushpara(); flushsb() }
+    else {
+      para = (para == "" ? "" : para " ") trim($0)
+      if ($0 ~ /^[-*][ \t]+/) { flushsb(); sb = trim(substr($0, 3)) } else sb = (sb == "" ? "" : sb " ") trim($0)
+    }
   } else if (sec == "In progress" || sec == "Next steps") {
     if (substr($0, 1, 2) == "- ") { flushitem(); item = substr($0, 3) }
     else if (item != "" && $0 ~ /^[ \t]+[^ \t]/ && $0 !~ /^[ \t]+[-*] /) item = item " " trim($0)
@@ -331,13 +407,29 @@ kind == "readme" {
 }
 kind == "roadmap" {
   if (substr($0, 1, 3) == "## ") {
+    flushexp()
     h = trim(substr($0, 4)); secname = h
     split(h, w, " ")
     if (w[1] == "Carried" || w[1] == "New" || w[1] == "Blocked" || w[1] == "Dropped") secname = w[1]
     skipsec = (w[1] == "What" || w[1] == "Risks")
     next
   }
-  if (!skipsec && secname != "" && substr($0, 1, 2) == "- ") parse_task($0)
+  if (substr($0, 1, 2) == "- ") flushexp()
+  else if (cur_id != "" && $0 ~ /^[ \t]+[^ \t]/) { explain_line($0); next }
+  else if ($0 !~ /^[ \t]*$/) flushexp()
+  if (!skipsec && secname != "" && substr($0, 1, 2) == "- ") { parse_task($0); if (read_task($0)) { cur_id = tid; ex_mode = "" } else cur_id = "" }
+  next
+}
+kind == "oldroadmap" {
+  if (substr($0, 1, 3) == "## ") {
+    h = trim(substr($0, 4)); secname = h
+    split(h, w, " ")
+    if (w[1] == "Carried" || w[1] == "New" || w[1] == "Blocked" || w[1] == "Dropped") secname = w[1]
+    skipsec = (w[1] == "What" || w[1] == "Risks")
+    next
+  }
+  if (!skipsec && secname != "" && substr($0, 1, 2) == "- " && read_task($0))
+    emit("OLD", wp, ofile, tid, (secname == "Dropped" ? "dropped" : (tstruck ? "done" : (tdoing ? "doing" : "open"))), secname, taskname(cut_needs(ttext)))
   next
 }
 kind == "record" {
@@ -531,15 +623,48 @@ if [ -d "$POSTURE_DIR" ]; then
   [ -n "$POSTURE" ] || POSTURE='[]'
 fi
 
+# --- the text of the briefs and results the page shows (max DOC_LIMIT characters each, whole lines; the rest is
+# flagged). SEL_AWK picks, from the rows of the files, the newest brief and the newest other record of every open task
+# of an active or paused work; BODY_AWK reads those files once.
+DOC_LIMIT=8000
+read -r -d '' SEL_AWK <<'AWK_EOF'
+$1 == "FM" && $3 == "status" { st[$2] = $4 }
+$1 == "TSK" && ($6 == "open" || $6 == "doing") { open[$2 "\t" $3] = 1 }
+$1 == "REC" && $8 != "" && $4 != "" {
+  k = $2 "\t" $8 "\t" (($5 ~ /^brief(-|$)/) ? "b" : "r"); v = $4 " " $3
+  if (!(k in best) || v > best[k]) best[k] = v
+}
+END {
+  for (k in best) {
+    split(k, q, "\t")
+    if ((q[1] "\t" q[2]) in open && (st[q[1]] == "active" || st[q[1]] == "paused")) { v = best[k]; print q[1] "/" substr(v, index(v, " ") + 1) }
+  }
+}
+AWK_EOF
+read -r -d '' BODY_AWK <<'AWK_EOF'
+function out() { if (cur != "") print "B\t" cur "\t" total "\t" cut "\t" text }
+FILENAME != cur { out(); cur = FILENAME; total = 0; cut = 0; text = ""; kept = 0 }
+{
+  sub(/\r$/, ""); gsub(/\t/, "  "); gsub(/\036/, "")
+  total += length($0) + 1
+  if (!cut && kept + length($0) + 1 <= limit) { text = text (kept ? "\036" : "") $0; kept += length($0) + 1 }
+  else cut = 1
+}
+END { out() }
+AWK_EOF
+
 collect() {
 local rows="" waitdirs watched=""
 if [ "${#FILES[@]}" -gt 0 ]; then
-  rows="$(cd "$ROOT" && awk -v twords="$TWORDS" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
+  rows="$(cd "$ROOT" && awk -v twords="$TWORDS" -v oldrev="$OLDREV" -v renumwords="${VOC_IDS_RENUMBERED_IN:-Ids renumbered in}|Ids renumbered in|Ids renumerados en" -v whywords="${VOC_TASK_WHY:-Why}|Why|Para qué" -v stepswords="${VOC_TASK_STEPS:-Steps}|Steps|Pasos" -v donewords="${VOC_TASK_DONE:-Done when}|Done when|Hecha cuando" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
 $FILES_AWK" "${FILES[@]}" 2>/dev/null)"
 fi
+local sel=() f
+while IFS= read -r f; do [ -n "$f" ] && [ -f "$ROOT/$f" ] && sel+=("$f"); done < <(printf '%s\n' "$rows" | awk -F '\t' "$SEL_AWK")
 {
   for d in "${DIRS[@]+"${DIRS[@]}"}"; do printf 'DIR\twork/%s\n' "${d#"$ROOT"/work/}"; done
   [ -z "$rows" ] || printf '%s\n' "$rows"
+  [ "${#sel[@]}" = 0 ] || (cd "$ROOT" && awk -v limit="$DOC_LIMIT" "$BODY_AWK" "${sel[@]}" 2>/dev/null)
   if [ "$INGIT" = 1 ] && [ -n "$COMMIT" ]; then
     [ "${#WATCH[@]}" = 0 ] || watched="$(git -C "$ROOT" --literal-pathspecs -c core.quotepath=off ls-files -- "${WATCH[@]}" 2>/dev/null || true)"
     # the awk stops reading once every work has its last change and the window is past: git then dies of
@@ -562,17 +687,25 @@ $SINCE_AWK"
 } | jq -n -R \
     --arg now "$NOW" --arg today "$TODAY" --arg name "$(basename "$ROOT")" --arg branch "$BRANCH" --arg pull "$PULL" \
     --arg commit "$COMMIT" --arg cdate "$CDATE" --arg owner "$OWNER" --arg lang "${VOC_LANG:-en}" \
-    --arg exe "${VOC_EXECUTOR:-executor}" --argjson delegation "$DELEGATION" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" --argjson blocks "$BLOCKS" --argjson posture "$POSTURE" \
+    --argjson lim "$DOC_LIMIT" --arg exe "${VOC_EXECUTOR:-executor}" --argjson delegation "$DELEGATION" --argjson check "$CHECK_JSON" --argjson check_info "$CHECK_INFO" --argjson blocks "$BLOCKS" --argjson posture "$POSTURE" \
     '
   def nn: if . == "" or . == null then null else . end;
   def days($a; $b): try ((((($b + "T00:00:00Z") | fromdate) - (($a + "T00:00:00Z") | fromdate)) / 86400) | floor) catch null;
   def clamp: if . == null then null elif . < 0 then 0 else . end;
+  def first_sentence: .[0:600] | gsub("\\s+"; " ") | ltrimstr(" ") | sub("(?<=[.!?]) .*$"; "");
+  def stripbul: sub("^[-*]\\s+"; "");
+  def wblock: .[0:600] as $b
+    | (($b | capture("^(?<l>[^:]{0,60}?)(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})[^:]{0,20}:\\**\\s+(?<t>.*)$")) // ($b | capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})[:,.]?\\s+(?<t>.*)$")) // {d: (($b[0:80] | capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})") | .d) // null), t: $b})
+    | {d: (.d // null), t: .t};
+  def newest: sort_by([.date // "", .file]) | last // null;
+  def body($B; $p): if . == null then null else . + ($B[$p + "/" + .file] // {bytes: 0, truncated: false, text: ""}) end;
   [inputs | split("\t")] as $rows
   | ($rows | map(select(.[0] == "DIR") | .[1])) as $dirs
   | ($rows | map(select(.[0] == "S") | {key: (.[1] + "\t" + .[2]), value: {who: .[3], since: .[4]}}) | from_entries) as $since
-  | ($rows | map(select(.[0] != "DIR" and .[0] != "C" and .[0] != "L" and .[0] != "K" and .[0] != "S"))
+  | ($rows | map(select(.[0] != "DIR" and .[0] != "C" and .[0] != "L" and .[0] != "K" and .[0] != "S" and .[0] != "B"))
       | group_by(.[1]) | map({key: .[0][1], value: .}) | from_entries) as $by
   | ($rows | map(select(.[0] == "L") | {key: .[1], value: .[2]}) | from_entries) as $last
+  | ($rows | map(select(.[0] == "B") | {key: .[1], value: {bytes: (.[2] | tonumber), truncated: (.[3] == "1"), text: ((.[4] // "") | split("\u001e") | join("\n"))}}) | from_entries) as $B
   | {
       schema: 1,
       generated_at: $now,
@@ -582,6 +715,7 @@ $SINCE_AWK"
       language: $lang,
       executor_word: $exe,
       dormant_days: 15,
+      doc_limit: $lim,
       delegation: $delegation,
       works: [ $dirs[] as $p
         | ($by[$p] // []) as $r
@@ -591,6 +725,61 @@ $SINCE_AWK"
         | ([$r[] | select(.[0] == "FM" and .[2] == "updated") | .[3]] | first // "") as $upd
         | ([$r[] | select(.[0] == "RMF") | .[2]] | first // null) as $rf
         | (($last[$p] // null) // ($upd | nn)) as $lc
+        | ([$r[] | select(.[0] == "REC") | {file: .[2], date: (.[3] | nn), slug: .[4], state: (.[5] | nn), title: (.[6] | nn), task: (.[7] | nn)}]) as $recs
+        | ([$r[] | select(.[0] == "FM" and .[2] == "status") | .[3]] | first // null) as $wst
+        | (($wst == "active" or $wst == "paused")) as $live
+        | ([$r[] | select(.[0] == "EXP") | {key: .[2], value: {why: .[3], steps: (.[4] | if . == "" then [] else split("\u001f") end), done: .[5]}}] | from_entries) as $exp
+        | ([$r[] | select(.[0] == "TSK") | {
+                    id: .[2], name: .[3], text: .[4], state: .[5], section: .[6],
+                    objective: (.[2] | split(".")[0] | if test("^[0-9]+$") then . else null end),
+                    waiting: (if .[7] == "" then null else .[7] as $who | $since[$p + "\t" + .[2]] as $s
+                      | {who: $who, date: (.[8] | nn),
+                         since: (if $s != null and ($s.who | ascii_downcase) == ($who | ascii_downcase) then $s.since else null end)} end),
+                    needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end),
+                    prs: ((.[11] // "") | if . == "" then [] else split("\u001f") | map(. as $u | capture("^https://github\\.com/(?<repo>[^/]+/[^/]+)/pull/(?<number>[0-9]+)$") | {url: $u, repo: .repo, number: (.number | tonumber)}) end)
+                  }]) as $t0
+        | ([$t0[] | select(.state == "open" or .state == "doing") | .id]) as $oids
+        | ([$oids[] | {key: ., value: true}] | from_entries) as $oset
+        | (if $live then ([$recs[] | select(.task != null and $oset[.task] == true)] | group_by(.task) | map({key: .[0].task, value: {brief: (map(select(.slug | startswith("brief") and (. == "brief" or startswith("brief-")))) | newest), result: (map(select(.slug | (. == "brief" or startswith("brief-")) | not)) | newest)}}) | from_entries) else {} end) as $pair
+        | ($t0 | map(. as $t
+            | . + {
+                explain: ($exp[$t.id] // {why: "", steps: [], done: ""}),
+                after: (if ($t.state == "open" or $t.state == "doing") and $t.needs != null
+                          then [$t.needs.text | match("(?<![0-9.])[0-9]+(?:\\.[0-9]+)+"; "g").string | select(. != $t.id and $oset[.] == true)] | unique
+                          else [] end),
+                brief: (if $live and ($t.state == "open" or $t.state == "doing") then ($pair[$t.id].brief | body($B; $p)) else null end),
+                result: (if $live and ($t.state == "open" or $t.state == "doing") then ($pair[$t.id].result | body($B; $p)) else null end)
+              })) as $tasks
+        | (if $rf == null then null else
+            ([$r[] | select(.[0] == "OLD") | {rev: .[2], id: .[3], state: .[4], name: (.[6] // "")}] | sort_by(.rev)) as $old
+            | (([$r[] | select(.[0] == "FM" and .[2] == "numbering") | .[3]] | first // "") == "legacy" or ([$r[] | select(.[0] == "RNM")] | length) > 0) as $keep
+            | ($tasks | map({key: .id, value: true}) | from_entries) as $curset
+            | (if $keep then $tasks | map({id, state, name}) else ($old + ($tasks | map({id, state, name}))) end
+               | reduce .[] as $x ({}; .[$x.id] = {state: $x.state, name: $x.name})
+               | to_entries
+               | map(select(.value.state != "dropped" and ($curset[.key] == true or .value.state == "done")))) as $all
+            | {done: ($all | map(select(.value.state == "done")) | length),
+               open: ($all | map(select(.value.state == "open" or .value.state == "doing")) | length),
+               total: ($all | length), source: (if $keep then "current" else "all" end),
+               objectives: ($all | map(select(.key | test("^[0-9]+\\.")))
+                 | group_by(.key | split(".")[0])
+                 | map({id: (.[0].key | split(".")[0]),
+                        done: (map(select(.value.state == "done")) | length),
+                        open: (map(select(.value.state == "open" or .value.state == "doing")) | length),
+                        total: length,
+                        done_tasks: (map(select(.value.state == "done") | {id: .key, name: .value.name}) | sort_by(.id | split(".") | map(tonumber? // 0)))})
+                 | sort_by(.id | tonumber))}
+          end) as $progress
+        | ([$r[] | select(.[0] == "STB") | .[2] | stripbul | wblock]) as $wbs
+        | (reduce $wbs[] as $b (null; if . == null then $b elif $b.d != null and (.d == null or $b.d > .d) and .d != null then $b else . end)) as $wsel
+        | ([$r[] | select(.[0] == "NXT") | .[2]]) as $nxs
+        | ($tasks | map(select(.state == "open" or .state == "doing"))) as $opn
+        | ($opn | map({key: .id, value: .}) | from_entries) as $opnby
+        | (($nxs | first // "") | ((capture("^\\**(?<id>[0-9]+(\\.[0-9]+)*)\\**(?![0-9.])") | .id) // null)) as $nx_first
+        | ([$opn[] | select(.waiting != null and $owner != "" and ((.waiting.who | ascii_downcase) == ($owner | ascii_downcase)) and (.after | length) == 0 and .section != "Blocked")]) as $minec
+        | ([$nxs[] | ((capture("^\\**(?<id>[0-9]+(\\.[0-9]+)*)\\**(?![0-9.])") | .id) // null) | select(. != null and $opnby[.] != null)] | first // null) as $nx_any
+        | ((if $nx_first != null and $opnby[$nx_first] != null then $opnby[$nx_first]
+            else (([$minec[] | select(.state == "doing")] | first) // ($minec | first) // ([$opn[] | select(.state == "doing")] | first) // (if $nx_any != null then $opnby[$nx_any] else null end)) end)) as $nxt
         | {
             path: $p,
             context: $seg[1],
@@ -608,19 +797,21 @@ $SINCE_AWK"
             in_progress: [$r[] | select(.[0] == "INP") | .[2]],
             next_steps: [$r[] | select(.[0] == "NXT") | .[2]],
             objectives: [$r[] | select(.[0] == "OBJ") | {id: .[2], name: .[3], criterion: .[4]}],
-            roadmap: (if $rf == null then null else {
-                  file: $rf,
-                  tasks: [$r[] | select(.[0] == "TSK") | {
-                    id: .[2], name: .[3], text: .[4], state: .[5], section: .[6],
-                    objective: (.[2] | split(".")[0] | if test("^[0-9]+$") then . else null end),
-                    waiting: (if .[7] == "" then null else .[7] as $who | $since[$p + "\t" + .[2]] as $s
-                      | {who: $who, date: (.[8] | nn),
-                         since: (if $s != null and ($s.who | ascii_downcase) == ($who | ascii_downcase) then $s.since else null end)} end),
-                    needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end),
-                    prs: ((.[11] // "") | if . == "" then [] else split("\u001f") | map(. as $u | capture("^https://github\\.com/(?<repo>[^/]+/[^/]+)/pull/(?<number>[0-9]+)$") | {url: $u, repo: .repo, number: (.number | tonumber)}) end)
-                  }]
-                } end),
-            records: [$r[] | select(.[0] == "REC") | {file: .[2], date: (.[3] | nn), slug: .[4], state: (.[5] | nn), title: (.[6] | nn), task: (.[7] | nn)}],
+            roadmap: (if $rf == null then null else {file: $rf, tasks: $tasks} end),
+            records: $recs,
+            progress: $progress,
+            summary: {
+              what: (([$r[] | select(.[0] == "GOA") | .[2]] | first // "") | first_sentence),
+              where: (if $wsel == null then "" else ($wsel.t | first_sentence) end),
+              where_date: (if $wsel == null then null else $wsel.d end),
+              next: (if $nxt == null then null else {id: $nxt.id, text: $nxt.name} end)
+            },
+            diagram: (if ($live | not) then null else
+                ([$r[] | select(.[0] == "IMG")]) as $im
+                | (([$im[] | select(.[2] | startswith("RECORD/")) | {file: .[2], date: .[3], src: .[4]}] | newest)
+                   // ([$im[] | select(.[2] == "README.md") | {file: .[2], src: .[4]}] | first)) as $d
+                | if $d == null then null else {file: $d.file, src: $d.src} end
+              end),
             lessons: ([$r[] | select(.[0] == "LES") | .[2] | tonumber] | first // 0),
             last_change: $lc,
             days_idle: (if $lc == null then null else days($lc; $today) | clamp end),
@@ -659,7 +850,7 @@ TMPDATA="$(mktemp "$OUTDIR/.board-data.XXXXXX")" || { echo "board: cannot create
 TMPOUT="$(mktemp "$OUTDIR/.board.XXXXXX")" || { echo "board: cannot write in $OUTDIR" >&2; exit 1; }
 # The data sits inside <script type="application/json">: nothing in it may close the tag or open a comment
 # (</ and <!-- become JSON escapes), and U+2028/U+2029 are written as escapes.
-collect | jq -r 'tojson | gsub("</"; "<\\/") | gsub("<!--"; "\\u003c!--") | gsub("(?i)<(?=script)"; "\\u003c") | gsub(" "; "\\u2028") | gsub(" "; "\\u2029")' > "$TMPDATA" \
+collect | jq -r 'tojson | split("</") | join("<\\/") | split("<!--") | join("\\u003c!--") | split("\u2028") | join("\\u2028") | split("\u2029") | join("\\u2029") | gsub("(?i)<(?=script)"; "\\u003c")' > "$TMPDATA" \
   || { echo "board: could not build the data" >&2; exit 1; }
 [ -s "$TMPDATA" ] || { echo "board: could not build the data" >&2; exit 1; }
 { head -n $((MARK - 1)) "$TPL"; cat "$TMPDATA"; tail -n +$((MARK + 1)) "$TPL"; } > "$TMPOUT" || exit 1

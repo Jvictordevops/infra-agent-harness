@@ -96,7 +96,7 @@ roadmap <<'RM'
 - **1.1** [~] First task. ⇢ alice (2030-01-20) · needs: look at it (minutes)
 - **1.2** Second task. ⇢ bob
 RM
-board() { (cd "$R" && IAH_TODAY=2030-02-01 "$ROOT/bin/board" --json 2>/dev/null | jq -S '[.. | objects | select(has("id")) | select((.id|tostring) | test("^1\\.[0-9]$"))]'); }
+board() { (cd "$R" && IAH_TODAY=2030-02-01 "$ROOT/bin/board" --json 2>/dev/null | jq -S '[.. | objects | select(has("id")) | select((.id|tostring) | test("^1\\.[0-9]$")) | del(.explain, .after, .brief, .result)]'); }
 BEFORE="$(board)"
 roadmap <<'RM'
 - **1.1** [~] First task. ⇢ alice (2030-01-20) · needs: look at it (minutes)
