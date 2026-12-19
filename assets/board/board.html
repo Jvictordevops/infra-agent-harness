@@ -441,7 +441,7 @@ var Board = (function () {
       last_act: 'Last activity', next_steps: 'Next steps', show_all_tasks: 'show all ({n})', closed_title: 'In closed works',
       r_projects: '{n} project|{n} projects', r_tasks: '{n} task|{n} tasks', r_closed: '{n} in closed works', r_none: 'Nothing matches “{q}”.',
       search_ph: 'Search project or task', search_label: 'Search projects and tasks',
-      av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Delegated, no answer yet: {id} {name}',
+      av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Order with no answer for {n} days: {id} {name}', av_noans: 'No answer', k_av_nr: '{n} with no answer', x_review_next: 'Review the result: {name}',
       see_all: 'see all ({n})', show_less: 'show fewer', more: 'See more', less: 'See less', no_desc: 'No description in the ROADMAP',
       needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
@@ -533,7 +533,7 @@ var Board = (function () {
       last_act: 'Última actividad', next_steps: 'Siguientes pasos', show_all_tasks: 'mostrar todas ({n})', closed_title: 'En trabajos cerrados',
       r_projects: '{n} proyecto|{n} proyectos', r_tasks: '{n} tarea|{n} tareas', r_closed: '{n} en trabajos cerrados', r_none: 'Nada coincide con «{q}».',
       search_ph: 'Buscar proyecto o tarea', search_label: 'Buscar proyectos y tareas',
-      av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Delegado, sin respuesta: {id} {name}',
+      av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Encargo sin respuesta desde hace {n} días: {id} {name}', av_noans: 'Sin respuesta', k_av_nr: '{n} sin respuesta', x_review_next: 'Revisar el resultado: {name}',
       see_all: 'ver todas ({n})', show_less: 'ver menos', more: 'Ver más', less: 'Ver menos', no_desc: 'Sin descripción en la ROADMAP',
       needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
@@ -783,9 +783,37 @@ var Board = (function () {
     var o = (w.objectives || []).filter(function (x) { return x.id === t.objective; })[0];
     return { id: t.objective, name: o ? o.name : '' };
   }
-  function taskItem(w, t, today, lang, owner) {
+  // THE classification of an open task, used by every count and list of waits:
+  //   review  : given to the executor and its result is waiting for the owner (the owner's turn, even when it depends on another)
+  //   mine    : given to the owner, not after another open task, not Blocked
+  //   agent   : given to the executor, no result yet (an agent has it: not waiting for others)
+  //   others  : given to anybody else
+  //   null    : not given to anybody, or the owner's but after another / Blocked
+  // A brief (slug "brief" or "brief-...") is the order, never a result: a result is a done record that is not a brief, dated
+  // on or after the last brief.
+  function classify(w, t, who, after, owner, exe, today) {
+    var out = { cls: null, res: null, brief: null, since: null };
+    if (!who) return out;
+    if (exe && same(who, exe)) {
+      var recs = (w.records || []).filter(function (r) { return r.task === t.id; });
+      var isBrief = function (r) { return /^brief(-|$)/.test(r.slug || ''); };
+      var bd = recs.filter(isBrief).map(function (r) { return r.date; }).filter(Boolean).sort();
+      var last = bd.length ? bd[bd.length - 1] : null;
+      var res = recs.filter(function (r) { return !isBrief(r) && r.state === 'done' && (!last || !r.date || r.date >= last); })[0];
+      if (res) { out.cls = 'review'; out.res = res; return out; }
+      out.cls = 'agent'; out.brief = last;   // only the date of a brief counts as the start of the order
+      out.since = last ? diff(last, today) : null;
+      return out;
+    }
+    if (owner && same(who, owner)) { out.cls = (!after.length && t.section !== 'Blocked') ? 'mine' : null; return out; }
+    out.cls = 'others';
+    return out;
+  }
+  function taskItem(w, t, today, lang, owner, exe) {
     var who = t.waiting ? t.waiting.who : null, date = t.waiting && t.waiting.date ? t.waiting.date : null;
+    var after = Array.isArray(t.after) ? t.after : [], cl = classify(w, t, who, after, owner, exe, today);
     return {
+      cls: cl.cls, yours: cl.cls === 'mine' || cl.cls === 'review', res: cl.res, briefDate: cl.brief, briefDays: cl.since,
       work: w, task: t, who: who, date: date, due: date ? friendly(date, today, lang, 'due') : null,
       mine: !!(owner && same(who, owner)), desc: taskDesc(t), needs: needsOf(w, t), objective: objOf(w, t), phrase: phrase(lang, 'continue', w, t),
       exp: expOf(t), after: Array.isArray(t.after) ? t.after : [], blocked: t.section === 'Blocked', brief: t.brief || null, result: t.result || null
@@ -801,7 +829,7 @@ var Board = (function () {
     var n = w.summary && w.summary.next;
     if (!n || !n.text) return null;
     var it = n.id ? items.filter(function (x) { return x.task.id === String(n.id); })[0] : null;
-    return { id: n.id || null, text: it ? it.task.name : stripMd(n.text), item: it || null, who: it ? (it.who || null) : null, mine: !!(it && it.mine), size: it && it.needs ? it.needs.size : null, obj: n.id ? topObj(w, n.id) : null };
+    return { id: n.id || null, text: it ? it.task.name : stripMd(n.text), item: it || null, who: it ? (it.who || null) : null, mine: !!(it && it.yours), size: it && it.needs ? it.needs.size : null, obj: n.id ? topObj(w, n.id) : null };
   }
   // done, open and total per top-level objective with the names of the done tasks: the data count (every revision for the done
   // ones) when it is there, else the current revision
@@ -927,12 +955,16 @@ var Board = (function () {
     (data.works || []).forEach(function (w) {
       if (!isLive(w)) return;
       var all = tasksOf(w).filter(function (t) { return t.section !== 'Dropped' && t.state !== 'dropped'; });
-      var items = all.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); }).map(function (t) { return taskItem(w, t, today, lang, owner); });
+      var items = all.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); }).map(function (t) { return taskItem(w, t, today, lang, owner, data.executor_word); });
       var doneTasks = all.filter(function (t) { return t.state === 'done'; }).sort(function (a, b) { return cmpId(a.id, b.id); });
       var done = doneTasks.length, total = done + items.length;
       if (w.progress && typeof w.progress.total === 'number') { done = w.progress.done; total = w.progress.total; }   // every revision counts (bin/board)
-      var waitN = items.filter(function (x) { return x.who && !x.mine; }).length;
-      var mineN = items.filter(function (x) { return x.mine && !x.after.length && !x.blocked; }).length;
+      var waitN = items.filter(function (x) { return x.cls === 'others'; }).length;
+      var mineN = items.filter(function (x) { return x.yours; }).length;
+      var nextC = nextOf(w, items, owner), rv = items.filter(function (x) { return x.cls === 'review'; })[0];
+      if (rv && (!nextC || !nextC.item || !nextC.item.yours || nextC.item.cls === 'review')) {   // a result to review comes first when the chosen next is not the owner's
+        nextC = { id: rv.task.id, text: fill(T(lang).x_review_next, { name: stripMd(rv.task.name) }), item: rv, who: rv.who, mine: true, size: rv.needs ? rv.needs.size : null, obj: topObj(w, rv.task.id) };
+      }
       var dated = items.filter(function (x) { return x.date; }).sort(function (a, b) { return cmpStr(a.date, b.date) || cmpId(a.task.id, b.task.id); });
       var doing = items.filter(function (x) { return x.task.state === 'doing'; }).length;
       var near = dated.length ? dated[0] : null, soon = !!near && near.due.delta <= 7;
@@ -941,7 +973,7 @@ var Board = (function () {
         items: items, groups: groupItems(w, items, lang), allCount: items.length,
         doing: doing, done: done, total: total, pct: total ? Math.round(100 * done / total) : 0,
         waits: waitN, mineN: mineN, group: mineN ? 'need' : waitN ? 'wait' : 'run',
-        next: nextOf(w, items, owner), stages: stagesOf(w, all), objP: objProgress(w, all), doneTasks: doneTasks, planNow: !!(w.progress && w.progress.source === 'current'),
+        next: nextC, stages: stagesOf(w, all), objP: objProgress(w, all), doneTasks: doneTasks, planNow: !!(w.progress && w.progress.source === 'current'),
         what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
         nearest: near, nextDue: near ? near.due : null, dueSoon: soon, defaultOpen: doing > 0 || soon,
         lastChange: w.last_change || null, idle: w.days_idle === undefined ? null : w.days_idle, nextSteps: realItems(w.next_steps),
@@ -1023,24 +1055,15 @@ var Board = (function () {
       c.items.forEach(function (it) {
         var t = it.task;
         if (it.date) fechas.push(it);
-        if (!it.who || it.mine) return;
-        if (exe && same(it.who, exe)) {
-          // A brief (slug "brief" or "brief-...", done or WIP) is the architect's order, never a result:
-          // a result is a done record that is not a brief, dated on or after the last brief.
-          var recs = (w.records || []).filter(function (r) { return r.task === t.id; });
-          function isBrief(r) { return /^brief(-|$)/.test(r.slug || ''); }
-          var briefDates = recs.filter(isBrief).map(function (r) { return r.date; }).filter(Boolean).sort();
-          var lastBrief = briefDates.length ? briefDates[briefDates.length - 1] : null;
-          var res = recs.filter(function (r) { return !isBrief(r) && r.state === 'done' && (!lastBrief || !r.date || r.date >= lastBrief); })[0];
-          if (res) resultados.push({ work: w, task: t, record: res, phrase: phrase(lang, 'review', w, t) });
-          else {
-            var dates = recs.map(function (r) { return r.date; }).filter(Boolean).sort();
-            var since = lastBrief || dates[0] || null;
-            delegado.push({ work: w, task: t, brief: since, since: since ? diff(since, today) : null, phrase: phrase(lang, 'review', w, t) });
-          }
+        if (it.cls === 'review') resultados.push({ work: w, task: t, record: it.res, phrase: phrase(lang, 'review', w, t) });
+        else if (it.cls === 'agent') {
+          // an order with no answer warns after 3 days from the last brief, and only when it is not after another open task nor Blocked
+          if (it.briefDate && it.briefDays > 3 && !it.after.length && !it.blocked)
+            delegado.push({ work: w, task: t, brief: it.briefDate, since: it.briefDays, phrase: phrase(lang, 'review', w, t) });
+        } else if (it.cls === 'others') {
+          it.age = waitAge(lang, t.waiting.since, today);
+          (byWho[it.who] = byWho[it.who] || []).push(it);
         }
-        it.age = waitAge(lang, t.waiting.since, today);
-        (byWho[it.who] = byWho[it.who] || []).push(it);
       });
       if (w.days_idle !== null && w.days_idle !== undefined && w.days_idle >= dorm) dormidos.push({ work: w, days: w.days_idle, phrase: phrase(lang, 'resume', w) });
     });
@@ -1086,7 +1109,7 @@ var Board = (function () {
       curso: { n: doing, projects: doingProj },
       fechas: { n: week.length, total: fechas.length, nearest: week.length ? week[0].date : null, overdue: fechas.filter(function (x) { return x.due.delta < 0; }).length },
       esperando: { n: nEsp },
-      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length + delegado.length },
+      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length, sinrespuesta: delegado.length },
       salud: { n: health.length }
     };
     return {
@@ -1185,7 +1208,7 @@ var Board = (function () {
       return { id: o.id, name: o.name, criterion: o.criterion, done: d, total: ts.length, pct: ts.length ? Math.round(100 * d / ts.length) : 0, sub: o.id.indexOf('.') >= 0 };
     });
     var open = tasks.filter(isOpenTask).sort(function (a, b) { return cmpId(a.id, b.id); });
-    var groups = groupItems(w, open.map(function (t) { return taskItem(w, t, today, lang, owner); }), lang);
+    var groups = groupItems(w, open.map(function (t) { return taskItem(w, t, today, lang, owner, data.executor_word); }), lang);
     var objP = objProgress(w, tasks);
     objectives.forEach(function (o) { var p = objP[o.id]; if (!o.sub && p) { o.done = p.done; o.total = p.total; o.pct = p.total ? Math.round(100 * p.done / p.total) : 0; } });
     (w.objectives || []).forEach(function (o) {   // an objective with nothing open (finished) is listed too, with what is done
@@ -1445,10 +1468,10 @@ var Board = (function () {
     var s = T(lang), t = it.task;
     var cb = clampBlock(it.desc ? md(it.desc) : [s.no_desc], it.desc ? '' : ' none', 2, !!it.desc), desc = cb[0], more = cb[1];
     var chips = [], u = unfold(it);
-    if (opts.showMine && it.mine) chips.push(chip('accent', null, s.your_turn_chip));
+    if (opts.showMine && it.yours) chips.push(chip('accent', null, s.your_turn_chip));
     else if (opts.showWait && it.who && !it.mine) chips.push(chip('neutral', null, '⇢ ' + it.who));
     if (t.state === 'doing') chips.push(chip('neutral', 'play', s.doing_chip));
-    return el('div', { class: 'trow' + (opts.showMine && it.mine ? ' mine' : ''), 'data-task': t.id }, [
+    return el('div', { class: 'trow' + (opts.showMine && it.yours ? ' mine' : ''), 'data-task': t.id }, [
       el('div', { class: 'tmain' }, [
         el('div', { class: 'thead' }, [u.btn, pill(t.id), el('span', { class: 'tname' }, md(t.name))].concat(chips, taskChips(it))),
         needsLine(it), desc, more, u.box
@@ -1558,7 +1581,7 @@ var Board = (function () {
   }
   function taskChips(it) {
     var s = T(lang);
-    return [it.after.length ? chip('neutral', 'clock', s.x_after, fill(s.x_after_t, { ids: it.after.join(', ') })) : null, it.blocked ? chip('warnt', 'pause', s.x_blocked) : null];
+    return [it.cls === 'review' ? chip('good', 'okcircle', s.av_review) : null, it.after.length ? chip('neutral', 'clock', s.x_after, fill(s.x_after_t, { ids: it.after.join(', ') })) : null, it.blocked ? chip('warnt', 'pause', s.x_blocked) : null];
   }
   function openDiagram(d) {
     var dlg = document.getElementById('dlg'), img = document.getElementById('dlgimg');
@@ -1585,7 +1608,7 @@ var Board = (function () {
     var cb = it.desc ? clampBlock(md(it.desc), '', 2, true) : [null, null];
     if (t.state === 'doing') mark = el('span', { class: 'ndoing' }, [s.doing_chip]);
     var who = it.mine ? chip('accent', null, s.you) : it.who ? chip('neutral', null, '⇢ ' + it.who) : null;
-    var row = el('div', { class: 'trow' + (it.who && !it.mine ? ' other' : ''), 'data-task': t.id }, [
+    var row = el('div', { class: 'trow' + (it.cls === 'others' ? ' other' : ''), 'data-task': t.id }, [
       el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [u.btn, pill(t.id), el('span', { class: 'tname' }, md(t.name)), mark].concat(taskChips(it))), needsLine(it), cb[0], cb[1], u.box].reduce(flat, [])),
       el('div', { class: 'tside' }, [who, dueChip(it.due)].concat(taskButtons(it)))
     ]);
@@ -1804,8 +1827,8 @@ var Board = (function () {
         text = s.idle + ' ' + days(a.days) + ' · ' + s.sleep_q;
         copy = copyBtn(a.phrase, s.copy_resume, true);
       } else {
-        kind = chip(a.kind === 'result' ? 'good' : 'warnt', a.kind === 'result' ? 'okcircle' : 'clock', s.av_review);
-        var tpl = fill(a.kind === 'result' ? s.av_result : s.av_deleg, { id: a.task.id, name: '\u0000' }).split('\u0000');
+        kind = chip(a.kind === 'result' ? 'good' : 'warnt', a.kind === 'result' ? 'okcircle' : 'clock', a.kind === 'result' ? s.av_review : s.av_noans);
+        var tpl = fill(a.kind === 'result' ? s.av_result : s.av_deleg, { id: a.task.id, n: a.since, name: '\u0000' }).split('\u0000');
         nodes = [tpl[0]].concat(md(a.task.name), [tpl[1] || '']);
         if (a.kind === 'deleg' && a.since !== null) extra = el('div', { class: 'li-sub' }, [s.brief_since + ': ' + friendly(a.brief, vm.today, lang, 'past').rel]);
         copy = copyBtn(a.phrase, s.copy_claude, true);
@@ -1849,7 +1872,7 @@ var Board = (function () {
     });
     kB.doing = kBtn(s.s_curso, k.curso.n, [cnt(lang, 'k_in_projects', k.curso.projects)], function () { setKf('doing'); }, '', false, true);
     kB.dated = kBtn(s.s_fechas7, k.fechas.n, [fSub], function () { setKf('dated'); }, k.fechas.overdue ? 'crit' : '', k.fechas.overdue > 0, true);
-    kB.av = kBtn(s.s_avisos, k.avisos.n, [k.avisos.n ? fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }) : s.all_good, k.salud.n ? el('span', { class: 'review health-note' }, [fill(s.h_small, { n: k.salud.n })]) : null, reviewLine(vm.review)], function () { goSec('avisos'); }, k.avisos.n ? 'warn' : '');
+    kB.av = kBtn(s.s_avisos, k.avisos.n, [k.avisos.n ? fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }) + (k.avisos.sinrespuesta ? ' · ' + fill(s.k_av_nr, { n: k.avisos.sinrespuesta }) : '') : s.all_good, k.salud.n ? el('span', { class: 'review health-note' }, [fill(s.h_small, { n: k.salud.n })]) : null, reviewLine(vm.review)], function () { goSec('avisos'); }, k.avisos.n ? 'warn' : '');
     frag.push(el('div', { class: 'card kline' }, [kB.all, kB.doing, kB.dated, kB.av]));
 
     // main column: open projects, one collapsible card each
@@ -2278,7 +2301,7 @@ var Board = (function () {
     setInterval(function () { if (document.visibilityState === 'visible' && !typing() && !openMenu) doReload(); }, RELOAD_MS);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !openMenu && Date.now() - loadedAt > RELOAD_MS) doReload(); });
   }
-  logic.objProgress = objProgress; logic.boot = boot; logic.docNodes = docNodes; logic.taskDetail = taskDetail;
+  logic.objProgress = objProgress; logic.classify = classify; logic.boot = boot; logic.docNodes = docNodes; logic.taskDetail = taskDetail;
   return logic;
 })();
 if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = Board; } else Board.boot();

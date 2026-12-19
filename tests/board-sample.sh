@@ -40,9 +40,9 @@ check('projects: three open and one paused', k.proyectos.n === 3 && k.proyectos.
 check('your turn: tasks of the owner', h.projects.active.some(c => c.items.some(i => i.mine)) && h.projects.active.flatMap(c => c.items).filter(i => i.mine).length === 3);
 check('in progress and dates, one overdue', k.curso.n === 4 && k.fechas.n === 3 && k.fechas.overdue === 1, k);
 check('result to review and delegated with no answer', h.resultados.length === 1 && h.delegado.length === 1 && h.delegado[0].task.id === '1.2' && h.delegado[0].since === 5, [h.resultados.length, h.delegado.length]);
-check('waiting for others, with the longest first', h.esperando.map(g => g.who + ':' + g.items.length + ':' + g.max).join() === 'bob:2:24,ops-team:1:20,executor:2:12', h.esperando.map(g => g.who));
+check('waiting for others, with the longest first, the executor is not there', h.esperando.map(g => g.who + ':' + g.items.length + ':' + g.max).join() === 'bob:2:24,ops-team:1:20', h.esperando.map(g => g.who));
 check('sleeping work', h.dormidos.length === 1 && h.dormidos[0].work.slug === 'old-inventory' && h.dormidos[0].days === 22);
-check('one inconsistency, alerts, no health in the number', k.avisos.n === 4 && k.avisos.incoh === 1 && k.avisos.dormidos === 1 && k.avisos.revisar === 2, k.avisos);
+check('one inconsistency, alerts, no health in the number', k.avisos.n === 4 && k.avisos.incoh === 1 && k.avisos.dormidos === 1 && k.avisos.revisar === 1 && k.avisos.sinrespuesta === 1, k.avisos);
 check('open pull requests, longest wait first', h.prs.map(x => x.label + ':' + x.age.days).join() === 'acme/web#12:12,acme/web#14:1', h.prs.map(x => x.label));
 check('method health: every kind', h.health.map(x => x.kind).sort().join() === 'lessons,pr,readme,readme,wip' && k.salud.n === 5, h.health.map(x => x.kind));
 check('the review is fresh', h.review.state === 'ok');
