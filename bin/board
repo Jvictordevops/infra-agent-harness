@@ -356,7 +356,8 @@ function parse_task(line,   id, text, name, d, state, i, ws, m, best, who, dt, n
   prs = prlinks(mask(ttext))
   emit("TSK", wp, id, name, text, state, secname, who, dt, nt, nsz, prs)
 }
-BEGIN { nw = split(twords, tw, "|"); nrw = split(renumwords, rw, "|") }
+# oldrev has one path per line: the awk of macOS refuses a newline in a -v value, so it comes in the environment
+BEGIN { oldrev = ENVIRON["BOARD_OLDREV"]; nw = split(twords, tw, "|"); nrw = split(renumwords, rw, "|") }
 FILENAME != cur { if (cur != "") endfile(); cur = FILENAME; startfile() }
 { sub(/\r$/, "") }
 # the first embedded image of the README and of the diagram records: only base64 png, jpeg or svg
@@ -656,7 +657,7 @@ AWK_EOF
 collect() {
 local rows="" waitdirs watched=""
 if [ "${#FILES[@]}" -gt 0 ]; then
-  rows="$(cd "$ROOT" && awk -v twords="$TWORDS" -v oldrev="$OLDREV" -v renumwords="${VOC_IDS_RENUMBERED_IN:-Ids renumbered in}|Ids renumbered in|Ids renumerados en" -v whywords="${VOC_TASK_WHY:-Why}|Why|Para qué" -v stepswords="${VOC_TASK_STEPS:-Steps}|Steps|Pasos" -v donewords="${VOC_TASK_DONE:-Done when}|Done when|Hecha cuando" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
+  rows="$(cd "$ROOT" && BOARD_OLDREV="$OLDREV" awk -v twords="$TWORDS" -v renumwords="${VOC_IDS_RENUMBERED_IN:-Ids renumbered in}|Ids renumbered in|Ids renumerados en" -v whywords="${VOC_TASK_WHY:-Why}|Why|Para qué" -v stepswords="${VOC_TASK_STEPS:-Steps}|Steps|Pasos" -v donewords="${VOC_TASK_DONE:-Done when}|Done when|Hecha cuando" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
 $FILES_AWK" "${FILES[@]}" 2>/dev/null)"
 fi
 local sel=() f
