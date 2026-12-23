@@ -604,6 +604,7 @@ var Board = (function () {
     var t = T(lang), d = new Date(x * 864e5);
     return t.fullFmt(t.dowFull[d.getUTCDay()], d.getUTCDate(), t.monthsFull[d.getUTCMonth()]);
   }
+  // kind "due": future is "in N days", past is "overdue N days"; kind "past": "N days ago"
   function friendly(iso, today, lang, kind) {
     var n = diff(today, iso), t = T(lang);
     if (n === null) return { label: '', rel: '', delta: null };
