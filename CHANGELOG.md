@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+This release cleans up the Today screen of the board: only the projects, on the full width, with everything else one press away.
+
 ### Changed
 
 - Board, a cleaner Today: it shows only the projects, on the full width. The heading is the date with one line of entries and their numbers (tasks in progress, waiting for others, open pull requests, upcoming dates, alerts); "Tasks in progress" filters the cards and the other four open their list under the line, one at a time, kept across the reload. A folded card shows its name, the next step without labels, its context and its last activity; "Yours", tasks in progress, dates, waits, news and the stages move into the first strip of the open card. News can be read in the opening that marks them as seen.
