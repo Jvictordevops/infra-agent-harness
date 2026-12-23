@@ -48,7 +48,7 @@ Full detail and more diagrams: [docs/architecture.md](docs/architecture.md).
 
   ![The Today screen of the board, built from a made-up works repository for the company acme](docs/img/board-today.png)
 
-  The Today screen, built from a made-up works repository (`acme`, `alice`, `bob`): projects with their tasks, what needs you, what waits for others and for how long, open pull requests, results to review, sleeping works and where the method slips. `docs/img/make-board-sample.sh` builds that repository, so you can open the same page yourself and the picture can be redone.
+  The Today screen, built from a made-up works repository (`acme`, `alice`, `bob`), with one project open: the projects grouped by what they need, each with its next step; what waits for others, open pull requests, upcoming dates and alerts (results to review, sleeping works, where the method slips) are one press away in the line under the header. `docs/img/make-board-sample.sh` builds that repository, so you can open the same page yourself and the picture can be redone.
 - **Tools**: `bin/doctor` (checks a machine, read-only), `bin/denylist-scan` (used by this repo's own contributor hook and CI; `--history` checks every commit, `--quiet` never prints the matching text).
 
 ## What it protects and what it doesn't

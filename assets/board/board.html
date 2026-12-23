@@ -110,7 +110,6 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .kpi .sub { font-size: 12px; color: var(--ink2); min-height: 17px; }
 .kpi .sub.good { color: var(--good-ink); }
 .review { display: block; font-size: 12px; color: var(--ink2); margin-top: 6px; }
-.kpi .review { margin-top: 2px; }
 .review.stale::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 6px; vertical-align: 1px; }
 .kpi .sub.bad { color: var(--crit-ink); font-weight: 600; }
 .kpi.static { cursor: default; }
@@ -119,20 +118,22 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 /* project cards (Hoy): a <details> per work */
 .hfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 #sec-proyectos { gap: 12px; }
-#sec-proyectos > .sec-head { margin-bottom: 0; }
 .hfilters .tools { margin-left: auto; display: flex; gap: 6px; }
-.pcard { margin-bottom: 12px; }
-.pcard > summary { display: flex; flex-direction: column; gap: 4px; padding: 14px 20px; cursor: pointer; list-style: none; border-radius: 11px; }
+.pcard { margin-bottom: 8px; }
+.pcard > summary { display: flex; flex-direction: column; gap: 2px; padding: 12px 20px; cursor: pointer; list-style: none; border-radius: 11px; }
 .pcard[open] > summary { border-radius: 11px 11px 0 0; }
 .pcard > summary::-webkit-details-marker, .psec > summary::-webkit-details-marker { display: none; }
 .pcard > summary:hover, .psec > summary:hover { background: var(--row-hover); }
 .pcard[open] > summary { border-bottom: 1px solid var(--hair); }
-.pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.pc-lead { display: flex; align-items: center; gap: 10px; flex: 1 1 380px; min-width: 0; }
+.pc-row { display: flex; align-items: center; gap: 6px 16px; }
+.pc-lead { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
 .caret { color: var(--ink2); transition: transform 120ms; }
 .pcard:not([open]) .caret, .psec:not([open]) .caret { transform: rotate(-90deg); }
-.pc-title { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
-.pc-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; margin-left: auto; }
+.pc-title { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.pc-who { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
+.pc-who .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc, var(--cn)); }
+.pc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; border-bottom: 1px solid var(--hair); }
+.pc-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .pc-prog { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .progress.thin { width: 56px; height: 5px; }
 .pc-goal { font-size: 13px; color: var(--ink2); padding-left: 26px; }
@@ -182,7 +183,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .tdesc strong { color: var(--ink); font-weight: 600; }
 .tside { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 46%; }
 .tside .chip { height: 24px; }
-@media (max-width: 760px) { .trow { flex-direction: column; gap: 8px; } .tside { align-self: flex-start; justify-content: flex-start; max-width: none; } .pc-head { flex-direction: column; } .pc-facts { margin-left: 0; justify-content: flex-start; } .hfilters .tools { margin-left: 0; } }
+@media (max-width: 760px) { .trow { flex-direction: column; gap: 8px; } .tside { align-self: flex-start; justify-content: flex-start; max-width: none; } .pc-head { flex-direction: column; } .hfilters .tools { margin-left: 0; } }
 
 /* copy orders menu */
 .more { position: relative; display: inline-flex; }
@@ -325,24 +326,23 @@ tr.detail ul { padding-left: 16px; }
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 16px; border-radius: 8px; font-size: 13px; z-index: 20; }
 footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px; }
-/* Hoy: counters in one line, groups, project cards, tasks that unfold */
-.kline { display: flex; flex-wrap: wrap; margin-bottom: 20px; overflow: hidden; }
-.kline .kb { flex: 1 1 190px; min-width: 0; text-align: left; background: none; border: 0; border-right: 1px solid var(--hair); padding: 10px 16px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
-.kline .kb:last-child { border-right: 0; }
-.kline .kb:hover { background: var(--row-hover); }
-.kline .kb[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
-.kline .kb.s-warn { box-shadow: inset 3px 0 0 var(--warn); } .kline .kb.s-crit { box-shadow: inset 3px 0 0 var(--crit); }
-.kline .kt b { font-size: 20px; font-weight: 600; margin-right: 4px; }
-.kline .ks { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
-.kline .ks.bad { color: var(--crit-ink); font-weight: 600; }
+/* Hoy: the date with the folded lists, groups, project cards, tasks that unfold */
+.hhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; margin-bottom: 18px; }
+.hdate { font-size: 20px; font-weight: 600; }
+.hlists { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-left: auto; }
+.hbtn { border: 0; border-radius: 6px; background: none; padding: 4px 8px; font: inherit; font-size: 13px; color: var(--ink2); cursor: pointer; }
+.hbtn b { font-weight: 600; }
+.hbtn:hover { background: var(--neutral-bg); color: var(--ink); }
+.hbtn[aria-expanded="true"], .hbtn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.hpanel { margin-bottom: 20px; }
 .sit { font-size: 15px; font-weight: 600; margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
 .sit:first-child { margin-top: 8px; }
-.pc-next { display: flex; align-items: center; gap: 8px; padding-left: 26px; font-size: 14px; min-width: 0; }
+.pc-next { display: flex; align-items: center; gap: 8px; padding-left: 26px; font-size: 13px; min-width: 0; }
 .pc-next > * { flex: none; }
 .pc-next .nl { color: var(--ink2); }
-.pc-next .nbtn { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.pc-next .nbtn { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .pc-next .nbtn:hover { color: var(--accent); text-decoration: underline; }
-.pc-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; padding-left: 26px; font-size: 12px; color: var(--ink2); }
+.pc-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--ink2); }
 .pc-stage .sb { width: 40px; height: 7px; border-radius: 3px; background: var(--neutral-bg); overflow: hidden; flex: none; }
 .pc-stage .sb span { display: block; height: 100%; background: var(--good); }
 .pc-stage .sb.now { outline: 1.5px solid var(--accent); outline-offset: 1px; } .pc-stage .sb.now span { background: var(--accent); }
@@ -379,7 +379,7 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 dialog#dlg { max-width: 94vw; max-height: 94vh; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); color: var(--ink); }
 dialog#dlg::backdrop { background: rgba(0, 0, 0, .5); }
 dialog#dlg img { display: block; max-width: 88vw; max-height: 78vh; margin-top: 8px; background: #fff; }
-@media (max-width: 760px) { .pc-over { grid-template-columns: minmax(0, 1fr); } .kline .kb { flex-basis: 45%; } .pc-next, .pc-stage { padding-left: 0; } }
+@media (max-width: 760px) { .pc-over { grid-template-columns: minmax(0, 1fr); } .pc-row { flex-wrap: wrap; } .pc-next { padding-left: 0; } .hlists { margin-left: -8px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -419,7 +419,7 @@ var Board = (function () {
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
       menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
       age_today: 'since today', age_one: 'for 1 day', age_n: 'for {n} days',
-      h_title: 'Method health ({n})', h_small: '+ {n} on method health', h_names: 'See the records',
+      h_title: 'Method health ({n})', h_names: 'See the records',
       h_wip: '{n} record half done, from {d} days ago|{n} records half done, the oldest from {d} days ago',
       h_readme: 'README behind: the ROADMAP changed {n} days later', h_lessons: 'No lessons: {d} days old and {r} records',
       h_pr: '{n} pull request waiting 7 days or more|{n} pull requests waiting 7 days or more', h_prs: 'See the pull requests',
@@ -429,19 +429,15 @@ var Board = (function () {
       ph_delegate: 'you are the architect of {slug} ({path}): delegate task {id} {name}; show me the brief before saving it',
       copy_path: 'Copy path', copy_resume: 'Copy phrase to resume', copy_claude: 'Copy phrase for Claude', open_work: 'Open work',
       head_today: 'Today, {d}', today_word: 'today',
-      s_proyectos: 'Open projects', s_curso: 'Tasks in progress', s_fechas7: 'Upcoming dates (7 days)', s_avisos: 'Alerts', s_pausa: 'Paused ({n})',
+      s_curso: 'Tasks in progress', s_avisos: 'Alerts', s_pausa: 'Paused ({n})',
       s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates', s_prs: 'Open pull requests', pr_of: 'Pull request {r}#{n}',
       e_proyectos: 'No open projects.', e_esperando: 'Nobody is keeping you waiting.', e_avisos: 'No alerts.', e_fechas: 'No dated tasks.',
-      all_good: 'All up to date ✓',
-      sum_none: 'There are no open projects.', sum_proj: '{n} open project|{n} open projects', sum_doing: '{n} task in progress|{n} tasks in progress',
-      sum_dated: '{n} with a date this week ({l})', sum_wait: '{n} task waits for other teams|{n} tasks wait for other teams',
-      k_overdue: '{n} overdue', k_nodate: 'No dates', k_more: '+{n} more', k_paused: '+ {n} paused', k_in_projects: 'in {n} project|in {n} projects',
-      k_av: '{a} inconsistencies · {b} sleeping · {c} to review',
+      k_more: '+{n} more',
       f_expand: 'Expand all', f_collapse: 'Collapse all', you: 'You', n_doing: '{n} in progress', n_waits: '{n} waits for others|{n} wait for others',
       last_act: 'Last activity', next_steps: 'Next steps', show_all_tasks: 'show all ({n})', closed_title: 'In closed works',
       r_projects: '{n} project|{n} projects', r_tasks: '{n} task|{n} tasks', r_closed: '{n} in closed works', r_none: 'Nothing matches “{q}”.',
       search_ph: 'Search project or task', search_label: 'Search projects and tasks',
-      av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Order with no answer for {n} days: {id} {name}', av_noans: 'No answer', k_av_nr: '{n} with no answer', x_review_next: 'Review the result: {name}',
+      av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Order with no answer for {n} days: {id} {name}', av_noans: 'No answer', x_review_next: 'Review the result: {name}',
       see_all: 'see all ({n})', show_less: 'show fewer', more: 'See more', less: 'See less', no_desc: 'No description in the ROADMAP',
       needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
@@ -511,7 +507,7 @@ var Board = (function () {
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
       menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
       age_today: 'desde hoy', age_one: 'desde hace 1 día', age_n: 'desde hace {n} días',
-      h_title: 'Salud del método ({n})', h_small: '+ {n} de salud del método', h_names: 'Ver los records',
+      h_title: 'Salud del método ({n})', h_names: 'Ver los records',
       h_wip: '{n} record a medias, de hace {d} días|{n} records a medias, el más antiguo de hace {d} días',
       h_readme: 'README atrasado: la ROADMAP cambió {n} días después', h_lessons: 'Sin lecciones: {d} días de vida y {r} records',
       h_pr: '{n} PR esperando 7 días o más|{n} PR esperando 7 días o más', h_prs: 'Ver las PR',
@@ -521,19 +517,15 @@ var Board = (function () {
       ph_delegate: 'eres el arquitecto de {slug} ({path}): delega la tarea {id} {name}; enséñame el brief antes de guardarlo',
       copy_path: 'Copiar ruta', copy_resume: 'Copiar frase para retomar', copy_claude: 'Copiar frase para Claude', open_work: 'Abrir ficha',
       head_today: 'Hoy, {d}', today_word: 'hoy',
-      s_proyectos: 'Proyectos abiertos', s_curso: 'Tareas en curso', s_fechas7: 'Próximas fechas (7 días)', s_avisos: 'Avisos', s_pausa: 'En pausa ({n})',
+      s_curso: 'Tareas en curso', s_avisos: 'Avisos', s_pausa: 'En pausa ({n})',
       s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas', s_prs: 'PR abiertas', pr_of: 'PR {r}#{n}',
       e_proyectos: 'No hay proyectos abiertos.', e_esperando: 'Nadie te hace esperar.', e_avisos: 'Sin avisos.', e_fechas: 'Ninguna tarea con fecha.',
-      all_good: 'Todo al día ✓',
-      sum_none: 'No hay proyectos abiertos.', sum_proj: '{n} proyecto abierto|{n} proyectos abiertos', sum_doing: '{n} tarea en curso|{n} tareas en curso',
-      sum_dated: '{n} con fecha esta semana ({l})', sum_wait: '{n} tarea espera a otros equipos|{n} tareas esperan a otros equipos',
-      k_overdue: '{n} atrasadas', k_nodate: 'Sin fechas', k_more: '+{n} más', k_paused: '+ {n} en pausa', k_in_projects: 'en {n} proyecto|en {n} proyectos',
-      k_av: '{a} incoherencias · {b} dormidos · {c} por revisar',
+      k_more: '+{n} más',
       f_expand: 'Desplegar todo', f_collapse: 'Plegar todo', you: 'Tú', n_doing: '{n} en curso', n_waits: '{n} espera a otros|{n} esperan a otros',
       last_act: 'Última actividad', next_steps: 'Siguientes pasos', show_all_tasks: 'mostrar todas ({n})', closed_title: 'En trabajos cerrados',
       r_projects: '{n} proyecto|{n} proyectos', r_tasks: '{n} tarea|{n} tareas', r_closed: '{n} en trabajos cerrados', r_none: 'Nada coincide con «{q}».',
       search_ph: 'Buscar proyecto o tarea', search_label: 'Buscar proyectos y tareas',
-      av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Encargo sin respuesta desde hace {n} días: {id} {name}', av_noans: 'Sin respuesta', k_av_nr: '{n} sin respuesta', x_review_next: 'Revisar el resultado: {name}',
+      av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Encargo sin respuesta desde hace {n} días: {id} {name}', av_noans: 'Sin respuesta', x_review_next: 'Revisar el resultado: {name}',
       see_all: 'ver todas ({n})', show_less: 'ver menos', more: 'Ver más', less: 'Ver menos', no_desc: 'Sin descripción en la ROADMAP',
       needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
@@ -611,11 +603,6 @@ var Board = (function () {
     var x = dnum(iso); if (x === null) return '';
     var t = T(lang), d = new Date(x * 864e5);
     return t.fullFmt(t.dowFull[d.getUTCDay()], d.getUTCDate(), t.monthsFull[d.getUTCMonth()]);
-  }
-  function weekdayDay(iso, lang) {   // "lunes 14"
-    var x = dnum(iso); if (x === null) return '';
-    var t = T(lang), d = new Date(x * 864e5);
-    return t.dayFmt(t.dowFull[d.getUTCDay()], d.getUTCDate());
   }
   // kind "due": future is "in N days", past is "overdue N days"; kind "past": "N days ago"
   function friendly(iso, today, lang, kind) {
@@ -1008,9 +995,9 @@ var Board = (function () {
         c = Object.assign({}, c, { forceOpen: true });
         if (!showAll[c.path]) { c.narrowed = true; c.items = qs; c.groups = groupItems(c.work, qs, lang); }
       }
-      if (f.kf) {   // the counters of Hoy filter (open projects only, as they count): tasks in progress, tasks with a date in the next 7 days
+      if (f.kf === 'doing') {   // the "tasks in progress" filter of Hoy (open projects only, as its number counts)
         if (c.paused) return;
-        var ks = c.items.filter(function (it) { return f.kf === 'doing' ? it.task.state === 'doing' : !!(it.date && it.due && it.due.delta <= 7); });
+        var ks = c.items.filter(function (it) { return it.task.state === 'doing'; });
         if (!ks.length) return;
         c = Object.assign({}, c, { forceOpen: true });
         if (!showAll[c.path]) { c.narrowed = true; c.items = ks; c.groups = groupItems(c.work, ks, lang); }
@@ -1047,11 +1034,10 @@ var Board = (function () {
   function viewHoy(data, today) {
     var lang = data.language, exe = data.executor_word, dorm = data.dormant_days || 15, tr = T(lang);
     var cards = buildCards(data, today), active = cards.filter(function (c) { return !c.paused; });
-    var resultados = [], delegado = [], byWho = {}, dormidos = [], incoh = [], fechas = [], doing = 0, doingProj = 0;
+    var resultados = [], delegado = [], byWho = {}, dormidos = [], incoh = [], fechas = [], doing = 0;
     active.forEach(function (c) {
       var w = c.work;
       doing += c.doing;
-      if (c.doing) doingProj++;
       c.items.forEach(function (it) {
         var t = it.task;
         if (it.date) fechas.push(it);
@@ -1103,15 +1089,7 @@ var Board = (function () {
     active.forEach(function (c) { prItems(c.work, today, lang).forEach(function (x) { x.mine = !!(data.owner && x.who && same(x.who, data.owner)); prs.push(x); }); });
     prs.sort(function (a, b) { return (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id) || a.pr.number - b.pr.number; });
     var nEsp = esperando.reduce(function (n, g) { return n + g.items.length; }, 0);
-    var week = fechas.filter(function (x) { return x.due.delta <= 7; });
-    var kpi = {
-      proyectos: { n: active.length, paused: cards.length - active.length },
-      curso: { n: doing, projects: doingProj },
-      fechas: { n: week.length, total: fechas.length, nearest: week.length ? week[0].date : null, overdue: fechas.filter(function (x) { return x.due.delta < 0; }).length },
-      esperando: { n: nEsp },
-      avisos: { n: avisos.length, incoh: incoh.length, dormidos: dormidos.length, revisar: resultados.length, sinrespuesta: delegado.length },
-      salud: { n: health.length }
-    };
+    var kpi = { curso: { n: doing }, esperando: { n: nEsp } };   // the two numbers of the heading that are not the length of a list
     return {
       lang: lang, today: today, review: reviewNote(data, Date.now()), kpi: kpi, fechas: fechas, esperando: esperando, espFlat: espFlat, avisos: avisos, prs: prs,
       resultados: resultados, delegado: delegado, dormidos: dormidos, incoherencias: incoh, health: health,
@@ -1151,15 +1129,6 @@ var Board = (function () {
         date: String(p.generated_at || '').slice(0, 10), age: age, old: age !== null && age > 2, blocks: b
       };
     });
-  }
-  function summaryText(vm) {
-    var s = T(vm.lang), k = vm.kpi, parts = [];
-    if (!k.proyectos.n) return s.sum_none;
-    parts.push(cnt(vm.lang, 'sum_proj', k.proyectos.n));
-    parts.push(cnt(vm.lang, 'sum_doing', k.curso.n));
-    if (k.fechas.n) parts.push(fill(s.sum_dated, { n: k.fechas.n, l: weekdayDay(k.fechas.nearest, vm.lang) }));
-    if (k.esperando.n) parts.push(cnt(vm.lang, 'sum_wait', k.esperando.n));
-    return parts.join(' · ');
   }
   function headTitle(vm) { return fill(T(vm.lang).head_today, { d: fullDay(vm.today, vm.lang) }); }
 
@@ -1292,9 +1261,9 @@ var Board = (function () {
   }
 
   var logic = {
-    I18N: I18N, fill: fill, cnt: cnt, dnum: dnum, diff: diff, addDays: addDays, friendly: friendly, dayLabel: dayLabel, fullDay: fullDay, weekdayDay: weekdayDay,
+    I18N: I18N, fill: fill, cnt: cnt, dnum: dnum, diff: diff, addDays: addDays, friendly: friendly, dayLabel: dayLabel, fullDay: fullDay,
     stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed, isNothing: isNothing, initials: initials,
-    taskDesc: taskDesc, taskItem: taskItem, expOf: expOf, nextOf: nextOf, stagesOf: stagesOf, safeImg: safeImg, newsOf: newsOf, docBlocks: docBlocks, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, summaryText: summaryText, headTitle: headTitle,
+    taskDesc: taskDesc, taskItem: taskItem, expOf: expOf, nextOf: nextOf, stagesOf: stagesOf, safeImg: safeImg, newsOf: newsOf, docBlocks: docBlocks, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
     workOrders: workOrders, taskOrders: taskOrders, waitAge: waitAge, viewHealth: viewHealth,
     reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, viewHarness: viewHarness, viewTeams: viewTeams, exportPlain: exportPlain, phrase: phrase
@@ -1505,19 +1474,6 @@ var Board = (function () {
     if (!r || r.state === 'off') return null;
     return el('span', { class: 'review ' + r.state }, r.cmd ? [r.text + ' ', el('code', null, [r.cmd])] : [r.text]);
   }
-  function kpiTile(label, n, sub, subCls, sig, zero, act, note) {
-    return el('button', { type: 'button', class: 'card kpi' + (sig ? ' s-' + sig : ''), onclick: act }, [
-      el('span', { class: 'lab' }, [label]), el('span', { class: 'num' }, [String(n)]),
-      el('span', { class: 'sub' + (subCls ? ' ' + subCls : '') }, [n === 0 && zero ? zero : sub]),
-      note || null
-    ]);
-  }
-  function goSec(key) {
-    var d = document.getElementById('sec-' + key); if (!d) return;
-    d.scrollIntoView({ block: 'start' });
-    var h = d.querySelector('h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); }
-  }
-
   function lstore(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } return null; }
   // what changed since the last visit to each project: the record files seen then, kept in the browser (nothing before the first visit)
   var seen = {}, seenOk = false;
@@ -1626,12 +1582,6 @@ var Board = (function () {
       if (row && row.__unfold) { row.__unfold(); row.scrollIntoView({ block: 'center' }); }
     };
     kids.push(btn);
-    if (n.item) {
-      if (n.mine) kids.push(chip('accent', null, s.your_turn_chip));
-      else if (n.who) kids.push(chip('neutral', null, '⇢ ' + n.who));
-      var v = needsView(n.item.needs, lang);
-      if (v && v.size) kids.push(el('span', { class: 'chip sz sz-' + v.size }, [v.sizeLabel]));
-    }
     return el('div', { class: 'pc-next' }, kids);
   }
   function doneFold(list) {
@@ -1660,7 +1610,10 @@ var Board = (function () {
   function projCard(c, onUnfilter) {
     var s = T(lang), w = c.work, saved = store('board.proj') || {};
     var open = c.forceOpen ? true : !!saved[c.path];
-    var news = newsFor(w), newsEl = null;
+    // opening a card marks its news as seen; they stay readable until it is closed, also across the reload
+    var news = newsFor(w), newsEl = null, held = (store('board.news') || {})[c.path];
+    if (open && held) news = (w.records || []).filter(function (r) { return held.indexOf(r.file) >= 0 || news.indexOf(r) >= 0; });
+    function hold(files) { var h = store('board.news') || {}; if (files) h[c.path] = files; else delete h[c.path]; store('board.news', h); }
     if (news.length) newsEl = el('span', { class: 'chip news', title: news.map(function (r) { return r.title || r.slug; }).join('\n') }, [el('span', { class: 'dot' }), cnt(lang, 'x_news', news.length)]);
     var facts = [];
     if (c.mineN) facts.push(chip('accent', null, cnt(lang, 'x_mine', c.mineN)));
@@ -1668,16 +1621,16 @@ var Board = (function () {
     facts.push(dueChip(c.nextDue));
     if (c.waits) facts.push(el('span', { class: 'muted small' }, [cnt(lang, 'n_waits', c.waits)]));
     var last = w.last_change ? friendly(w.last_change, today, lang, 'past').rel : '';
-    if (last) facts.push(el('span', { class: 'muted small', title: s.last_act + ': ' + w.last_change }, [last]));
     var sum = el('summary', null, [
       el('div', { class: 'pc-row' }, [
-        el('div', { class: 'pc-lead' }, [svg('chevron', 'caret'), ctxChip(c.slot, w.context), el('span', { class: 'pc-title' }, hl(c.name)), newsEl]),
-        el('div', { class: 'pc-facts' }, facts)
+        el('div', { class: 'pc-lead' }, [svg('chevron', 'caret'), el('span', { class: 'pc-title' }, hl(c.name))]),
+        el('div', { class: 'pc-who muted small ctx-' + c.slot, title: last ? s.last_act + ': ' + w.last_change : null }, [el('span', { class: 'dot' }), w.context + (last ? ' · ' + last : '')])
       ]),
-      c.next ? nextLine(c) : null,
-      stageLine(c)
+      c.next ? nextLine(c) : null
     ]);
-    var body = [];
+    // the first strip of the open card: what is pending, the news and how far the plan is
+    if (newsEl) facts.push(newsEl);
+    var body = [el('div', { class: 'pc-meta' }, [el('div', { class: 'pc-facts' }, facts), stageLine(c)])];
     if (c.narrowed) {
       var un = el('button', { type: 'button', class: 'linkbtn', onclick: onUnfilter }, [fill(s.show_all_tasks, { n: c.allCount })]);
       body.push(el('div', { class: 'pc-narrow small muted' }, [cnt(lang, 'r_tasks', c.items.length) + ' · ', un]));
@@ -1723,7 +1676,8 @@ var Board = (function () {
     ]);
     d.addEventListener('toggle', function () {
       measureClamps();
-      if (d.open && news.length) { markSeen(w); news = []; if (newsEl && newsEl.parentNode) newsEl.parentNode.removeChild(newsEl); }
+      if (d.open && news.length) { markSeen(w); hold(news.map(function (r) { return r.file; })); }
+      else if (!d.open && (store('board.news') || {})[c.path]) { hold(null); news = []; if (newsEl && newsEl.parentNode) newsEl.parentNode.removeChild(newsEl); }
       if (c.forceOpen) return;
       var st = store('board.proj') || {};
       if (!(c.path in st) && d.open === false) return;
@@ -1853,27 +1807,39 @@ var Board = (function () {
   function renderHoy(vm) {
     var s = T(lang), k = vm.kpi, frag = [];
     loadSeen();
-    frag.push(el('h1', { class: 'page-title' }, [headTitle(vm)]));
-    frag.push(el('p', { class: 'lede' }, [summaryText(vm)]));
-
     var projBox = el('div', { class: 'projbox' });
-    var fSub = k.fechas.nearest ? dayLabel(k.fechas.nearest, lang) + (k.fechas.overdue ? ' · ' + fill(s.k_overdue, { n: k.fechas.overdue }) : '') : s.k_nodate;
-    var kf = store('board.kf'), kB = {};
-    kf = kf === 'doing' || kf === 'dated' ? kf : '';
+    var kf = store('board.kf') === 'doing' ? 'doing' : '';   // any other stored value has no button to turn it off
     function setKf(v) { kf = kf === v ? '' : v; unfilter = {}; store('board.kf', kf); draw(); }
-    function kBtn(label, n, sub, act, sig, bad, filter) {
-      return el('button', { type: 'button', class: 'kb' + (sig ? ' s-' + sig : ''), 'aria-pressed': filter ? 'false' : null, onclick: act }, [
-        el('span', { class: 'kt' }, [el('b', null, [String(n)]), label]), el('span', { class: 'ks' + (bad ? ' bad' : '') }, sub)
-      ]);
+
+    // the heading: the date and, on one line, the lists that stay folded (one open at a time, kept across the reload)
+    var panel = el('div', { class: 'hpanel hidden', id: 'hpanel' }), lists = [], openList = store('board.hlist');
+    function showList() {
+      panel.textContent = '';
+      var cur = lists.filter(function (l) { return l.id === openList; })[0];
+      panel.classList.toggle('hidden', !cur);
+      lists.forEach(function (l) { l.btn.setAttribute('aria-expanded', l === cur ? 'true' : 'false'); });
+      if (cur) panel.appendChild(sideCard(cur.id, cur.label, cur.n, cur.body(vm)));
     }
-    kB.all = kBtn(s.s_proyectos, k.proyectos.n, [k.proyectos.paused ? fill(s.k_paused, { n: k.proyectos.paused }) : ' '], function () {
-      ctxSel = []; quick = false; unfilter = {}; kf = ''; store('board.hctx', []); store('board.hquick', false); store('board.kf', '');
-      Q = ''; store('board.q', ''); if (searchEl) searchEl.value = ''; draw();
-    });
-    kB.doing = kBtn(s.s_curso, k.curso.n, [cnt(lang, 'k_in_projects', k.curso.projects)], function () { setKf('doing'); }, '', false, true);
-    kB.dated = kBtn(s.s_fechas7, k.fechas.n, [fSub], function () { setKf('dated'); }, k.fechas.overdue ? 'crit' : '', k.fechas.overdue > 0, true);
-    kB.av = kBtn(s.s_avisos, k.avisos.n, [k.avisos.n ? fill(s.k_av, { a: k.avisos.incoh, b: k.avisos.dormidos, c: k.avisos.revisar }) + (k.avisos.sinrespuesta ? ' · ' + fill(s.k_av_nr, { n: k.avisos.sinrespuesta }) : '') : s.all_good, k.salud.n ? el('span', { class: 'review health-note' }, [fill(s.h_small, { n: k.salud.n })]) : null, reviewLine(vm.review)], function () { goSec('avisos'); }, k.avisos.n ? 'warn' : '');
-    frag.push(el('div', { class: 'card kline' }, [kB.all, kB.doing, kB.dated, kB.av]));
+    function listBtn(id, label, n, body) {
+      var btn = el('button', { type: 'button', class: 'hbtn', 'aria-expanded': 'false', 'aria-controls': 'hpanel', onclick: function () {
+        openList = openList === id ? '' : id; store('board.hlist', openList); showList();
+      } }, [label + ' ', el('b', null, [String(n)])]);
+      lists.push({ id: id, label: label, n: n, body: body, btn: btn });
+      return btn;
+    }
+    var doingBtn = el('button', { type: 'button', class: 'hbtn', 'aria-pressed': 'false', onclick: function () { setKf('doing'); } }, [s.s_curso + ' ', el('b', null, [String(k.curso.n)])]);
+    frag.push(el('div', { class: 'hhead' }, [
+      el('h1', { class: 'hdate' }, [headTitle(vm)]),
+      el('div', { class: 'hlists' }, [
+        doingBtn,
+        listBtn('esperando', s.s_esperando, k.esperando.n, sideEsperando),
+        listBtn('prs', s.s_prs, vm.prs.length, sidePrs),
+        listBtn('fechas', s.s_fechas, vm.fechas.length, sideFechas),
+        listBtn('avisos', s.s_avisos, vm.avisos.length, sideAvisos)
+      ])
+    ]));
+    showList();
+    frag.push(panel);
 
     // main column: open projects, one collapsible card each
     var ctxSel = store('board.hctx'), unfilter = {}, lastQ = Q, ctxBtns = [], quick = store('board.hquick') === true, quickBtn = null;
@@ -1908,7 +1874,7 @@ var Board = (function () {
       if (Q !== lastQ) { lastQ = Q; unfilter = {}; }
       ctxBtns.forEach(function (b) { b.el.setAttribute('aria-pressed', (b.v ? ctxSel.indexOf(b.v) >= 0 : !ctxSel.length) ? 'true' : 'false'); });
       quickBtn.setAttribute('aria-pressed', quick ? 'true' : 'false');
-      kB.doing.setAttribute('aria-pressed', kf === 'doing' ? 'true' : 'false'); kB.dated.setAttribute('aria-pressed', kf === 'dated' ? 'true' : 'false');
+      doingBtn.setAttribute('aria-pressed', kf ? 'true' : 'false');
       var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick, kf: kf }), c = pv.counts, searching = pv.terms.length > 0 || quick || !!kf;
       clamps = []; hlTerms = pv.terms; openMenu = null;
       projBox.textContent = '';
@@ -1956,19 +1922,11 @@ var Board = (function () {
     }
     drawNow = draw;
     var main = el('section', { class: 'stack', id: 'sec-proyectos' }, [
-      el('div', { class: 'sec-head' }, [el('h2', null, [s.s_proyectos]), el('span', { class: 'count' }, [String(k.proyectos.n)])]),
       el('div', { class: 'hfilters' }, [ctxBox, tools]),
       projBox
     ]);
 
-    // side column
-    var side = el('div', { class: 'stack' }, [
-      sideCard('fechas', s.s_fechas, vm.fechas.length, sideFechas(vm)),
-      sideCard('esperando', s.s_esperando, k.esperando.n, sideEsperando(vm)),
-      vm.prs.length ? sideCard('prs', s.s_prs, vm.prs.length, sidePrs(vm)) : null,
-      sideCard('avisos', s.s_avisos, vm.avisos.length, sideAvisos(vm))
-    ]);
-    frag.push(el('div', { class: 'cols' }, [main, side]));
+    frag.push(main);
     return frag;
   }
 
