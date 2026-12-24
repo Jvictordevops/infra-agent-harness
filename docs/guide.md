@@ -235,7 +235,7 @@ Look for `OK    guard hooks registered by: Copilot CLI plugin` and no `FAIL`. Co
 
 What works:
 
-- The three guards, `ro-guard`, `block-destructive-platform` and `credential-guard`, as plugin hooks: Copilot reads `hooks/hooks.json` and sends the guards its own tool names (`bash`, `view`, `grep`); they understand them.
+- The three guards as plugin hooks: `ro-guard`, `block-destructive-platform` and `credential-guard` before each shell command, and `credential-guard` also before the `view` and `grep` tools. Copilot reads `hooks/hooks.json` and sends its own tool names, which the guards understand. Checked with Copilot CLI 1.0.129.
 - `ro` (read-only executor), the decision log and the skills, if your Copilot version loads plugin skills.
 
 What does not exist in Copilot:

@@ -97,7 +97,7 @@ copilot plugin install infra-agent-harness@infra-agent-harness
 
 - Installed before with `copilot plugin install Jvictordevops/infra-agent-harness`? Copilot will stop supporting that way. Run `copilot plugin uninstall infra-agent-harness` first, then the two commands: with both, the guards run twice.
 
-- Copilot loads `hooks/hooks.json` of the plugin: the three guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) run before every shell, view and grep call, and `ro` is there to use. Skills are loaded if your Copilot version supports them.
+- Copilot loads `hooks/hooks.json` of the plugin: the three guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) run before every shell call, and `credential-guard` also before every view and grep call (the other two only look at commands). `ro` is there to use. Skills are loaded if your Copilot version supports them.
 - Copilot has no permission rules, no `strict` sandbox, no session-start notices (`install-check`), no pause notice and no `confidence-nudge`: those layers do not exist there. Details: [docs/guide.md](docs/guide.md#copilot-cli).
 - One hook source per tool: with the plugin installed, do not also register the guards in a repo's `.claude/settings.json` or `.github/hooks/`. `bin/doctor` fails when it finds the guards registered twice for the same tool.
 
