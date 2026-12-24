@@ -198,7 +198,7 @@ In a Claude Code session opened in `~/my-work`, ask for it in plain words:
 
 The `new-project` skill creates `work/global/<date>.<slug>/` with a `README.md`, a `ROADMAP/` and a `RECORD/` folder, and fills in the goal and the first tasks. During the work the agent writes one record per finding or decision. When you stop, say "save progress": the `close-task` skill updates the README and validates the folder. Next day, say "let's continue with the ingress work" and `load-project` reads it back.
 
-The method in two pages: [method.md](method.md).
+The method in two pages: [method.md](method.md). A finished example to read, with a brief, its result, a decision and evidence: [examples/](../examples/README.md).
 
 ## 10. When a guard blocks something you wanted
 
