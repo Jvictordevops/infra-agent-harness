@@ -18,6 +18,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 ### Fixed
 
 - The guards work with `mawk`, the default `awk` of Debian and Ubuntu: they blocked every command with it.
+- `denylist-scan` no longer prints a bash warning (`ignored null byte in input`) for each image or other binary file.
 - `security-profile` and `doctor` said that the `isolated` profile comes in v0.2; they now say that it is planned and not available yet.
 
 ## [0.6.0] - 2026-12-23
