@@ -1,0 +1,12 @@
+Name:          orders-db-backup
+Namespace:     data
+StorageClass:  gp3
+Status:        Bound
+Volume:        pvc-orders-db-backup
+Labels:        app=orders-db-backup
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      10Gi
+Access Modes:  RWO
+VolumeMode:    Filesystem
+Used By:       orders-db-backup-29959320-7xk2p
+Events:        <none>

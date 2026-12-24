@@ -1,0 +1,19 @@
+Name:             orders-db-backup-29959320-7xk2p
+Namespace:        data
+Priority:         0
+Service Account:  default
+Node:             ip-node-a.example.com/192.0.2.21
+Start Time:       Fri, 18 Dec 2026 02:00:00 +0000
+Labels:           batch.kubernetes.io/job-name=orders-db-backup-29959320
+                  job-name=orders-db-backup-29959320
+Annotations:      <none>
+--
+    State:          Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Fri, 18 Dec 2026 02:00:04 +0000
+      Finished:     Fri, 18 Dec 2026 02:00:06 +0000
+    Ready:          False
+    Restart Count:  0
+    Environment Variables from:
+      orders-db-backup  Secret  Optional: false
