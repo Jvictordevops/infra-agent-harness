@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- Skill `role`: a brief sheet before every brief. The architect answers five short questions (what must be true at the end, whether it is already solved elsewhere, what is taken for granted, what is still open, how it is tested), does not write the brief while a question is open, and compares the result with the sheet at the review. Briefs without a sheet are reviewed as before.
+
 ## [0.6.0] - 2026-12-23
 
 This release cleans up the Today screen of the board: only the projects, on the full width, with everything else one press away.
