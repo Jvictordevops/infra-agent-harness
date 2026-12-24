@@ -10,7 +10,7 @@ Thanks for looking. This is a small project with one maintainer: short pull requ
 
 ## Set up
 
-You need `bash`, `git`, `jq`, `shellcheck`, `gitleaks` and an `awk` (`gawk`, `mawk` or the one of macOS), plus `zstd`, `openssl` and `python3` for the tests of the evidence module. On Ubuntu: `sudo apt-get install git jq shellcheck zstd openssl python3`; `gitleaks` comes from its [releases page](https://github.com/gitleaks/gitleaks/releases).
+You need `bash`, `git`, `jq`, `shellcheck`, `gitleaks` and an `awk` (`gawk`, `mawk` or the one of macOS), plus `zstd`, `openssl` and `python3` for the tests of the evidence module and of the documentation. On Ubuntu: `sudo apt-get install git jq shellcheck zstd openssl python3`; `gitleaks` comes from its [releases page](https://github.com/gitleaks/gitleaks/releases).
 
 ```bash
 git clone https://github.com/Jvictordevops/infra-agent-harness && cd infra-agent-harness
@@ -36,6 +36,7 @@ Careful: with the plugin loaded from your clone, a guard you break is broken in 
 - **No data that identifies a company or a person**: use `acme`, `example.com`, `123456789012`. `bin/denylist-scan` runs on every commit and in the CI; put your own names in `~/.config/infra-agent-harness/denylist.txt` (never committed).
 - **Guards block on exit 2 and fail closed** (`hooks/lib/fail-closed.sh`). A guard never prints the secret or the file it protects.
 - **Rules are data.** A platform rule goes in `packs/<name>/`, not in a guard or in `bin/ro`. Format and tests: [packs/README.md](packs/README.md).
+- **Lists come from the code.** The lists of skills, hooks, packs and commands between `<!-- generated:… -->` marks are written by `.github/scripts/generate-docs`: run it after adding or describing one. `tests/docs.sh` fails when a list is old or a relative link is broken.
 - **Say what a guard does not stop.** If your change has a known limit, add it to [docs/threat-model.md](docs/threat-model.md).
 
 ## Adding a pack

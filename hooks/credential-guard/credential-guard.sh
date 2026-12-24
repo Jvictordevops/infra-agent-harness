@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# credential-guard.sh — PreToolUse(Bash|Read|Grep), in every profile and mode: agents use credentials but never
-# read, copy or send them (the floor; packs/README.md, "Credential files").
+# credential-guard.sh — PreToolUse(Bash|Read|Grep). Agents use credentials but never read, copy or send them, in
+# every profile and mode. It is the floor: packs/README.md, "Credential files".
 #   Bash: blocks a credential path given to a reader (cat, grep, cp, curl -T, python -c…), read with '<' or sent
 #         as @path / file://path. Using it (ssh -i, --kubeconfig, KUBECONFIG=, source .env) is allowed.
 #         Also blocks a command that prints a secret (gh auth token, aws secretsmanager get-secret-value…) when

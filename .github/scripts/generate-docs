@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Write the lists of the documentation that come from the code: skills, hooks, packs and commands.
+
+A list lives in any tracked .md file, between two marks, and only that part of the file is written:
+  <!-- generated:NAME -->…<!-- /generated -->
+
+Usage: .github/scripts/generate-docs          write the lists
+       .github/scripts/generate-docs --check  write nothing; exit 1 if a list is not up to date
+Sources: skills/*/SKILL.md (frontmatter), hooks/hooks.json, packs/*/ and the first sentence of the header comment
+of each script in bin/ and hooks/. To change a text, change it there.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+MARK = re.compile(r"(<!-- generated:([a-z-]+) -->)(.*?)(<!-- /generated -->)", re.S)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def cell(text):
+    """Text for a table cell: no line breaks, no raw HTML, no column separators."""
+    return " ".join(text.split()).replace("<", "&lt;").replace("|", "\\|")
+
+
+def table(head, rows):
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    return "\n" + "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rows]) + "\n"
+
+
+def inline(names):
+    return ", ".join("`%s`" % n for n in names)
+
+
+def data_lines(path):
+    return [l.strip() for l in read(path).splitlines() if l.strip() and not l.startswith("#")] if os.path.exists(path) else []
+
+
+def summary(path):
+    """First sentence of the header comment of a script, without its own name in front."""
+    lines = []
+    for line in read(path).splitlines()[1:]:
+        if not line.startswith("#") or not line.strip("# "):
+            break
+        lines.append(line.lstrip("#").strip())
+    text = " ".join(lines)
+    text = re.sub(r"^%s(\.sh)?( —|:) " % re.escape(re.sub(r"\.sh$", "", os.path.basename(path))), "", text)
+    text = re.sub(r"^[A-Z][A-Za-z]+ ?\([^)]*\)[.:,] ", "", text)  # the event of a hook has its own column
+    m = re.match(r"(.*?[^.])[.:]( Usage\b| [A-Z-]|$)", text)
+    if not m:
+        sys.exit("generate-docs: %s: the header comment has no first sentence" % path)
+    text = m.group(1)
+    first = text.split(" ", 1)[0]
+    return (text[0].upper() + text[1:] if first.isalpha() else text) + "."
+
+
+def folders(top, needs):
+    return sorted(d for d in os.listdir(top) if os.path.exists(os.path.join(top, d, needs)))
+
+
+def frontmatter(path, key):
+    m = re.search(r"^%s: *(.*)$" % key, read(path).split("\n---", 1)[0], re.M)
+    if not m:
+        sys.exit("generate-docs: %s has no '%s'" % (path, key))
+    v = m.group(1).strip()
+    return json.loads(v) if v.startswith('"') else v
+
+
+SKILLS = folders("skills", "SKILL.md")
+PACKS = folders("packs", "tests.sh")
+COMMANDS = sorted(f for f in os.listdir("bin") if os.path.isfile("bin/" + f))
+
+
+def skills():
+    rows = []
+    for s in SKILLS:
+        path = "skills/%s/SKILL.md" % s
+        text = re.sub(r" *Usage: .*$", "", frontmatter(path, "description"))
+        rows.append(["[`%s`](../%s)" % (s, path), cell(text)])
+    return table(["Skill", "What it is for"], rows)
+
+
+def hooks():
+    rows = []
+    for event, groups in json.loads(read("hooks/hooks.json"))["hooks"].items():
+        for g in groups:
+            for h in g["hooks"]:
+                path = re.search(r"(hooks/[^\"]+\.sh)", h["command"]).group(1)
+                when = inline(g["matcher"].split("|")) if "matcher" in g else "always"
+                rows.append(["[`%s`](../%s)" % (os.path.basename(path)[:-3], path), "`%s`" % event, when, cell(summary(path))])
+    return table(["Hook", "Event", "Only for", "What it does"], rows)
+
+
+def packs():
+    rows = []
+    for p in PACKS:
+        rules = [l.split("|", 1)[0] for l in data_lines("packs/%s/destructive.rules" % p)]
+        rows.append(["[`%s`](../packs/%s)" % (p, p), inline(data_lines("packs/%s/guard-tools" % p)) or "none", inline(rules) or "none",
+                     "yes" if os.path.exists("packs/%s/ro.sh" % p) else "no"])
+    return table(["Pack", "Tools", "Rules that block a destructive command", "Reads through `bin/ro`"], rows)
+
+
+def commands():
+    return table(["Command", "What it does"], [["[`%s`](../bin/%s)" % (c, c), cell(summary("bin/" + c))] for c in COMMANDS])
+
+
+LISTS = {
+    "skills": skills, "hooks": hooks, "packs": packs, "commands": commands,
+    "skill-names": lambda: inline(SKILLS), "pack-names": lambda: inline(PACKS), "command-names": lambda: inline(COMMANDS),
+}
+
+
+def main():
+    check = sys.argv[1:] == ["--check"]
+    if sys.argv[1:] and not check:
+        sys.exit(__doc__)
+    old, used = [], set()
+    for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.md"], check=True, capture_output=True, text=True).stdout.splitlines():
+        if not os.path.exists(path):
+            continue
+        text = read(path)
+
+        def fill(m):
+            if m.group(2) not in LISTS:
+                sys.exit("generate-docs: %s: unknown list '%s' (%s)" % (path, m.group(2), ", ".join(LISTS)))
+            used.add(m.group(2))
+            return m.group(1) + LISTS[m.group(2)]() + m.group(4)
+
+        new = MARK.sub(fill, text)
+        if len(re.findall(r"<!-- generated:[a-z-]+ -->", text)) != len(MARK.findall(text)):
+            sys.exit("generate-docs: %s: a list has no closing mark" % path)
+        if new != text:
+            old.append(path)
+            if not check:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new)
+    missing = sorted(set(LISTS) - used)
+    if missing:
+        sys.exit("generate-docs: no document has the list: " + ", ".join(missing))
+    if check and old:
+        sys.exit("generate-docs: lists out of date in: %s\nRun .github/scripts/generate-docs and commit the result." % ", ".join(old))
+    print("generate-docs: " + ("up to date" if not old else "wrote " + ", ".join(old)))
+
+
+os.chdir(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True).stdout.strip())
+main()

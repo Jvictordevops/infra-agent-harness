@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# install-check.sh — SessionStart (plugin, matcher "startup"). A plugin cannot ship permission rules, so the deny
+# install-check.sh — SessionStart (plugin, matcher "startup"). Says when the deny rules that link-harness merges are
+# missing from ~/.claude/settings.json. A plugin cannot ship permission rules, so the deny
 # rules the harness needs (the Read(…) rules for credential files and the core and pack deny rules) get into
 # ~/.claude/settings.json only when the user runs bin/link-harness. Without them the hooks are the only lock.
 # This hook says so, once per session and in one line of context, when any of those deny rules is missing. It is
