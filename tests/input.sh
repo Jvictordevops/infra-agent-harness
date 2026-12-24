@@ -84,18 +84,27 @@ tool_in() { # $1 form, $2 path
     view-input)   jq -nc --arg p "$2" '{toolName:"view", toolInput:{file_path:$p}}' ;;
     grep-string)  jq -nc --arg p "$2" '{toolName:"grep", toolArgs:({path:$p, pattern:"x"} | tojson)}' ;;
     grep-object)  jq -nc --arg p "$2" '{toolName:"grep", toolArgs:{path:$p, pattern:"x"}}' ;;
+    grep-paths)   jq -nc --arg p "$2" '{toolName:"grep", toolArgs:({paths:$p, pattern:"x"} | tojson)}' ;;
+    grep-list)    jq -nc --arg p "$2" '{toolName:"grep", toolArgs:{paths:["/tmp", $p], pattern:"x"}}' ;;
+    pascal-paths) jq -nc --arg p "$2" '{tool_name:"Grep", tool_input:{paths:[$p, "/tmp"], pattern:"x"}}' ;;
   esac
 }
-for form in claude-read claude-grep view-string view-object view-input grep-string grep-object; do
+for form in claude-read claude-grep view-string view-object view-input grep-string grep-object grep-paths grep-list pascal-paths; do
   tool_in "$form" "$CRED" | rc_of "$CG"; rc=$?
   [ "$rc" = 2 ] || ko "credential-guard $form: a credential path should block, got $rc ($(shown))"
   tool_in "$form" "$TMP/notes.md" | rc_of "$CG"; rc=$?
   [ "$rc" = 0 ] || ko "credential-guard $form: a plain path should pass, got $rc ($(shown))"
 done
+tool_in grep-paths "$HOME/.aws" | rc_of "$CG"; rc=$?
+[ "$rc" = 2 ] || ko "credential-guard grep: the folder of a credential should block, got $rc ($(shown))"
 # A path that is a link to a credential blocks through the Copilot name too
 mkdir -p "$HOME/.aws"; : > "$CRED"; ln -s "$CRED" "$TMP/link-to-cred"
 tool_in view-string "$TMP/link-to-cred" | rc_of "$CG"; rc=$?
 [ "$rc" = 2 ] || ko "credential-guard view: a link to a credential should block, got $rc ($(shown))"
+tool_in grep-list "$TMP/link-to-cred" | rc_of "$CG"; rc=$?
+[ "$rc" = 2 ] || ko "credential-guard grep: a link to a credential in a list should block, got $rc ($(shown))"
+printf '{"toolName":"grep","toolArgs":{"pattern":"x","paths":{"a":1}}}' | rc_of "$CG"; rc=$?
+[ "$rc" = 2 ] || ko "credential-guard grep: paths it cannot read should block, got $rc ($(shown))"
 
 # --- Fail closed: a shell tool call in Copilot's format without a command the guard can read blocks, in every guard
 for g in "$RO" "$BDP" "$CG"; do
