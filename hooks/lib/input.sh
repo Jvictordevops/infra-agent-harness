@@ -8,6 +8,8 @@
 #     IN_TOOL     Bash, Read, Grep… (Copilot's bash→Bash, view→Read, grep→Grep); "Bash" when the input names none
 #     IN_CMD      the command line of a shell tool call ("" when there is none)
 #     IN_PATH     file_path, or else path, of the arguments ("" when there is none)
+#     IN_PATHS    every path of the arguments, one per line: IN_PATH and "paths", where the grep of Copilot takes one
+#                 path (a string) or several (a list)
 #     IN_CWD      the working directory ("" when there is none); the guard moves into it when it exists (cd)
 #     IN_ARGS_BAD 1 when toolArgs (the arguments in use) is a string that is not valid JSON
 #     IN_COPILOT  1 when the input is in Copilot's own format (no tool_input, but toolName/toolArgs/toolInput), else 0
@@ -19,7 +21,7 @@
 # Tests: tests/input.sh, tests/fail-closed.sh
 
 # shellcheck disable=SC2034  # each guard reads the ones it needs
-IN_TOOL=Bash IN_CMD='' IN_PATH='' IN_CWD='' IN_ARGS_BAD=0 IN_COPILOT=0   # set by guard_read_input (also keeps set -u quiet)
+IN_TOOL=Bash IN_CMD='' IN_PATH='' IN_PATHS='' IN_CWD='' IN_ARGS_BAD=0 IN_COPILOT=0   # set by guard_read_input (also keeps set -u quiet)
 
 # shellcheck disable=SC2016  # a jq program, not shell: nothing to expand
 _IN_PROG='
@@ -29,9 +31,12 @@ def tool: if . == "bash" then "Bash" elif . == "view" then "Read" elif . == "gre
  elif (.toolArgs | type) == "string" then (.toolArgs | try fromjson catch null)
  else .toolArgs end) as $a
 | ($a // {}) as $o
+| ($o.file_path // $o.path // "") as $p
+| ($o.paths | if . == null then [] elif type == "string" then [.] elif type == "array" and all(.[]; type == "string") then . else error("paths") end) as $ps
 | [ "IN_TOOL="    + ((.tool_name // .toolName // "Bash") | tool | @sh),
     "IN_CMD="     + (($o.command // "") | @sh),
-    "IN_PATH="    + (($o.file_path // $o.path // "") | @sh),
+    "IN_PATH="    + ($p | @sh),
+    "IN_PATHS="   + ([$p] + $ps | map(select(. != "")) | join("\n") | @sh),
     "IN_CWD="     + ((.cwd // "") | @sh),
     "IN_ARGS_BAD=" + ((.tool_input == null and .toolInput == null and (.toolArgs | type) == "string"
                       and ((.toolArgs | try (fromjson | true) catch false) | not)) | if . then "1" else "0" end),

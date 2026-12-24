@@ -37,11 +37,12 @@ block() { # $1 what the agent tried, $2 why
 
 case "$TOOL" in
   Read|Grep)
-    P="$IN_PATH"
-    [ -n "$P" ] || exit 0
-    cred_match "$P" && block "$TOOL $P" "$TOOL tool"
-    R="$(realpath "$P" 2>/dev/null || true)"
-    [ -n "$R" ] && [ "$R" != "$P" ] && cred_match "$R" && block "$TOOL $P" "$TOOL tool, through a link"
+    while IFS= read -r P; do
+      [ -n "$P" ] || continue
+      cred_match "$P" && block "$TOOL $P" "$TOOL tool"
+      R="$(realpath "$P" 2>/dev/null || true)"
+      [ -n "$R" ] && [ "$R" != "$P" ] && cred_match "$R" && block "$TOOL $P" "$TOOL tool, through a link"
+    done <<<"$IN_PATHS"
     exit 0 ;;
 esac
 
