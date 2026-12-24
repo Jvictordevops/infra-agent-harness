@@ -81,6 +81,21 @@ Generic notes for the agent tools the harness installs into (Claude Code, Claude
   jq -r '[.ts,.hook,.reason,.command]|@tsv' ~/.local/state/infra-agent-harness/hook-decisions.jsonl | tail
   ```
 
+## Long command output (Claude Code)
+
+Everything a command prints is read again with every later message. Claude Code cuts it at 30,000 characters; `bashOutputMaxChars` in `~/.claude/settings.json` changes that number (4,000 to 128,000). Measured with Claude Code 2.1.355, a command that prints 57,000 characters and one that prints 20,000:
+
+| The command | Longer than the limit | What the agent sees |
+|---|---|---|
+| Ends well | yes | the first 2,000 characters and the path of a file with all of it |
+| Ends well | no | all of it |
+| Fails | yes | only the beginning, up to the limit (at most the first 5,000 and the last 5,000 characters of that beginning). **The end is lost, and there is no file** |
+| Fails | no | all of it, or its first 5,000 and last 5,000 characters if it is longer than 10,000 |
+
+- A lower limit saves when commands end well, and hides the error when they fail: the error is usually at the end. 15,000 is a balance. With 8,000, many files that the agent reads with `cat` go to a file and have to be read twice.
+- To try it: `"bashOutputMaxChars": 15000` in `~/.claude/settings.json`, and a new session. To undo it, remove the line.
+- Whatever the limit, a long command that may fail (tests, `terraform plan`) goes to a file, and then its end: `tests/run > out.txt 2>&1; echo "exit $?"; tail -n 40 out.txt`.
+
 ## Compaction
 
 - At ~80% of the context: run `close-task` (micro) first to save progress, then compact, then check that the summary keeps the key decisions.
