@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The documentation of this repository is up to date (generated lists, relative links), and the two scripts that
-# check it (.github/scripts/generate-docs, .github/scripts/check-links) notice what they must notice.
+# The documentation of this repository is up to date (generated lists, relative links, reviewed for this version), and the
+# scripts that check it (.github/scripts/generate-docs, check-links, docs-reviewed) notice what they must notice.
 # shellcheck disable=SC2016  # backticks and ${…} are text of the samples
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GEN="$ROOT/.github/scripts/generate-docs" LINKS="$ROOT/.github/scripts/check-links"
+GEN="$ROOT/.github/scripts/generate-docs" LINKS="$ROOT/.github/scripts/check-links" REVIEWED="$ROOT/.github/scripts/docs-reviewed"
 { [ -f "$GEN" ] && git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; } || { echo "skip: not a git checkout of the harness"; exit 0; }
 command -v python3 >/dev/null || { echo "FAIL: python3 is needed"; exit 1; }
 TMP="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$TMP"' EXIT
@@ -15,6 +15,7 @@ cd "$ROOT" || exit 1
 # --- this repository
 "$GEN" --check || fail=1
 "$LINKS" || fail=1
+"$REVIEWED" || fail=1
 
 # --- the scripts, on a small repository
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
@@ -59,5 +60,16 @@ l 1 '[a](../other.md#same-2)\n' "missing heading in another file"
 l 1 '[a](#nowhere)\n' "missing heading here"
 l 0 '`[a](x.md)`\n\n```\n[b](y.md)\n```\n<!-- [c](z.md) -->\n[d](https://example.com/x) [e](<new>.done.md) [f](ROADMAP/{{DATE}}.md)\n' "code, comments, other sites and placeholders"
 l 1 '```\n# Fake\n```\n[a](#fake)\n' "a heading inside code is not a heading"
+
+r() { # $1 expected exit, $2 version of the plugin, $3 reviewed version (- = no file), $4 label
+  mkdir -p .claude-plugin; printf '{"version":"%s"}' "$2" > .claude-plugin/plugin.json
+  if [ "$3" = - ]; then rm -f docs/REVIEWED; else printf '%s\n' "$3" > docs/REVIEWED; fi
+  out="$("$REVIEWED" 2>&1)"; got=$?
+  [ "$got" = "$1" ] || ko "reviewed, $4: expected exit $1, got $got: $out"
+}
+r 0 1.2.0 1.2.0 "same version"
+r 1 1.3.0 1.2.0 "the version goes up without a review"
+case "$out" in *1.3.0*1.2.0*/release-docs*) ;; *) ko "reviewed: the message does not say what to do: $out" ;; esac
+r 1 1.2.0 - "never reviewed"
 
 if [ "$fail" = 0 ]; then echo "docs: all checks passed"; else exit 1; fi
