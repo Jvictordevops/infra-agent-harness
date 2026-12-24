@@ -86,7 +86,7 @@ The last line should be `=== 0 fail(s), N warning(s)` (one `FAIL` if you skipped
 
 ## 6. See a guard block
 
-In a Claude Code session opened in `~/my-work`, ask the agent to run `kubectl delete pod demo`. Nothing is deleted: the command never runs. You should see `Blocked destructive platform command`. Then look at the log from a terminal:
+In a Claude Code session opened in `~/my-work`, ask the agent to run `kubectl delete pod demo`. Nothing is deleted: the command never runs. You should see `blocked destructive platform command`. Then look at the log from a terminal:
 
 ```bash
 jq -r '[.ts,.hook,.reason,.command]|@tsv' ~/.local/state/infra-agent-harness/hook-decisions.jsonl | tail -3
