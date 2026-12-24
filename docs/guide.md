@@ -49,7 +49,10 @@ cp $H/templates/root-pointer.md AGENTS.md
 cp $H/templates/root-pointer.md CLAUDE.md
 mkdir -p contexts work/global
 printf 'language=en\nmethod=light\n' > .harness.conf
+printf 'evidence/\n.tmp/\n' > .gitignore
 ```
+
+The `.gitignore` keeps raw evidence and scratch files out of git: they can carry data you do not want there.
 
 Open `GLOBAL.md` and fill in the `TODO` lines: who you are, your stack, one line per company or platform you work on. It is loaded in every session, so keep it short.
 
@@ -81,7 +84,7 @@ The last line should be `=== 0 fail(s), N warning(s)` (one `FAIL` if you skipped
 
 - `gitleaks missing`: install it, or your commits in the work repo are blocked.
 - `~/.local/bin is not on the PATH`: add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile and open a new terminal. Until then, type the full path of `ro` and `security-profile`.
-- `no contexts/<name>/ yet`: fine for now; works go under `work/global/`.
+- `no contexts/<name>/ yet`: fine for now; works go under `work/global/`. To teach it your company, accounts and clusters, follow [Adapt the harness to your company](adapt-to-your-company.md) when you finish this guide.
 
 ## 6. See a guard block
 
