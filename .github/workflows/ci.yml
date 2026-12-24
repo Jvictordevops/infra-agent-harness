@@ -133,3 +133,32 @@ jobs:
           grep -qE "^## \[?${v//./\\.}\]?([[:space:]]|$)" CHANGELOG.md \
             || { echo "::error::CHANGELOG.md has no '## $v' entry"; exit 1; }
           echo "release $v: tag, plugin.json and CHANGELOG.md agree"
+      - name: The version has release notes
+        run: .github/scripts/release-notes "$GITHUB_REF_NAME" >/dev/null
+
+  publish:
+    # Release tags only, and only when every other job has passed: the notes are the CHANGELOG section of the tag.
+    # A release that already exists is left as it is, so a second run of the workflow is harmless.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, test, test-macos, scan, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # the only job that can write, and it runs no code but the script below
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::$GITHUB_REF_NAME is already published"
+            exit
+          fi
+          # A version tagged but never published goes in these notes: start after the last published one
+          last="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)" # no tag given: the latest release
+          .github/scripts/release-notes "$GITHUB_REF_NAME" ${last:+--since "$last"} > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

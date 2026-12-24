@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Fail when a change touches the code that users run and does not write it down under [Unreleased] in CHANGELOG.md.
+# Code = hooks/, bin/, skills/, packs/ and modules/. The CI runs it on every pull request.
+# Usage: .github/scripts/changelog-check <base commit>   (compares it with HEAD)
+# Exit: 0 nothing to write down, or written down · 1 missing entry · 2 usage error
+set -euo pipefail
+[ $# = 1 ] || { echo "usage: changelog-check <base commit>" >&2; exit 2; }
+base="$1"
+cd "$(git rev-parse --show-toplevel)"
+git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "changelog-check: no commit $base" >&2; exit 2; }
+
+code="$(git diff --name-only "$base" HEAD -- hooks bin skills packs modules)"
+[ -n "$code" ] || { echo "changelog-check: no code changes"; exit 0; }
+
+# Lines of the [Unreleased] section, without blank ones: reflowing the section is not an entry
+unreleased() { git show "$1:CHANGELOG.md" 2>/dev/null | awk '/^## /{on = ($2 == "[Unreleased]"); next} on && NF' || true; }
+if [ "$(unreleased "$base")" != "$(unreleased HEAD)" ]; then
+  echo "changelog-check: [Unreleased] has changed"; exit 0
+fi
+
+{
+  echo "changelog-check: this change touches code and CHANGELOG.md says nothing about it:"
+  printf '%s\n' "$code" | sed 's/^/  /' | head -n 20
+  echo "Add a line under [Unreleased] that says what the user will notice."
+  echo "If the user will notice nothing (a refactor, only tests), add the label 'no-changelog' to the pull request."
+} >&2
+exit 1

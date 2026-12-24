@@ -1,0 +1,33 @@
+# A pull request that changes code must say so under [Unreleased] in CHANGELOG.md.
+# Separate from ci.yml because it also runs when a label changes, and the tests need not run again for that.
+name: changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and its first parent, the base branch
+          persist-credentials: false
+      - name: CHANGELOG.md has an entry for this change
+        env:
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        run: |
+          if [ "$SKIP" = true ]; then
+            echo "::notice::label no-changelog: the user will notice nothing, no entry needed"
+            exit
+          fi
+          .github/scripts/changelog-check HEAD^1

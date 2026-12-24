@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Print the release notes of a version: its section of CHANGELOG.md, as it is written there.
+# With --since, also every older section down to that version (not included): a version that was tagged but never
+# published travels in the notes of the next one.
+# Usage: .github/scripts/release-notes X.Y.Z [--since X.Y.Z]   (a leading "v" is accepted)
+# Exit: 0 notes printed · 1 no section for one of the versions, or an empty one · 2 usage error
+set -euo pipefail
+usage() { echo "usage: release-notes X.Y.Z [--since X.Y.Z]" >&2; exit 2; }
+
+version="" since=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --since) [ $# -ge 2 ] || usage; since="${2#v}"; shift 2 ;;
+    -*) usage ;;
+    *) [ -z "$version" ] || usage; version="${1#v}"; shift ;;
+  esac
+done
+[ -n "$version" ] || usage
+file="${IAH_CHANGELOG:-$(cd "$(dirname "$0")/../.." && pwd)/CHANGELOG.md}"
+
+has() { awk -v v="$1" '/^## /{h = $2; gsub(/[][]/, "", h); if (h == v) f = 1} END {exit !f}' "$file"; }
+for v in "$version" ${since:+"$since"}; do
+  has "$v" || { echo "release-notes: CHANGELOG.md has no '## $v' section" >&2; exit 1; }
+done
+
+# Headings are compared as text, not as a pattern: "0.1.0" must not match "0x1.0"
+notes="$(awk -v version="$version" -v since="$since" '
+  /^## / {
+    h = $2; gsub(/[][]/, "", h)
+    if (on && (since == "" || h == since)) exit
+    if (h == version) on = 1
+  }
+  on
+' "$file")"
+body="$(printf '%s\n' "$notes" | awk '!/^#/ && NF')"
+[ -n "$body" ] || { echo "release-notes: the '## $version' section of CHANGELOG.md is empty" >&2; exit 1; }
+printf '%s\n' "$notes"
