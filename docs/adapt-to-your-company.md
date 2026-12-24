@@ -104,23 +104,40 @@ You should see the account of the card and the name of the read-only role.
 
 ## 3. A read-only entrance to each cluster
 
-A person with cluster administrator rights runs this once per cluster. It gives the group `acme-agents` the built-in role `view`, which reads almost everything and **not** the Secrets:
+The agent needs a kubectl context of its own, with an identity that only reads. Your own context stays as it is: give the new one another name. If your administrator context is already called `acme-dev`, use `acme-dev-ro` for the agent, here, in the card and in step 4.
+
+**In EKS**, a person who manages the cluster gives the read-only role of step 2 the policy `AmazonEKSViewPolicy`, which reads almost everything and **not** the Secrets:
 
 ```bash
-kubectl create clusterrolebinding acme-agents-view --clusterrole=view --group=acme-agents --context acme-dev
+ROLE=<ARN of the read-only role>
+aws eks create-access-entry --cluster-name acme-dev --principal-arn "$ROLE" --region eu-west-1 --profile <administrator profile>
+aws eks associate-access-policy --cluster-name acme-dev --principal-arn "$ROLE" --region eu-west-1 --profile <administrator profile> \
+  --policy-arn arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy --access-scope type=cluster
 ```
 
-- How your read-only identity gets into that group depends on how people log in to the cluster: ask who runs it.
-- How to undo it: `kubectl delete clusterrolebinding acme-agents-view --context acme-dev`. You run it: the guards block it for the agent.
-- In EKS there is a way without the group: an access entry for the read-only role of step 2, with the policy `AmazonEKSViewPolicy`. Then create the context with that profile: `aws eks update-kubeconfig --name acme-dev --alias acme-dev --profile acme-dev-ro --region eu-west-1`.
+Then you create the context, with the read-only profile:
 
-Check, with the read-only identity. The first answer must be `yes` and the other two `no`:
+```bash
+aws eks update-kubeconfig --name acme-dev --alias acme-dev --profile acme-dev-ro --region eu-west-1
+```
+
+**In another cluster**, the administrator gives the built-in role `view` to the group or user of your read-only identity, and sends you its context. How that identity logs in depends on the cluster: ask who runs it.
+
+```bash
+kubectl create clusterrolebinding acme-agents-view --clusterrole=view --group=acme-agents --context <administrator context>
+```
+
+How to undo it: `aws eks delete-access-entry …` or `kubectl delete clusterrolebinding acme-agents-view …`. A person runs them: the guards block them for the agent.
+
+Check the context **of the agent**. The first answer must be `yes` and the other two `no`. Three `yes` means that it is your administrator context:
 
 ```bash
 kubectl auth can-i list pods -A --context acme-dev
 kubectl auth can-i delete pods -A --context acme-dev
 kubectl auth can-i get secrets -A --context acme-dev
 ```
+
+Do the same for `acme-pro`.
 
 ## 4. Tell the agent which ones it may use
 
@@ -160,21 +177,21 @@ $H/bin/ro mode on "acme: agents only read"
 
 From now on the agent reaches clouds and clusters only through `ro`, with the profiles and contexts of your list. You go on using `aws` and `kubectl` in your own terminal as always. Only you turn it off, from a terminal: `$H/bin/ro mode off`.
 
-If your company does not use one of the technologies, leave it out. For example, without Helm:
+If your company uses AWS, Kubernetes, Helm and Terraform, like `acme`, go to step 6. If it does not use one of them, leave it out. For example, without Helm:
 
 ```bash
 $H/bin/security-profile set standard --packs aws,kubernetes,terraform
 cd $R && $H/bin/link-harness
 ```
 
-That takes away what `ro` may read. The destructive commands of every pack stay blocked. To go back, the same with `--packs all`.
+That takes away what `ro` may read. The destructive commands of every pack stay blocked. To go back, run the same two commands with `--packs all`.
 
 ## 6. Your own rules
 
 | You want | Where it goes | Who enforces it |
 |---|---|---|
 | "Always tag with `CostCenter`", names, how you review | The card of step 1 or `contexts/acme/standards.md` | The agent reads it. It is an instruction, not a lock |
-| A command no agent should run (`acmectl prod reset`) | `permissions.deny` in your `~/.claude/settings.json`: `"Bash(acmectl prod *)"`. `link-harness` keeps your rules | Claude Code refuses it |
+| A command no agent should run (`acmectl prod reset`) | `permissions.deny` in your `~/.claude/settings.json`: `"Bash(acmectl prod *)"`. Add it to the list that is there, do not replace the list. `link-harness` keeps your rules | Claude Code refuses it |
 | A command the agent should ask about first | The same file, `permissions.ask` | Claude Code asks you |
 | The rules of a whole tool or of another cloud | [A pack of your own](add-a-pack.md) | The guards and `ro` |
 
@@ -189,13 +206,13 @@ acme
 acme\.example\.com
 ```
 
-Each line is a regular expression. In the repo you are going to share:
+Each line is a regular expression. In the repo you are going to share, once its files are in git (`git add`):
 
 ```bash
 $H/bin/denylist-scan
 ```
 
-It looks at the files that git already tracks and prints each place with one of those words, and also account ids, keys, private addresses and e-mails. With no match it says `denylist-scan: clean`. Never commit the list itself.
+It looks at the files that git already tracks and prints each place with one of those words, and also account ids, keys, private addresses and e-mails. With no match it says `denylist-scan: clean (N files, …)`; with 0 files it has looked at nothing. In your own work repo it will find your company in the card and in `GLOBAL.md`: that is expected, as long as you do not share it. Never commit the list itself.
 
 ## 8. Company laptop or personal machine
 
@@ -221,7 +238,7 @@ It ends with `0 fail(s)`. Then the security side, with the lists of step 4 set i
 $H/bin/doctor --security
 ```
 
-You should see the read-only mode on and one line for each profile and context of your list.
+You should see the read-only mode on and lines for each profile and context of your list. With a read-only role of your company, each profile also gives a warning, `not scoped: … does not use aws-scoped`: `doctor` cannot know that your role only reads, so it is expected. With `--no-network` those lines do not appear.
 
 Then open a session in your work repo and try the three things that matter:
 
