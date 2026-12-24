@@ -45,13 +45,13 @@ Copy the files you need from an existing pack, follow [packs/README.md](packs/RE
 ## Commits and pull requests
 
 - One change per commit, with a message that says what changed and why: `ro: refuse --files0-from in wc and find`.
-- Update `CHANGELOG.md` under `[Unreleased]` when users will notice the change.
+- Write what users will notice under `[Unreleased]` in `CHANGELOG.md`. The CI fails when a pull request changes `hooks/`, `bin/`, `skills/`, `packs/` or `modules/` and that section stays the same. If users will notice nothing (a refactor, only tests), add the label `no-changelog` to the pull request.
 - The CI must be green: lint, tests, gitleaks and the denylist scan. Pull requests from forks get no secrets, so they run the generic patterns only.
 
 ## Releases (maintainer)
 
 1. Move `[Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` and set `version` in `.claude-plugin/plugin.json`.
-2. Tag `vX.Y.Z` on `main` and push the tag: the CI checks that the three agree and runs the macOS tests.
+2. Tag `vX.Y.Z` on `main` and push the tag: the CI checks that the three agree, runs the macOS tests and, if every job passes, publishes the GitHub release with that section of the CHANGELOG as its notes. If a job fails, nothing is published: the notes of that version go in the next release.
 3. Users get a new version only when `version` changes.
 
 ## License
