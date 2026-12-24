@@ -38,6 +38,8 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/.."
 . "$ROOT/bin/lib/packs.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/profile.sh
 . "$ROOT/bin/lib/profile.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/routes.sh
+. "$ROOT/bin/lib/routes.sh"
 QUIET=0; DRY_RUN=0
 for a in "$@"; do
   case "$a" in
@@ -116,6 +118,20 @@ if [ -n "$DL" ] && [ "$DL" != "$DL_LINK" ]; then
     else link "$DL" "$DL_LINK"; fi
   fi
 fi
+# With the Copilot plugin installed, Copilot has the skills already: a link with the same name would hide them.
+# Links of this harness go away; anything else in the folder is yours and stays (bin/doctor names the repeated ones).
+COPILOT_PLUGIN=0; [ "$(route_copilot_plugin)" = yes ] && COPILOT_PLUGIN=1
+if [ "$COPILOT_PLUGIN" = 1 ] && [ ! -L "$HOME/.copilot/skills" ]; then
+  for n in $(skills); do
+    p="$HOME/.copilot/skills/$n"
+    [ -L "$p" ] || continue
+    # $p/../.. is the harness the link leads to; a dangling one counts if link-harness is who writes that path
+    if [ -e "$p" ]; then is_this_harness "$p/../.." || continue
+    else case "$(readlink "$p")" in "$(stable_link)"/*|"$HOME/.claude/skills/$n") ;; *) link_is_ours "$p" || continue ;; esac; fi
+    if [ "$DRY_RUN" = 1 ]; then would "remove $p (the Copilot plugin provides it)"
+    else rm -f "$p"; say "removed $p (the Copilot plugin provides it)"; fi
+  done
+fi
 KEPT=" "   # skill names whose ~/.claude/skills/<n> link was kept because it is not this harness's
 if plugin_mode; then
   say "plugin mode: skills come from the plugin"
@@ -131,7 +147,7 @@ if plugin_mode; then
       fi
     fi
   done
-  # Copilot has no plugin: one link per skill, always through the stable link (the versioned cache dir
+  # Copilot without the plugin: one link per skill, always through the stable link (the versioned cache dir
   # is deleted on update). A link of another harness is never replaced.
   sl="$(stable_link)"; cs="$HOME/.copilot/skills"; cs_link=0
   if [ -L "$cs" ]; then
@@ -148,7 +164,7 @@ if plugin_mode; then
       say "~/.copilot/skills is a link to $(readlink "$cs"), left as is"
     fi
   fi
-  if [ -n "$(skills)" ] && [ "$cs_link" = 0 ]; then
+  if [ -n "$(skills)" ] && [ "$cs_link" = 0 ] && [ "$COPILOT_PLUGIN" = 0 ]; then
     [ -d "$sl/skills" ] || echo "link-harness: warning: stable link $sl does not exist yet; the Copilot skill links resolve after the first Claude Code session (its SessionStart hook creates it)" >&2
     for n in $(skills); do
       cp_="$cs/$n"; want="$sl/skills/$n"
@@ -177,7 +193,7 @@ if plugin_mode; then
 else
   for n in $(skills); do link "$ROOT/skills/$n" "$HOME/.claude/skills/$n"; done
   # Copilot: either ~/.copilot/skills -> ~/.claude/skills, or (if it is a real folder) one link per skill
-  if [ -n "$(skills)" ]; then
+  if [ -n "$(skills)" ] && [ "$COPILOT_PLUGIN" = 0 ]; then
     if [ ! -e "$HOME/.copilot/skills" ]; then link "$HOME/.claude/skills" "$HOME/.copilot/skills"
     elif [ ! -L "$HOME/.copilot/skills" ]; then
       for n in $(skills); do link "$HOME/.claude/skills/$n" "$HOME/.copilot/skills/$n"; done

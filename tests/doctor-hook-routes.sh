@@ -3,7 +3,7 @@
 # two places of the same tool are a FAIL; Claude Code and Copilot CLI each on their own; a file in an unexpected
 # format is "unknown", never a FAIL. Throwaway HOME and repo; touches nothing real.
 # The "~" in the expected lines is literal text printed by doctor.
-# shellcheck disable=SC2088
+# shellcheck disable=SC2088,SC2015
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -121,6 +121,20 @@ want copilot-dir+bad-d1 "$(doc)" "nowhere (unknown, could not read: repo .claude
 # A bad file next to a good one: the good ones still count (a Claude Code double run is still caught)
 reset; a_on; b_on; mkdir -p "$R/.github/hooks"; echo '{ oops' > "$R/.github/hooks/y.json"
 want good+bad "$(doc)" "Claude Code plugin; ~/.claude/settings.json (unknown, could not read: repo .github/hooks)\$" 1 0 0
+
+# Skills of the plugin that are also in your own folders: one WARN each, with the path; silent without the plugin
+skw() { grep -c "^WARN  skill '" <<<"$1"; }
+own="$H/.copilot/skills"
+reset; mkdir -p "$own/role" "$H/.claude/skills/role"; out="$(doc)"; [ "$(skw "$out")" = 0 ] || ko "skills, no plugin: $(grep "skill '" <<<"$out")"
+reset; a_on; c_on; mkdir -p "$own/mine" "$H/.claude/skills/mine"; out="$(doc)"
+[ "$(skw "$out")" = 0 ] && grep -q '^OK    no skill of the plugin is repeated' <<<"$out" || ko "skills, only your own: $(grep skill <<<"$out")"
+reset; c_on; mkdir -p "$own/role" "$own/mine"; ln -s /nowhere "$own/digest"; mkdir -p "$H/.claude/skills/troubleshoot"; out="$(doc)"
+[ "$(skw "$out")" = 2 ] || ko "skills, Copilot: expected 2 WARN: $(grep "skill '" <<<"$out")"
+grep -q "^WARN  skill 'role' twice for Copilot CLI.*~/.copilot/skills/role\." <<<"$out" || ko "skills, Copilot: 'role' without its path"
+reset; c_on; mkdir -p "$H/.claude/skills/role"; ln -s "$H/.claude/skills" "$own"; out="$(doc)"
+[ "$(skw "$out")" = 1 ] && grep -q "^WARN  skill 'role' .*a link to $H/.claude/skills" <<<"$out" || ko "skills, Copilot folder is a link: $(grep "skill '" <<<"$out")"
+reset; a_on; mkdir -p "$H/.claude/skills/role" "$own/digest"; out="$(doc)"
+[ "$(skw "$out")" = 1 ] && grep -q "^WARN  skill 'role' twice for Claude Code: .*infra-agent-harness:role.*~/.claude/skills/role" <<<"$out" || ko "skills, Claude Code: $(grep "skill '" <<<"$out")"
 
 # An awk the guards cannot use: they block everything, so doctor fails and says what to install
 reset; a_on; out="$(doc)"; grep -q '^OK    guards can read commands (jq, ' <<<"$out" || ko "guards-read: no OK line with a good awk"

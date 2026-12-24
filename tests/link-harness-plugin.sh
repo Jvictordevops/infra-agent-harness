@@ -83,6 +83,22 @@ out="$(IAH_STABLE_LINK="$TMP/none/current" lh "$H6")"
 [ "$(readlink "$H6/.copilot/skills/digest")" = "$TMP/none/current/skills/digest" ] || ko "no Copilot link on the stable path when the stable link is missing"
 grep -q "warning: stable link $TMP/none/current does not exist yet" <<<"$out" || ko "no warning about the missing stable link"
 
+# With the Copilot plugin installed the links of this harness go away (they hide the skills of the plugin); yours stay
+for mode in 1 0; do   # 1 = Claude Code plugin, 0 = manual install
+  H8="$(new_home "coplug$mode")"; c="$H8/.copilot/skills"; mkdir -p "$c/troubleshoot"
+  d="$H8/.copilot/installed-plugins/m/infra-agent-harness/.claude-plugin"; mkdir -p "$d"; echo '{ "name": "infra-agent-harness" }' > "$d/plugin.json"
+  ln -s "$OTHER/skills/close-task" "$c/close-task"; ln -s "$H8/.claude/skills/new-project" "$c/new-project"
+  ln -s "$IAH_STABLE_LINK/skills/digest" "$c/digest"; ln -s "$H8/.claude/skills/role" "$c/role"; ln -s "$OTHER/skills/mine" "$c/mine"
+  out="$(cd "$H8/work" && HOME="$H8" IAH_PLUGIN=$mode LINK_HARNESS_WINDOWS=0 "$ROOT/bin/link-harness" --dry-run --quiet 2>&1)"
+  grep -q "^would: remove $c/digest (the Copilot plugin" <<<"$out" && [ -L "$c/digest" ] || ko "Copilot plugin, mode $mode: dry-run does not list the link, or removed it"
+  (cd "$H8/work" && HOME="$H8" IAH_PLUGIN=$mode LINK_HARNESS_WINDOWS=0 "$ROOT/bin/link-harness" --quiet >/dev/null 2>&1)
+  # shellcheck disable=SC2012  # plain names
+  [ "$(ls "$c" | paste -sd' ' -)" = "close-task mine troubleshoot" ] || ko "Copilot plugin, mode $mode: left in ~/.copilot/skills: $(ls "$c" | paste -sd' ' -)"
+done
+H9="$(new_home coplugnew)"; d="$H9/.copilot/installed-plugins/m/infra-agent-harness/.claude-plugin"; mkdir -p "$d"; echo '{ "name": "infra-agent-harness" }' > "$d/plugin.json"
+(cd "$H9/work" && HOME="$H9" IAH_PLUGIN=0 LINK_HARNESS_WINDOWS=0 "$ROOT/bin/link-harness" --quiet >/dev/null 2>&1)
+[ ! -e "$H9/.copilot/skills" ] && [ ! -L "$H9/.copilot/skills" ] || ko "manual install with the Copilot plugin: ~/.copilot/skills created"
+
 # 4. Fake WSL: plugin mode copies no skills to Windows (GLOBAL.md only); manual mode still copies them
 BIN="$TMP/fakebin"; WIN="$TMP/win"; mkdir -p "$BIN" "$WIN"
 printf '#!/bin/sh\nprintf "C:\\\\Users\\\\acme\\r\\n"\n' > "$BIN/cmd.exe"
