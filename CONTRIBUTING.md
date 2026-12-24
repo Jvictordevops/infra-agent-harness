@@ -52,8 +52,9 @@ Copy the files you need from an existing pack, follow [packs/README.md](packs/RE
 ## Releases (maintainer)
 
 1. Move `[Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` and set `version` in `.claude-plugin/plugin.json`.
-2. Tag `vX.Y.Z` on `main` and push the tag: the CI checks that the three agree, runs the macOS tests and, if every job passes, publishes the GitHub release with that section of the CHANGELOG as its notes. If a job fails, nothing is published: the notes of that version go in the next release.
-3. Users get a new version only when `version` changes.
+2. In a session in this repository, run `/release-docs`: it compares the documentation with what changed since the last tag, fixes it and writes the version in `docs/REVIEWED`. The CI fails while that file and `version` differ. Both steps go in one pull request.
+3. Tag `vX.Y.Z` on `main` and push the tag: the CI checks that the three agree, runs the macOS tests and, if every job passes, publishes the GitHub release with that section of the CHANGELOG as its notes. If a job fails, nothing is published: the notes of that version go in the next release.
+4. Users get a new version only when `version` changes.
 
 ## License
 

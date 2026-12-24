@@ -11,6 +11,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 - Skill `role`: a brief sheet before every brief. The architect answers five short questions (what must be true at the end, whether it is already solved elsewhere, what is taken for granted, what is still open, how it is tested), does not write the brief while a question is open, and compares the result with the sheet at the review. Briefs without a sheet are reviewed as before.
 - Release notes on GitHub for every version, published by the CI when a release tag passes every job, taken from this file.
 - `docs/reference.md`: every skill, hook, rule pack and command with what it does, written from the code. The CI fails when one of these lists is out of date or a link between documents is broken.
+- Skill `release-docs`: before a release, compares README and `docs/` with what changed since the last tag, fixes what is no longer true and records the reviewed version. In this repository the CI fails when the version goes up without that review.
 
 ### Changed
 

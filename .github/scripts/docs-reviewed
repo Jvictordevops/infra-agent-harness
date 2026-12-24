@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Fail when the documentation has not been reviewed for the version of the plugin: docs/REVIEWED holds the version of
+# the last review and must be the one in .claude-plugin/plugin.json. So a pull request that raises the version fails
+# until someone reviews the documentation. The review is the skill release-docs, which writes the file.
+# Usage: .github/scripts/docs-reviewed   (in the repository)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+version="$(jq -r .version .claude-plugin/plugin.json)"
+reviewed="$(tr -d '[:space:]' < docs/REVIEWED 2>/dev/null || true)"
+[ "$version" != "$reviewed" ] || { echo "docs-reviewed: documentation reviewed for $version"; exit 0; }
+echo "docs-reviewed: the version is $version and the documentation is reviewed for ${reviewed:-no version}." >&2
+echo "Open a session in this repository and run /release-docs. It reviews the documentation and writes docs/REVIEWED." >&2
+exit 1
