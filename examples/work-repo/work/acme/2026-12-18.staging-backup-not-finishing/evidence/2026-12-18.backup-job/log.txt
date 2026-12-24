@@ -1,0 +1,5 @@
+copies in /backup: 31, oldest: orders-2026-11-17.dump
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme1n1    9.8G  9.8G     0 100% /backup
+writing /backup/orders-2026-12-18.dump
+pg_dump: error: could not write to file: No space left on device

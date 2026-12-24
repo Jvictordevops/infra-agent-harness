@@ -1,0 +1,7 @@
+set -eu
+cd /backup
+echo "copies in /backup: $(ls orders-*.dump | wc -l), oldest: $(ls orders-*.dump | head -n 1)"
+df -h /backup
+f="orders-$(date +%F).dump"
+echo "writing /backup/$f"
+pg_dump -Fc -f "$f" orders

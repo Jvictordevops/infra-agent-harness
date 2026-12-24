@@ -1,0 +1,5 @@
+ro kubectl get jobs -n data --context acme-staging > jobs.txt
+ro kubectl describe pod orders-db-backup-29959320-7xk2p -n data --context acme-staging | grep -A8 -E '^(Name|    State):' > pod.txt
+ro kubectl logs job/orders-db-backup-29959320 -n data --context acme-staging > log.txt
+ro kubectl get cronjob orders-db-backup -n data --context acme-staging -o jsonpath='{.spec.jobTemplate.spec.template.spec.containers[0].command[2]}' > script.txt
+ro kubectl describe pvc orders-db-backup -n data --context acme-staging > pvc.txt
