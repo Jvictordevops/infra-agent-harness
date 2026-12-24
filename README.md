@@ -2,7 +2,7 @@
 
 A safe-by-default harness for AI coding agents that work on real infrastructure, with traceable work.
 
-> Status: first public version (0.1). It guards against mistakes, not against an adversary: read the [threat model](docs/threat-model.md) before you rely on it.
+> Status: early public version (before 1.0). It guards against mistakes, not against an adversary: read the [threat model](docs/threat-model.md) before you rely on it.
 
 ## Why
 
@@ -67,6 +67,8 @@ Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is
 
 ## Quick start
 
+On Linux and WSL2 the guards need `gawk`: with `mawk` as `awk` (the default on Debian and Ubuntu) they block every command. macOS `awk` works.
+
 ### As a Claude Code plugin (main path)
 
 This repo is also its own plugin marketplace. The manual install below is the fallback. Step by step, with what you should see at each step: [docs/guide.md](docs/guide.md).
@@ -126,7 +128,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 
 - Then start your first work from the agent: ask for a new project and the `new-project` skill runs `bin/new-work`.
 - `link-harness` is idempotent and never removes your own settings. It reads the work repo of the current directory (or `$IAH_REPO`). The `post-merge` and `post-rewrite` hooks re-run it after each pull of the work repo; after pulling the harness, run it yourself.
-- Prefer the plugin install above when you use Claude Code; the manual install is the fallback (and the only way for Copilot-only machines).
+- Prefer the plugin install above when you use Claude Code; the manual install is the fallback.
 
 ## Configuration
 
@@ -138,6 +140,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 | `ai_attribution` | `.harness.conf` | `allow`, `block`: with `block` the `commit-msg` hook refuses commits with AI attribution (tool `Co-authored-by` trailers, "Generated with", model names, an agent as author) | `allow` |
 | `denylist` | `.harness.conf` | path, relative to the work repo, of your private denylist; `link-harness` links `~/.config/infra-agent-harness/denylist.txt` to it (read by `denylist-scan`) | none |
 | `owner` | `.harness.conf` | the name you use in ROADMAP waiting markers (`⇢ <who>`), one token (letters, digits, `-`, `_`); lets tools tell "waiting on me" from "waiting on others" | none |
+| `board` | `.harness.conf` | `auto`: the git hooks rebuild the dashboard in the background (`bin/board-auto`) | none |
 | `IAH_LANG`, `IAH_METHOD`, `IAH_MODULES`, `IAH_AI_ATTRIBUTION`, `IAH_DENYLIST`, `IAH_OWNER` | environment | same as above; they win over `.harness.conf` (`IAH_DENYLIST` is the path itself) | unset |
 | `IAH_REPO` | environment | path of the work repo | the git repo of the current directory |
 | `evidence.conf` | `~/.config/infra-agent-harness/` | per-machine keys of the evidence module | see its README |
@@ -162,7 +165,6 @@ Used daily on WSL2 and macOS with Claude Code. Less tested: the two optional mod
 
 Planned, not implemented (do not rely on any of these):
 
-- A warning at session start when `link-harness` has not been run.
 - Read-only mode per work repo instead of per machine.
 - Environments (corporate and personal) and an IT managed policy.
 - Packs for other clouds (GCP, Azure, on-prem).
