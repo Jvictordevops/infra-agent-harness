@@ -3,7 +3,7 @@
 # Usage:
 #   security-profile [show]                           the profile, the chosen packs and the file
 #   security-profile set <profile> [--packs <list>]   only the user, from a terminal (ro-guard blocks agents)
-#     <profile>  permissive | standard | strict       ('isolated' comes with the container, v0.2)
+#     <profile>  permissive | standard | strict       ('isolated' is planned, not available yet)
 #     <list>     all | none | comma list of installed packs (aws,kubernetes); kept as it is when omitted
 # After 'set', run link-harness so ~/.claude/settings.json follows the profile.
 # Profiles and packs: docs/tools.md and packs/README.md. File: ~/.config/infra-agent-harness/profile.
@@ -38,7 +38,7 @@ set_profile() {
   shift
   case "$p" in
     permissive|standard|strict) ;;
-    isolated) die "'isolated' comes with the container (v0.2); choose permissive, standard or strict" ;;
+    isolated) die "'isolated' is planned, not available yet; choose permissive, standard or strict" ;;
     *) die "unknown profile '$p' (permissive, standard, strict)" ;;
   esac
   # strict turns the sandbox on with failIfUnavailable: on Linux, without bubblewrap and socat Claude Code would

@@ -68,7 +68,8 @@ for bad in "set isolated" "set bogus" "set strict --packs gcp" "set strict --pac
   if "$SP" $bad >/dev/null 2>&1; then ko "security-profile $bad should fail"; fi
 done
 eq "failed sets leave the file alone" "$(cat "$IAH_PROFILE_FILE")" "$before"
-out="$("$SP" set isolated 2>&1)"; case "$out" in *v0.2*) ;; *) ko "isolated says v0.2: $out" ;; esac
+out="$("$SP" set isolated 2>&1)"; case "$out" in *"not available yet"*) ;; *) ko "isolated says it is not available yet: $out" ;; esac
+case "$out" in *[0-9].[0-9]*) ko "isolated promises a version: $out" ;; esac
 for f in "$TMP"/profile.*; do [ -e "$f" ] && ko "temp file left next to the profile: $f"; done
 
 # --- bin/ro accepts only the tools of the chosen packs; the core is always there
