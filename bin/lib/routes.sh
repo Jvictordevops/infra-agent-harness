@@ -34,19 +34,26 @@ route_claude_plugin() {
   echo no
 }
 
-# route_copilot_plugin: yes | no | unknown. ~/.copilot/installed-plugins/<source>/<name>/ with plugin.json named infra-agent-harness.
-route_copilot_plugin() {
-  local d f seen_bad=0 found=0
+# copilot_plugin_dirs: the folders of the Copilot plugin, one per line: ~/.copilot/installed-plugins/<source>/<name>/ with a
+# plugin.json named infra-agent-harness. <source> is the marketplace, or _direct for an install without one. "?" = a
+# plugin.json that cannot be read.
+copilot_plugin_dirs() {
+  local d f
   for d in "$HOME"/.copilot/installed-plugins/*/*/; do
     [ -d "$d" ] || continue
     f=""
     [ -f "${d}.claude-plugin/plugin.json" ] && f="${d}.claude-plugin/plugin.json"
     [ -z "$f" ] && [ -f "${d}plugin.json" ] && f="${d}plugin.json"
     [ -n "$f" ] || continue
-    if ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then seen_bad=1; continue; fi
-    jq -e '.name == "infra-agent-harness"' "$f" >/dev/null 2>&1 && found=1
+    if ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then echo "?"; continue; fi
+    if jq -e '.name == "infra-agent-harness"' "$f" >/dev/null 2>&1; then printf '%s\n' "${d%/}"; fi
   done
-  if [ "$found" = 1 ]; then echo yes; elif [ "$seen_bad" = 1 ]; then echo unknown; else echo no; fi
+}
+
+# route_copilot_plugin: yes | no | unknown
+route_copilot_plugin() {
+  local l; l="$(copilot_plugin_dirs)"
+  if grep -q '^/' <<<"$l"; then echo yes; elif [ -n "$l" ]; then echo unknown; else echo no; fi
 }
 
 # route_repo_github_hooks: yes | no | unknown, over .github/hooks/*.json of the repo.
@@ -87,9 +94,15 @@ hook_routes_check() {
     fail "Copilot CLI runs the guards twice (Copilot plugin and $lst): keep one source (docs/guide.md, Copilot CLI)"
   fi
 
+  # The plugin can be installed twice in Copilot: directly from the repository (old way) and from the marketplace
+  n="$(copilot_plugin_dirs | grep -c '^/')"
+  if [ "$n" -gt 1 ]; then
+    fail "Copilot CLI runs the guards $n times (the plugin is installed $n times: $(copilot_plugin_dirs | grep '^/' | sed "s|^$HOME|~|" | paste -sd, - | sed 's/,/, /g')): copilot plugin uninstall infra-agent-harness removes the direct one"
+  fi
+
   # Copilot CLI in use: its config or plugin folder. A bare ~/.copilot (link-harness writes skills/ there) is not enough.
   if { [ -f "$HOME/.copilot/config.json" ] || [ -d "$HOME/.copilot/installed-plugins" ]; } && [ "$rc" = no ] && [ "$rd1" = no ] && [ "$rd2" = no ]; then
-    warn "Copilot CLI runs without the guards: copilot plugin install Jvictordevops/infra-agent-harness"
+    warn "Copilot CLI runs without the guards: copilot plugin marketplace add Jvictordevops/infra-agent-harness && copilot plugin install infra-agent-harness@infra-agent-harness"
   fi
   return 0
 }

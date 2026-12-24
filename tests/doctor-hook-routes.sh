@@ -32,7 +32,7 @@ a_on() {   # Claude Code plugin installed and enabled
 }
 b_on() { local cur; cur="$(cat "$H/.claude/settings.json" 2>/dev/null || echo '{}')"
   printf '%s' "$cur" | jq --argjson g "$GUARD_JSON" '. + $g' > "$H/.claude/settings.json.new" && mv "$H/.claude/settings.json.new" "$H/.claude/settings.json"; }
-c_on() { local d="$H/.copilot/installed-plugins/Jvictordevops/infra-agent-harness"; mkdir -p "$d/.claude-plugin"
+c_on() { local d="$H/.copilot/installed-plugins/${1:-infra-agent-harness/infra-agent-harness}"; mkdir -p "$d/.claude-plugin"
   printf '{ "name": "infra-agent-harness", "version": "0.3.0" }\n' > "$d/.claude-plugin/plugin.json"; }
 d1_on() { mkdir -p "$R/.claude"; printf '%s\n' "$GUARD_JSON" > "$R/.claude/settings.json"; }
 d2_on() { mkdir -p "$R/.github/hooks"; printf '{ "version": 1, "hooks": { "preToolUse": [ { "type": "command", "bash": "/opt/h/hooks/credential-guard/credential-guard.sh" } ] } }\n' > "$R/.github/hooks/guards.json"; }
@@ -40,7 +40,7 @@ doc() { (cd "$TMP" && HOME="$H" IAH_REPO="$R" "$ROOT/bin/doctor" 2>&1); }
 
 CC_FAIL='^FAIL  Claude Code runs the guards [0-9]* times'
 CP_FAIL='^FAIL  Copilot CLI runs the guards twice'
-WARN_CP='^WARN  Copilot CLI runs without the guards: copilot plugin install Jvictordevops/infra-agent-harness$'
+WARN_CP='^WARN  Copilot CLI runs without the guards: copilot plugin marketplace add Jvictordevops/infra-agent-harness && copilot plugin install infra-agent-harness@infra-agent-harness$'
 want() {   # want <case> <out> <routes-line-regex> <cc-fail:0|1> <copilot-fail:0|1> <warn:0|1>
   local n="$1" out="$2"
   grep -q "^OK    guard hooks registered by: $3" <<<"$out" || ko "$n: routes line not '$3' ($(grep 'guard hooks registered' <<<"$out"))"
@@ -57,6 +57,11 @@ reset; b_on; want b "$(doc)" "~/.claude/settings.json\$" 0 0 0
 reset; c_on; want c "$(doc)" "Copilot CLI plugin\$" 0 0 0
 reset; d1_on; want d1 "$(doc)" "repo .claude/settings.json\$" 0 0 0
 reset; d2_on; want d2 "$(doc)" "repo .github/hooks\$" 0 0 0
+# The Copilot plugin installed directly (old way) is found too; directly and from the marketplace: FAIL, with both folders
+direct=_direct/Jvictordevops--infra-agent-harness-512c5f1d
+reset; c_on "$direct"; want c-direct "$(doc)" "Copilot CLI plugin\$" 0 0 0
+reset; c_on; c_on "$direct"; out="$(doc)"
+grep -q "^FAIL  Copilot CLI runs the guards 2 times .*~/.copilot/installed-plugins/$direct, ~/.copilot/installed-plugins/infra-agent-harness/infra-agent-harness)" <<<"$out" || ko "c twice: $(grep Copilot <<<"$out")"
 # Two routes for Claude Code: FAIL
 reset; a_on; b_on; out="$(doc)"; want a+b "$out" "Claude Code plugin; ~/.claude/settings.json\$" 1 0 0
 grep -qF "(registered in: Claude Code plugin, ~/.claude/settings.json)" <<<"$out" || ko "a+b: FAIL does not list the routes"
