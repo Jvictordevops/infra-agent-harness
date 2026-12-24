@@ -111,7 +111,8 @@ fi
 found=0
 for f in ${files[@]+"${files[@]}"}; do
   [ "$f" = "${DENYLIST#"$PWD"/}" ] && continue
-  content="$(show "$f" 2>/dev/null)" || continue
+  # Null bytes out: bash drops them anyway, with a warning for each file, and text saved as UTF-16 is still read
+  content="$(show "$f" 2>/dev/null | LC_ALL=C tr -d '\000')" || continue
   printf '%s' "$content" | grep -qI . || continue        # skip binary files
   for rule in ${rules[@]+"${rules[@]}"}; do
     name="${rule%%|*}" pattern="${rule#*|}"

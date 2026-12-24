@@ -48,6 +48,17 @@ case "$out" in *contoso*) echo "FAIL (quiet prints the text)"; fail=1 ;; esac
 case "$out" in *"q.txt:2   [denylist:1]"*) ;; *) echo "FAIL (quiet location): $out"; fail=1 ;; esac
 git rm -q --cached -f q.txt; rm -f q.txt
 
+# Null bytes: no warning of bash, and text saved as UTF-16 (null bytes between the letters) is still scanned
+printf 'c\0o\0n\0t\0o\0s\0o\0\n\0' > u16.txt; printf '\0\001\0' > a.bin; git add u16.txt a.bin
+for opt in "" --staged; do
+  # shellcheck disable=SC2086  # no option is no argument
+  err="$("$SCAN" $opt 2>&1 >"$TMP/out")"; got=$?
+  [ "$got" = 1 ] || { echo "FAIL (UTF-16 text${opt:+, $opt}): expected 1, got $got"; fail=1; }
+  grep -q '^u16.txt:1' "$TMP/out" || { echo "FAIL (UTF-16 text${opt:+, $opt}): $(cat "$TMP/out")"; fail=1; }
+  case "$err" in *"null byte"*) echo "FAIL (warning about a null byte${opt:+, $opt}): $err"; fail=1 ;; esac
+done
+git rm -q --cached -f u16.txt a.bin; rm -f u16.txt a.bin
+
 # --history finds what was committed and removed later, without printing it
 if command -v gitleaks >/dev/null; then
   export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
