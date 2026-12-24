@@ -108,6 +108,17 @@ check "method full: numbering is ERROR"     'cw "$MF" | grep_q "^ERROR.*objectiv
 nw "$MF" acme prj big --date 2030-01-03
 for i in $(seq 1 160); do echo "line $i" >> "$MF/work/acme/2030-01-03.big/README.md"; done
 check "method full: README > 150 lines is ERROR" 'cw "$MF" "$MF/work/acme/2030-01-03.big" | grep_q "^ERROR.*lines > 150"'
+# README weight: a warning in both methods from 25 KB on, only in works that will be resumed
+nw "$MF" acme prj heavy --date 2030-01-04; HV="$MF/work/acme/2030-01-04.heavy/README.md"
+weigh() { local n; n="$(wc -c < "$HV" | tr -d ' ')"; printf '%*s\n' "$(($1 - n - 1))" x >> "$HV"; }   # one long line up to $1 bytes
+weigh 25599
+check "weight: just under 25 KB is silent"  '! cw "$MF" "$MF/work/acme/2030-01-04.heavy" | grep_q "weighs"'
+printf 'x' >> "$HV"
+check "weight: 25 KB is WARN in full"       'cw "$MF" "$MF/work/acme/2030-01-04.heavy" | grep_q "^WARN.*heavy/README.md: weighs 25 KB"'
+check "weight: it never blocks"             '(cd "$MF" && "$ROOT/bin/check-work" "$MF/work/acme/2030-01-04.heavy" >/dev/null 2>&1)'
+check "weight: WARN in light too"           'IAH_METHOD=light cw "$MF" "$MF/work/acme/2030-01-04.heavy" | grep_q "^WARN.*weighs 25 KB"'
+sed_i 's/^status: active/status: closed/' "$HV"
+check "weight: a closed work is silent"     '! cw "$MF" "$MF/work/acme/2030-01-04.heavy" | grep_q "weighs"'
 ML="$(mw ml "method=light")"
 check "method: IAH_METHOD=full overrides conf light" 'IAH_METHOD=full cw "$ML" | grep_q "^ERROR.*objective .9. not declared"'
 MB="$(mw mb "method=sloppy")"
