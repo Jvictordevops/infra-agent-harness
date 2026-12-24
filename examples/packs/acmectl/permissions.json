@@ -1,0 +1,8 @@
+{
+  "deny": [
+    "Bash(acmectl * delete *)"
+  ],
+  "ask": [
+    "Bash(acmectl * restart *)"
+  ]
+}
