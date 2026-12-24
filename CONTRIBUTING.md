@@ -41,7 +41,7 @@ Careful: with the plugin loaded from your clone, a guard you break is broken in 
 
 ## Adding a pack
 
-Copy the files you need from an existing pack, follow [packs/README.md](packs/README.md), and add `packs/<name>/tests.sh`. Only packs that someone has used against the real platform are merged; say in the pull request how you tested it.
+Follow [docs/add-a-pack.md](docs/add-a-pack.md): it starts from an example pack with its tests. The format is in [packs/README.md](packs/README.md). Only packs that someone has used against the real platform are merged; say in the pull request how you tested it.
 
 ## Commits and pull requests
 

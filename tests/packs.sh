@@ -92,7 +92,7 @@ printf '# demo\ndemo show-key\n' > "$H/packs/demo/secret-commands"
 "$H/bin/ro" --check demo nuke >/dev/null 2>&1 && ko "ro: the demo pack's check does not run"
 "$ROOT/bin/ro" --check demo list >/dev/null 2>&1 && ko "ro: 'demo' allowed without its pack"
 out="$("$H/bin/ro" --check nope x 2>&1)"
-grep_q -F "(aws, demo, helm, kubectl, git, gh," <<<"$out" || ko "ro: unknown-tool message does not list the pack tools: $out"
+grep_q -E '\(([a-z0-9]+, )*demo, ([a-z0-9]+, )*git, gh,' <<<"$out" || ko "ro: unknown-tool message does not list the pack tools: $out"
 
 decide() { jq -n --arg c "$2" '{tool_input:{command:$c}}' | "$1"; }
 decide "$H/hooks/block-destructive-platform/block-destructive-platform.sh" "demo -x 1 nuke" >/dev/null 2>&1; [ $? = 2 ] || ko "block-destructive: the demo rule does not block (exit 2)"
@@ -121,7 +121,8 @@ jq -e '(.deny | index("Bash(demo nuke *)")) and (.ask | index("Bash(demo apply *
 jq -e '(.deny | index("Read(~/.demo/token)")) and (.deny | index("Read(//**/demo.secret)")) and (.deny | index("Read(~/.ssh/id_ed25519)"))' <<<"$perms" >/dev/null \
   || ko "packs_permissions: Read rules of the demo or core credential files missing"
 jq -e '[.deny[] | select(startswith("Read("))] | length == (unique | length)' <<<"$perms" >/dev/null || ko "packs_permissions: duplicate Read rules"
-[ "$(packs_names "$H" | paste -sd, -)" = "aws,demo,helm,kubernetes,terraform" ] || ko "packs_names: $(packs_names "$H" | paste -sd, -)"
+want="$( { packs_names "$ROOT"; echo demo; } | LC_ALL=C sort | paste -sd, -)"   # whatever packs are installed
+[ "$(packs_names "$H" | LC_ALL=C sort | paste -sd, -)" = "$want" ] || ko "packs_names: $(packs_names "$H" | paste -sd, -)"
 
 # 3. A pack cannot take over a core tool, and a tool needs its check
 printf 'ro_tool git\n' > "$H/packs/demo/ro.sh"

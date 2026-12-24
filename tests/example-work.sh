@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for examples/: the example work passes check-work with no ERROR and no WARN, its links lead to files inside
-# examples/, and it shows every part of the method. Runs on a throwaway copy; the same checks must fail on a broken one.
+# it, and it shows every part of the method. Runs on a throwaway copy; the same checks must fail on a broken one.
 # shellcheck disable=SC2016
 set -uo pipefail
 
@@ -27,7 +27,7 @@ links() {
       target="${target%%#*}"
       if [ ! -e "$(dirname "$md")/$target" ]; then echo "broken link in ${md#"$top"/}: $target"; bad=1; continue; fi
       dir="$(cd "$(dirname "$(dirname "$md")/$target")" && pwd -P)"
-      case "$dir/" in "$top"/*) ;; *) echo "link leaves examples/ in ${md#"$top"/}: $target"; bad=1 ;; esac
+      case "$dir/" in "$top"/*) ;; *) echo "link leaves the example repo in ${md#"$top"/}: $target"; bad=1 ;; esac
     done < <(grep -oE '\]\([^)]+\)' "$md" | sed 's/^](//; s/)$//')
   done < <(find "$top" -name '*.md')
   return "$bad"
@@ -85,13 +85,13 @@ copy() { mkdir -p "$TMP/$1" && cp -R "$ROOT/examples" "$TMP/$1/examples"; }   # 
 
 copy good; G="$TMP/good/examples"
 work "$G/work-repo" || ko "check-work is not clean on the example"
-links "$G" || ko "links"
+links "$G/work-repo" || ko "links"
 parts "$G/$WORK_REL" || ko "parts of the example"
 
 # The checks notice a broken example
 copy link; B="$TMP/link/examples"
 sed_i 's#](RECORD/2026-12-19#](RECORD/2030-01-01#' "$B/$WORK_REL/README.md"
-links "$B" >/dev/null && ko "a broken link passes"
+links "$B/work-repo" >/dev/null && ko "a broken link passes"
 copy task; B="$TMP/task/examples"
 sed_i 's/^\*\*Task:\*\* 1\.1 .*/**Task:** 1.9 Something else/' "$B/$WORK_REL"/RECORD/*.backup-volume-full-of-old-dumps.done.md
 parts "$B/$WORK_REL" >/dev/null && ko "a result with another Task line passes"

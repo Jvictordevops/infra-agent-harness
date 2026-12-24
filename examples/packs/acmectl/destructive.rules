@@ -1,0 +1,3 @@
+# Example pack acmectl: destructive commands, blocked in every mode. 'name|regex' per line; placeholders in packs/README.md.
+# 'delete' anywhere after the tool: 'acmectl server delete', 'acmectl --site s1 volume delete'.
+acmectl-delete|<P>acmectl<G><S>delete<E>
