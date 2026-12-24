@@ -2,7 +2,7 @@
 
 One path from nothing to an agent working read-only against your infrastructure. One step at a time: each step says what to run and what you should see. Reference detail is in [tools.md](tools.md) and [packs/README.md](../packs/README.md); what it covers at a glance is the table in the [README](../README.md#what-it-protects-and-what-it-doesnt) and the limits are in [threat-model.md](threat-model.md).
 
-About 30 minutes. You need Linux, macOS or WSL2, with `bash`, `git` and `jq`. `gitleaks` is needed for the commit hook of your work repo. On Linux and WSL2 you also need `gawk`.
+About 30 minutes. You need Linux, macOS or WSL2, with `bash`, `git` and `jq`. `gitleaks` is needed for the commit hook of your work repo.
 
 ## 1. Check the tools
 
