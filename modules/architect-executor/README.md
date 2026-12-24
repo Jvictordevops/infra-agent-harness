@@ -35,8 +35,9 @@ Records are new files, so the two sessions do not conflict in git.
 
 ## Brief and result
 
-- **Brief** = a record by the architect (`RECORD/<date>.brief-<slug>.done.md`, with its task line). Under *Proposal / Result* it says what to do, the constraints (read-only, accounts, environments), which evidence to bring back and when it is done. It is the only "prompt in a file" the method allows.
-- **Result** = a record by the executor with the same task id, a self-contained *Facts* section (key data written out, not only links) and a confidence line. The architect reviews it against the evidence and, with your OK, strikes the task.
+- **Brief** = a record by the architect (`RECORD/<date>.brief-<slug>.done.md`, with its task line). Under *Proposal / Result* it opens with the brief sheet, then says what to do, the constraints (read-only, accounts, environments), which evidence to bring back and when it is done. It is the only "prompt in a file" the method allows.
+- **Brief sheet** = five short answers the architect writes before any step of the brief: what must be true at the end, whether it is already solved elsewhere, what is taken for granted without checking, which questions are open and who decides them, and how it is tested. No brief is written while a question is open: the architect asks you, or first delegates a read-only brief to find the fact out.
+- **Result** = a record by the executor with the same task id, a self-contained *Facts* section (key data written out, not only links) and a confidence line. The architect reviews it against the evidence and the brief sheet and, with your OK, strikes the task.
 
 ## Delegated task marker
 
@@ -51,11 +52,11 @@ The word is the vocabulary key `VOC_EXECUTOR` of the repo language (`executor` i
 ## A delegated task, step by step
 
 1. **Architect session:** "you are the architect of X". The skill checks the module, syncs (`git pull --rebase`), loads the work.
-2. "Delegate 2.3": the skill writes the brief, marks the ROADMAP item `[~]` with the executor marker, adds it to README *In progress*, runs `bin/check-work --changed`, commits and pushes. It tells you what to say in the other session.
+2. "Delegate 2.3": the skill fills in the brief sheet, asks you what is still open, writes the brief, marks the ROADMAP item `[~]` with the executor marker, adds it to README *In progress*, runs `bin/check-work --changed`, commits and pushes. It tells you what to say in the other session.
 3. **Executor session:** "you are the executor of X". Same start: check, pull, load. It lists the items with the marker that have no result record yet.
 4. The executor reads the brief and runs it inside the constraints. Evidence goes to `evidence/<date>.<slug>/`, filtered, the command next to its result, no secrets.
 5. It writes the result record (same task id), runs `bin/check-work --changed`, commits, pulls, pushes. It tells you what to say in the architect session.
-6. **Architect session:** "what has the executor done?". It reads the result and the evidence it cites, summarizes, proposes, and waits for your OK. With OK it strikes the item; otherwise it writes a new brief that links the previous one.
+6. **Architect session:** "what has the executor done?". It reads the result and the evidence it cites, compares them with the brief sheet, summarizes, proposes, and waits for your OK. With OK it strikes the item; otherwise it writes a new brief that links the previous one.
 
 ## Read-only executor
 

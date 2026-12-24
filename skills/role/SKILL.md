@@ -9,7 +9,7 @@ Protocol of the `architect-executor` module: harness `docs/method-full.md` §11 
 ## Start (both roles)
 
 1. **Module check.** The work repo must have `architect-executor` (or its old name `two-machine`) in `modules=` of its `.harness.conf` (what `conf_modules` reads; `IAH_MODULES` overrides). If not, say so and stop: add `modules=architect-executor` to `.harness.conf` (comma list, `evidence` optional), run `link-harness` from the work repo, and ask again.
-2. **Role** from the user's message. **Work** from the message or the last one loaded; if none, list the `active` works that have items marked with the executor word (see Delegate, step 3) and ask.
+2. **Role** from the user's message. **Work** from the message or the last one loaded; if none, list the `active` works that have items marked with the executor word (see Delegate, step 4) and ask.
 3. **Machine:** `$IAH_MACHINE`, else the short hostname (`hostname -s`). On WSL, run every repo command inside WSL (`docs/tools.md`).
 4. **Sync:** uncommitted changes in the work repo → warn and stop. Otherwise `git pull --rebase`. If `evidence` is also active and the README has `evidence_store:`, run the evidence command (`"${CLAUDE_PLUGIN_ROOT}/modules/evidence/bin/evidence" sync <work>`): it uploads and downloads evidence folders; if the store is unreachable they stay pending, and you say so.
 5. **Load** the work with `load-project`.
@@ -22,11 +22,19 @@ Writes README, ROADMAP, briefs and decisions.
 - **Create a work** ("create a work for…") → `new-project`.
 - **Delegate** ("delegate N.M"):
   1. If `evidence` is active and the README has no `evidence_store:` → `"${CLAUDE_PLUGIN_ROOT}/modules/evidence/bin/evidence" init <work>` (marks the work for evidence sharing).
-  2. Brief `RECORD/<date>.brief-<slug>.done.md` from `render-template record`: the `<Task>: <id> <short name>` line; under `## <Proposal / Result>`: what to do, constraints (read-only, allowed commands, accounts and environments), which evidence to bring back (what, format, how to filter it) and when it is done; under `## <Open>`: what will be decided with the result.
-  3. Current ROADMAP revision: `- **N.M** [~] <short name>. <1-2 lines> ⇢ <executor word> → [brief]`, where the executor word is `VOC_EXECUTOR` of the repo language (`executor` in `en`, `ejecutor` in `es`). Add it to README `## In progress`. The task must be explained (`Why` / `Steps` / `Done when` lines under it); the executor never edits the ROADMAP. Optional expected date: `⇢ <executor word> (YYYY-MM-DD)`, always absolute. Also write the needs field at the end of the line, ` · <needs word>: <what is missing> (<size>)` (the word `VOC_NEEDS` and the sizes `VOC_SIZE_MINUTES` | `VOC_SIZE_SESSION` | `VOC_SIZE_DAYS` of the repo language; `needs` with `minutes` | `one session` | `several days` in `en`), and update it when the review leaves something missing.
-  4. `check-work --changed <work>`, commit (id + short name in the message), push.
-  5. Say: "Delegated N.M <name>. In the other session: 'you are the executor of <work>'".
-- **Review** ("what has the executor done?"): items with the executor marker that have a new record with the same `<Task>:` id. For each one, read the record **and the evidence it cites** (if there is none, the key data in `## <Facts>` is all there is: say so); check that the facts match the evidence, that it covers the brief and what `<Confidence>:` it gives. Then: summarize → propose → wait for OK.
+  2. **Brief sheet.** Before writing any step of the brief, answer these five in the repository language, one or two lines each. None is skipped: "not applicable" carries its reason.
+     - **Must be true at the end:** the result, not how to get there.
+     - **Already solved elsewhere:** where (another work, a repository, what is deployed) and what is different here. If nowhere, where you looked.
+     - **Taken for granted:** what you believe and have not checked.
+     - **Open questions:** what is undecided and who decides it.
+     - **How it is tested:** the exact check and the expected result.
+
+     **No brief while a question is open.** A matter of judgement: ask the user, one question at a time. A fact to find out: first a separate read-only brief whose goal is that answer. Something taken for granted that would change the steps if it were false is an open question: check it or ask.
+  3. Brief `RECORD/<date>.brief-<slug>.done.md` from `render-template record`: the `<Task>: <id> <short name>` line; under `## <Proposal / Result>`: the brief sheet first, with its questions closed and their answers; then what to do, constraints (read-only, allowed commands, accounts and environments), which evidence to bring back (what, format, how to filter it) and when it is done; under `## <Open>`: what will be decided with the result.
+  4. Current ROADMAP revision: `- **N.M** [~] <short name>. <1-2 lines> ⇢ <executor word> → [brief]`, where the executor word is `VOC_EXECUTOR` of the repo language (`executor` in `en`, `ejecutor` in `es`). Add it to README `## In progress`. The task must be explained (`Why` / `Steps` / `Done when` lines under it); the executor never edits the ROADMAP. Optional expected date: `⇢ <executor word> (YYYY-MM-DD)`, always absolute. Also write the needs field at the end of the line, ` · <needs word>: <what is missing> (<size>)` (the word `VOC_NEEDS` and the sizes `VOC_SIZE_MINUTES` | `VOC_SIZE_SESSION` | `VOC_SIZE_DAYS` of the repo language; `needs` with `minutes` | `one session` | `several days` in `en`), and update it when the review leaves something missing.
+  5. `check-work --changed <work>`, commit (id + short name in the message), push.
+  6. Say: "Delegated N.M <name>. In the other session: 'you are the executor of <work>'".
+- **Review** ("what has the executor done?"): items with the executor marker that have a new record with the same `<Task>:` id. For each one, read the record **and the evidence it cites** (if there is none, the key data in `## <Facts>` is all there is: say so); check that the facts match the evidence, that it covers the brief and what `<Confidence>:` it gives. Compare the result with the brief sheet point by point: each thing that must be true, the test against its expected result, and anything taken for granted that turned out false. A brief without a sheet is reviewed as before. Then: summarize → propose → wait for OK.
   - With OK: strike the item (no `[~]`, no `⇢` marker, no needs field), remove it from `In progress`, update the next steps; commit and push.
   - If something is missing: a new brief that links the previous one; the task stays delegated.
 - **Close the work** ("let's close the work"):
