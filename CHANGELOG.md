@@ -15,6 +15,8 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Changed
 
+- `doctor` warns about each skill of the plugin that is also in your own folder (`~/.copilot/skills`, `~/.claude/skills`), with its path: Copilot CLI shows only one of the two, and it may be the old one.
+- `link-harness` no longer links the skills into `~/.copilot/skills` when the Copilot plugin is installed, and removes the links it had made there.
 - `doctor` gives each guard a harmless command to read and fails, with what to install, if one of them blocks it (before, it only looked for `jq`).
 
 ### Fixed

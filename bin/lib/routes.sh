@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Where the guards (ro-guard, block-destructive-platform, credential-guard) are registered, per tool, offline.
-# Sourced by bin/doctor, which provides ok/warn/fail, REPO and HOME. Read-only: it only reads JSON files.
+# Sourced by bin/doctor, which provides ok/warn/fail, REPO and HOME, and by bin/link-harness (route_copilot_plugin).
+# Read-only: it only reads JSON files and looks at the skill folders.
 # One hook source per tool: a tool that finds the guards in two places runs them twice.
 #   Claude Code reads: (a) the plugin, (b) ~/.claude/settings.json, (d1) the repo's .claude/settings.json
 #   Copilot CLI reads: (c) the Copilot plugin, (d1) the repo's .claude/settings.json, (d2) the repo's .github/hooks/*.json
@@ -90,5 +91,36 @@ hook_routes_check() {
   if { [ -f "$HOME/.copilot/config.json" ] || [ -d "$HOME/.copilot/installed-plugins" ]; } && [ "$rc" = no ] && [ "$rd1" = no ] && [ "$rd2" = no ]; then
     warn "Copilot CLI runs without the guards: copilot plugin install Jvictordevops/infra-agent-harness"
   fi
+  return 0
+}
+
+# repeated_skills <harness root> <folder>: the skills of the harness that are also in that folder, one per line
+repeated_skills() {
+  local d n
+  for d in "$1"/skills/*/; do
+    n="$(basename "$d")"
+    if [ -e "$2/$n" ] || [ -L "$2/$n" ]; then printf '%s\n' "$n"; fi
+  done
+}
+
+# skills_repeated_check <harness root>: WARN for each skill that a tool gets from the plugin and also from your own
+# folder. Copilot CLI shows one skill per name, and it may be the old one; Claude Code lists both.
+skills_repeated_check() {
+  local n found=0 any=0 cs="$HOME/.copilot/skills"
+  if [ "$(route_copilot_plugin)" = yes ]; then
+    any=1
+    for n in $(repeated_skills "$1" "$cs"); do
+      found=1
+      if [ -L "$cs" ]; then warn "skill '$n' twice for Copilot CLI, which shows only one: in the plugin and in ~/.copilot/skills, a link to $(readlink "$cs"). Replace that link by a folder with only your own skills"
+      else warn "skill '$n' twice for Copilot CLI, which shows only one: in the plugin and in ~/.copilot/skills/$n. Remove that one (link-harness does it if it is a link of the harness)"; fi
+    done
+  fi
+  if [ "$(route_claude_plugin)" = yes ]; then
+    any=1
+    for n in $(repeated_skills "$1" "$HOME/.claude/skills"); do
+      found=1; warn "skill '$n' twice for Claude Code: in the plugin (infra-agent-harness:$n) and in ~/.claude/skills/$n. Remove that one (link-harness does it if it is a link of the harness)"
+    done
+  fi
+  [ "$any" = 0 ] || [ "$found" = 1 ] || ok "no skill of the plugin is repeated in your own skill folders"
   return 0
 }
