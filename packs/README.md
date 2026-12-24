@@ -63,6 +63,8 @@ Some rules are not about one technology, so they stay outside the packs:
 
 ## Files of a pack
 
+To write a new pack step by step, from an example: [docs/add-a-pack.md](../docs/add-a-pack.md).
+
 All files are optional. Any other file name is an error (`tests/packs.sh`).
 
 | File | Read by | Format |
