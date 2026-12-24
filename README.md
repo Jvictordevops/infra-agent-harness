@@ -88,11 +88,14 @@ claude plugin install infra-agent-harness@infra-agent-harness
 
 ### As a Copilot CLI plugin
 
-For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CLI 1.0.119.
+For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CLI 1.0.129.
 
 ```bash
-copilot plugin install Jvictordevops/infra-agent-harness
+copilot plugin marketplace add Jvictordevops/infra-agent-harness
+copilot plugin install infra-agent-harness@infra-agent-harness
 ```
+
+- Installed before with `copilot plugin install Jvictordevops/infra-agent-harness`? Copilot will stop supporting that way. Run `copilot plugin uninstall infra-agent-harness` first, then the two commands: with both, the guards run twice.
 
 - Copilot loads `hooks/hooks.json` of the plugin: the three guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) run before every shell, view and grep call, and `ro` is there to use. Skills are loaded if your Copilot version supports them.
 - Copilot has no permission rules, no `strict` sandbox, no session-start notices (`install-check`) and no `confidence-nudge`: those layers do not exist there. Details: [docs/guide.md](docs/guide.md#copilot-cli).

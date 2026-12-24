@@ -15,6 +15,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Changed
 
+- Copilot CLI: the plugin is installed from this repository's marketplace (`copilot plugin marketplace add` and `copilot plugin install infra-agent-harness@infra-agent-harness`), because Copilot calls direct installs deprecated. `doctor` fails when both are installed, since the guards would run twice.
 - `check-work` warns, and never blocks, when the README of an active or paused work weighs 25 KB or more: it is read whole every time the work is resumed.
 - `doctor` warns about each skill of the plugin that is also in your own folder (`~/.copilot/skills`, `~/.claude/skills`), with its path: Copilot CLI shows only one of the two, and it may be the old one.
 - `link-harness` no longer links the skills into `~/.copilot/skills` when the Copilot plugin is installed, and removes the links it had made there.

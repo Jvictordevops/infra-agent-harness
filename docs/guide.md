@@ -209,13 +209,18 @@ The method in two pages: [method.md](method.md).
 
 ## Copilot CLI
 
-For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CLI 1.0.119.
+For a machine with GitHub Copilot CLI and no Claude Code. Tested with Copilot CLI 1.0.129.
 
 ```bash
-copilot plugin install Jvictordevops/infra-agent-harness
+copilot plugin marketplace add Jvictordevops/infra-agent-harness
+copilot plugin install infra-agent-harness@infra-agent-harness
 ```
 
-Copilot keeps installed plugins under `~/.copilot/installed-plugins/<source>/<name>/`. Check, from a terminal in any repo (the plugin's own `doctor`):
+You should see `Plugin "infra-agent-harness" installed successfully`.
+
+If you installed it before with `copilot plugin install Jvictordevops/infra-agent-harness`, run `copilot plugin uninstall infra-agent-harness` first. Copilot calls that way deprecated, and with both installed the guards run twice (`doctor` fails and names the two folders).
+
+Copilot keeps installed plugins under `~/.copilot/installed-plugins/<marketplace>/<name>/`. Check, from a terminal in any repo (the plugin's own `doctor`):
 
 ```bash
 ~/.copilot/installed-plugins/*/infra-agent-harness/bin/doctor
@@ -249,5 +254,5 @@ One hook source per tool. A tool that finds the guards in two places runs them t
 ## Update and uninstall
 
 - Update: `claude plugin update infra-agent-harness@infra-agent-harness`, open a new session, then run `link-harness` again from your work repo.
-- Copilot CLI: `copilot plugin update infra-agent-harness` and `copilot plugin uninstall infra-agent-harness`.
+- Copilot CLI, update: `copilot plugin marketplace update infra-agent-harness`, then `copilot plugin update infra-agent-harness`. Uninstall: `copilot plugin uninstall infra-agent-harness`, then `copilot plugin marketplace remove infra-agent-harness`.
 - Uninstall: `claude plugin uninstall infra-agent-harness@infra-agent-harness`. Then remove by hand what `link-harness` added: the rules in `~/.claude/settings.json` (or restore a `settings.json.bak-<date>` copy), the links in `~/.local/bin`, `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md` and `~/.copilot/skills`, the `core.hooksPath` of your work repo (`git config --unset core.hooksPath`) and `~/.config/infra-agent-harness/`.
