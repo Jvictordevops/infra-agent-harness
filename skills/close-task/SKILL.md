@@ -73,3 +73,11 @@ check-work work/<context>/<id>
 - `--changed` also compares the working tree with HEAD (no `git add` needed): append-only `RECORD/`, banners and hints for new records. The second run checks the whole work (structure, frontmatter, numbering).
 - `ERROR` → fix it (record name, file in the work root, frontmatter, README over 150 lines, invalid or undeclared task ids) and repeat until exit 0. Never edit a committed record: write a new one that links it; the only edits allowed are the banners under the title that `check-work` names.
 - `WARN` → mention it in the final summary (`numbering: legacy` = work not migrated; the task-line hint is ignored when the record belongs to no task; `[~]` warnings ask to align README `In progress` with the `[~]` items).
+
+## Go on here or open a new session
+
+End the reply with one line of advice, after everything is saved and valid:
+
+- **New session** if the conversation is long (it was summarised, it covers several tasks, or a pause notice came up) or if the next step is another task. Every message reads the whole conversation again, and after an hour idle all of it is stored again. Give the phrase to start with: "let's continue with <work>" (`load-project`).
+- **Go on here** if the conversation is short and the next step needs what was just read or tried.
+- If something the next session needs is only in the conversation, it is not saved yet: write it down first.

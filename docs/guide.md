@@ -239,7 +239,7 @@ What does not exist in Copilot:
 
 - The permission rules (`deny` / `ask`) of Claude Code, and so `link-harness` has no rules to merge there (layer 3 of the threat model).
 - The `strict` sandbox (layer 2).
-- The session-start notices (`install-check`, the stable link) and `confidence-nudge`.
+- The session-start notices (`install-check`, the stable link), the pause notice and `confidence-nudge`.
 - A hook that times out lets the call through (Claude Code blocks it). The guards are quick, but a slow machine can make one fail open.
 - Copilot does not run the hooks of your user `~/.claude/settings.json` (a manual Claude Code install); it does run the hooks of a repo's `.claude/settings.json` and `.github/hooks/*.json`.
 
