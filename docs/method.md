@@ -76,6 +76,6 @@ Section words follow the repository language (`language=` in `.harness.conf`; se
 ## 6. What `check-work` enforces in light
 
 - **Errors:** layout and names, frontmatter, record and revision names, append-only records (only `WIP → done` renames and banners pointing to existing records), new files under `prompts/`, ROADMAP open items without an id, duplicate ids.
-- **Warnings** (errors in full): the rest of the numbering rules (declared objectives, depth per objective, reused ids, `Next steps` present in the current revision, standard sections only) and README length over 150 lines; plus new records without a `**Task:**` line and `[~]` items missing from README `In progress`. Malformed waiting markers (bad `<who>`, bad or impossible date, two on a line, one on a struck task) also warn.
+- **Warnings** (errors in full): the rest of the numbering rules (declared objectives, depth per objective, reused ids, `Next steps` present in the current revision, standard sections only) and README length over 150 lines; plus a README of 25 KB or more (never an error), new records without a `**Task:**` line and `[~]` items missing from README `In progress`. Malformed waiting markers (bad `<who>`, bad or impossible date, two on a line, one on a struck task) also warn.
 
 Switch to `full` when several people or agents share works and you want the numbering to block commits instead of warning.

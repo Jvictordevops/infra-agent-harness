@@ -254,6 +254,7 @@ flowchart LR
 | ROADMAP open item without an id; duplicate ids | error | error |
 | Other numbering rules (objectives, depth, reused ids, sections) | warning | error |
 | README over 150 lines | warning | error |
+| README of 25 KB or more, in an active or paused work | warning | warning |
 | New record without a task line; `[~]` item missing from README `In progress` | warning | warning |
 
 - `check-work` exits 1 only on errors. Works with status `closed` or `dropped` are skipped for numbering, and works marked `numbering: legacy` only get warnings.

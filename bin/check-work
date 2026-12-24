@@ -20,6 +20,7 @@
 # Method (.harness.conf 'method=light|full', IAH_METHOD overrides; default light, invalid -> full):
 # in light, numbering messages (check_numbering) and a README over 150 lines are WARN instead of
 # ERROR, except duplicate ids; everything else stays ERROR.
+# A README of 25 KB or more in an active|paused work is a WARN in both methods: it is read whole on every resume.
 # Exit 1 if any ERROR. WARN does not fail.
 # ls | grep is safe here: it only ever lists ROADMAP/YYYY-MM-DD.md names.
 # shellcheck disable=SC2010
@@ -39,6 +40,7 @@ BANNER_RE="$(vocab_banner_re)"
 BANNERS="'$VOC_CORRECTED_BY' / '$VOC_SUPERSEDED_BY' / '$VOC_IDS_RENUMBERED_IN'"
 
 ERRORS=0; WARNS=0
+README_KB=25   # from this weight on, a README is a warning
 DATE_RE='[0-9]{4}-[0-9]{2}-[0-9]{2}'
 SLUG_RE='[a-z0-9]+(-[a-z0-9]+)*'
 MODE=""        # "" | staged | changed
@@ -508,6 +510,10 @@ check_work() {
     done
     v="$(fm_get "$readme" updated)"; [ -z "$v" ] || echo "$v" | grep -Eq "^$DATE_RE$" || err "$r/README.md" "updated must be YYYY-MM-DD"
     n="$(wc -l < "$readme" | tr -d ' ')"; [ "$n" -le 150 ] || num_issue "$r/README.md" "$n lines > 150"
+    n="$(wc -c < "$readme" | tr -d ' ')"
+    case "$(fm_get "$readme" status)" in active|paused)
+      [ "$n" -lt $((README_KB * 1024)) ] || warn "$r/README.md" "weighs $((n / 1024)) KB (limit $README_KB): it is read whole on every resume. Move what is closed (old Status, old Map rows) to a record and link it" ;;
+    esac
   fi
 
   # RECORD

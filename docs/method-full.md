@@ -78,7 +78,9 @@ Two separate things: the **harness** (this repo: `bin/`, `hooks/`, `skills/`, `t
 
 **No `prompts/`:** prompts for another agent are pasted in the chat as a code block, never saved to files. Existing `prompts/` folders are legacy and kept as is (warning only); adding files to them is an error.
 
-## 5. `README.md` (up to 150 lines)
+## 5. `README.md` (up to 150 lines and 25 KB)
+
+It is read whole every time someone resumes the work. From 25 KB on, `check-work` warns, and never blocks: move what is closed (the history in Status, the Map rows of finished tasks) to a record, as it is, and link that record from the Map. Do it when you resume the work, not on every work at once.
 
 Frontmatter (all keys mandatory except `numbering`; extra keys such as `accounts:` allowed):
 
