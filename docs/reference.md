@@ -30,6 +30,8 @@ What the plugin registers (`hooks/hooks.json`). "Only for" is the tool of Claude
 |---|---|---|---|
 | [`stable-link`](../hooks/stable-link/stable-link.sh) | `SessionStart` | always | Keeps ~/.local/share/infra-agent-harness/current pointing at the installed plugin directory ($CLAUDE_PLUGIN_ROOT, which changes on every update), so that git's core.hooksPath can use a path that survives updates. |
 | [`install-check`](../hooks/install-check/install-check.sh) | `SessionStart` | `startup` | Says when the deny rules that link-harness merges are missing from ~/.claude/settings.json. |
+| [`pause-notice`](../hooks/pause-notice/pause-notice.sh) | `SessionStart` | `resume` | UserPromptSubmit, and SessionStart when resuming (plugin). |
+| [`pause-notice`](../hooks/pause-notice/pause-notice.sh) | `UserPromptSubmit` | always | UserPromptSubmit, and SessionStart when resuming (plugin). |
 | [`ro-guard`](../hooks/ro-guard/ro-guard.sh) | `PreToolUse` | `Bash` | In read-only mode (bin/ro mode on) clouds, clusters and other machines are reached only through bin/ro: blocks aws/kubectl/helm/terraform/ssh… (core + packs) outside it, and switching the mode off (only the user does it, from a terminal). |
 | [`block-destructive-platform`](../hooks/block-destructive-platform/block-destructive-platform.sh) | `PreToolUse` | `Bash` | Blocks destructive platform commands. |
 | [`credential-guard`](../hooks/credential-guard/credential-guard.sh) | `PreToolUse` | `Bash`, `Read`, `Grep` | Agents use credentials but never read, copy or send them, in every profile and mode. |
