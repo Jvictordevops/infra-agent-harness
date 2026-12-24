@@ -28,7 +28,7 @@ guard_need_jq() {
 }
 
 guard_broken_tool() { # $1 guard, $2 tool
-  guard_deny "$1" "$2 failed on this machine, so this guard cannot read the command and blocks it (it fails closed). Tell the user: this is a bug of the harness on this system."
+  guard_deny "$1" "$2 failed on this machine, so this guard cannot read the command and blocks it (it fails closed). Tell the user: run bin/doctor of the harness; installing gawk (apt-get install gawk) may fix it, and it is a bug of the harness on this system."
 }
 
 guard_bad_input() {

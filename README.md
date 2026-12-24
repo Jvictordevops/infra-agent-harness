@@ -67,7 +67,7 @@ Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is
 
 ## Quick start
 
-On Linux and WSL2 the guards need `gawk`: with `mawk` as `awk` (the default on Debian and Ubuntu) they block every command. macOS `awk` works.
+The guards work with `gawk`, with `mawk` (the default `awk` of Debian and Ubuntu) and with the `awk` of macOS. With one they cannot use they block every command, and `bin/doctor` says so.
 
 ### As a Claude Code plugin (main path)
 

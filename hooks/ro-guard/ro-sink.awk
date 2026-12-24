@@ -6,5 +6,5 @@ function cmd_seen(d, k, cls, m, V,   b) {
   b = base(V[1])
   if (b ~ ("^(" ENVIRON["CMDP_FORB"] ")$")) hit("'" b "' outside bin/ro.")
 }
-function cmd_redir(d, kind, target, lit) { }   # redirections are not looked at
+function cmd_redir(d, kind, target, islit) { }   # redirections are not looked at
 function cmd_node(id, par, kept, out) { }   # output routing is not looked at

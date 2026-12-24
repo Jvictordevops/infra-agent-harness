@@ -199,7 +199,17 @@ if [ -L "$HOME/.local/bin/ro" ] && command -v ro >/dev/null 2>&1; then ok "ro an
 elif [ -L "$HOME/.local/bin/ro" ]; then warn "~/.local/bin is not on the PATH: 'ro mode on|off' typed in a terminal will not run (add it to your shell profile)"
 else warn "ro is not linked in ~/.local/bin: 'ro mode on|off' typed in a terminal will not run (bin/link-harness)"; fi
 [ -x "$HARNESS/bin/hooks/commit-msg" ] && ok "commit-msg hook present" || fail "bin/hooks/commit-msg missing or not executable"
-command -v jq >/dev/null && ok "guards can read commands (jq)" || fail "jq missing: the guards block every command until it is installed (they fail closed)"
+# Each guard gets a harmless command: one that blocks it cannot read commands here, and would block them all
+if ! command -v jq >/dev/null; then fail "jq missing: the guards block every command until it is installed (they fail closed)"
+else
+  glog="$(mktemp)"; deaf=""
+  for h in ro-guard block-destructive-platform credential-guard; do
+    printf '{"tool_name":"Bash","tool_input":{"command":"true"}}' | IAH_HOOK_LOG="$glog" "$HARNESS/hooks/$h/$h.sh" >/dev/null 2>&1 || deaf="$deaf $h"
+  done
+  rm -f "$glog"
+  awkbin="$(readlink -f "$(command -v awk)" 2>/dev/null || command -v awk)"
+  [ -z "$deaf" ] && ok "guards can read commands (jq, ${awkbin##*/})" || fail "guards that cannot read commands and block every one:$deaf (awk is ${awkbin:-missing}): install gawk (sudo apt-get install gawk)"
+fi
 if [ "$RUN_TESTS" = 1 ]; then
   tlog="$(mktemp)"
   for t in tests/block-destructive.sh tests/commit-msg.sh tests/credential-guard.sh tests/fail-closed.sh tests/floor.sh tests/input.sh tests/packs.sh tests/profile.sh tests/ro.sh "$HARNESS"/packs/*/tests.sh; do

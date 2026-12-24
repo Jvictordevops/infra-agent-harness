@@ -122,6 +122,12 @@ want copilot-dir+bad-d1 "$(doc)" "nowhere (unknown, could not read: repo .claude
 reset; a_on; b_on; mkdir -p "$R/.github/hooks"; echo '{ oops' > "$R/.github/hooks/y.json"
 want good+bad "$(doc)" "Claude Code plugin; ~/.claude/settings.json (unknown, could not read: repo .github/hooks)\$" 1 0 0
 
+# An awk the guards cannot use: they block everything, so doctor fails and says what to install
+reset; a_on; out="$(doc)"; grep -q '^OK    guards can read commands (jq, ' <<<"$out" || ko "guards-read: no OK line with a good awk"
+mkdir -p "$TMP/badawk"; printf '#!/bin/sh\ncat >/dev/null\necho "awk: syntax error" >&2\nexit 2\n' > "$TMP/badawk/awk"; chmod +x "$TMP/badawk/awk"
+out="$(PATH="$TMP/badawk:$PATH" doc)"
+grep -q '^FAIL  guards that cannot read commands .* ro-guard block-destructive-platform credential-guard (awk is .*install gawk' <<<"$out" || ko "guards-deaf: no FAIL with an awk that fails"
+
 # doctor only reads: nothing under HOME or the repo changed
 reset; a_on; b_on; c_on; d2_on; before="$(find "$H" "$R" -type f -exec cksum {} + | sort)"; doc >/dev/null
 [ "$(find "$H" "$R" -type f -exec cksum {} + | sort)" = "$before" ] || ko "doctor changed files"

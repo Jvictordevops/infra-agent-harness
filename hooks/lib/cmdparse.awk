@@ -4,12 +4,13 @@
 # No output = nothing found. Environment: CMDP_DATAFILE (the list of commands whose arguments are text);
 # the rest belongs to each sink. Exit 2 = the parser itself failed (the guard then blocks).
 #
+# No parameter may have the name of a function (lit, base, hit…): mawk refuses the whole program then.
 # No awk recursion (portable to the awk of macOS): the lexer pushes the texts it finds inside a command
 # ($(…), `…`, bash -c, eval, ssh host '…', heredoc to a shell…) on a queue, and the driver lexes them in turn.
-# A sink may also see the target of each redirection with  function cmd_redir(depth, kind, target, lit)  (kind in | out |
+# A sink may also see the target of each redirection with  function cmd_redir(depth, kind, target, islit)  (kind in | out |
 # fd = '>&1'); a sink that does not care defines it empty. A sink that must tell a glob typed bare from one
 # typed inside quotes (grep 'x.*') reads VL[1..n], set before each cmd_seen: the word as typed with its quoted
-# or escaped * ? [ ~ as \001 \002 \003 \004 (V holds them as plain characters); lit is the same for a redirection target.
+# or escaped * ? [ ~ as \001 \002 \003 \004 (V holds them as plain characters); islit is the same for a redirection target.
 # Every simple command, after dropping VAR=, shell keywords and wrappers (sudo -u x, timeout 5, nice -n 5…),
 # goes to cmd_seen(depth, kind, cls, n, V): V[1] is the command as typed, V[2..n] its arguments.
 #   kind top | sub ($(…) `…` <(…)) | sh (bash -c) | eval | ssh | su | watch | exec (find -exec) | pipe |
