@@ -254,5 +254,5 @@ One hook source per tool. A tool that finds the guards in two places runs them t
 ## Update and uninstall
 
 - Update: `claude plugin update infra-agent-harness@infra-agent-harness`, open a new session, then run `link-harness` again from your work repo.
-- Copilot CLI: `copilot plugin update infra-agent-harness` and `copilot plugin uninstall infra-agent-harness`.
+- Copilot CLI, update: `copilot plugin marketplace update infra-agent-harness`, then `copilot plugin update infra-agent-harness`. Uninstall: `copilot plugin uninstall infra-agent-harness`, then `copilot plugin marketplace remove infra-agent-harness`.
 - Uninstall: `claude plugin uninstall infra-agent-harness@infra-agent-harness`. Then remove by hand what `link-harness` added: the rules in `~/.claude/settings.json` (or restore a `settings.json.bak-<date>` copy), the links in `~/.local/bin`, `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md` and `~/.copilot/skills`, the `core.hooksPath` of your work repo (`git config --unset core.hooksPath`) and `~/.config/infra-agent-harness/`.
