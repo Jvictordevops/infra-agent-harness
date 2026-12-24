@@ -71,7 +71,7 @@ function cmd_seen(d, k, cls, n, V,   j, w) {
   print "S"
 }
 # Only '<' reads. Output targets (> >> &>) and descriptor copies are not arguments.
-function cmd_redir(d, kind, target, lit) { if (kind == "in") pieces(lit, -1, 1) }
+function cmd_redir(d, kind, target, islit) { if (kind == "in") pieces(islit, -1, 1) }
 # Where the output of each simple command goes (the parser reports it with CMDP_ROUTE=1): N<TAB>node<TAB>par<TAB>kept<TAB>out
 function cmd_node(id, par, kept, out) { print "N\t" id "\t" par "\t" kept "\t" out }
 
