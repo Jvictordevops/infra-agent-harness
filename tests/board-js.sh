@@ -153,6 +153,13 @@ check('groups: an executor order without result is running, not waiting for othe
 check('groups: a result to review needs the owner, whoever else waits', grp(cw([ct('1.1', 'executor'), ct('1.2', 'bob')], [rc('2030-01-25', 'result', '1.1')])) === 'need');
 check('groups: only others -> waiting for others; an own free task -> needs', grp(cw([ct('1.1', 'bob')])) === 'wait' && grp(cw([ct('1.1', 'bob'), ct('1.2', 'alice')])) === 'need');
 check('groups: the owner task after another does not make the project need the owner', grp(cw([ct('1.1', 'alice', { after: ['1.2'] }), ct('1.2', 'bob')])) === 'wait');
+const bw = ct('1.9', 'bob'), go = (who, more) => ct('1.1', who, Object.assign({ state: 'doing' }, more));
+check('groups: a free task in progress -> running, whoever else waits', grp(cw([go(null), bw])) === 'run' && grp(cw([go('alice', { after: [] }), ct('1.2', 'alice', { state: 'doing' }), bw])) === 'need' && grp(cw([go(null), ct('1.2', null), bw])) === 'run');
+check('groups: a task in progress that waits for another team does not count', grp(cw([go('bob')])) === 'wait' && grp(cw([go('bob'), bw])) === 'wait');
+check('groups: a task in progress after another open one or Blocked does not count', grp(cw([go(null, { after: ['1.2'] }), ct('1.2', null), bw])) === 'wait' && grp(cw([go(null, { section: 'Blocked' }), bw])) === 'wait');
+check('groups: a free open task not started does not count', grp(cw([ct('1.1', null), bw])) === 'wait');
+check('groups: an executor order in progress counts, the executor is not another team', grp(cw([go('executor'), bw], [rc('2030-01-30', 'brief', '1.1')])) === 'run');
+check('groups: something of the owner wins over a task in progress', grp(cw([go(null), ct('1.2', 'alice'), bw])) === 'need');
 const cmw = cw([ct('1.1', 'executor'), ct('1.2', 'alice'), ct('1.3', 'bob'), ct('1.4', 'executor')], [rc('2030-01-25', 'result', '1.1'), rc('2030-01-20', 'brief', '1.4')]);
 const cmc = cardOfW(cmw), cmh = B.viewHoy(cd([cmw]), today);
 check('counters: Te tocan, esperan and the lists use the same classes', cmc.mineN === 2 && cmc.waits === 1 && cmh.kpi.esperando.n === 1 && cmh.espFlat.length === 1 && cmh.espFlat[0].task.id === '1.3' && cmh.resultados.length === 1, [cmc.mineN, cmc.waits, cmh.kpi.esperando.n]);
@@ -342,7 +349,7 @@ check('news: records not seen, never a brief, none when nothing is known', B.new
 check('images: only base64 png, jpeg and svg', B.safeImg('data:image/png;base64,AAAA') === 'data:image/png;base64,AAAA' && B.safeImg('data:image/svg+xml;base64,PHN2Zy8+') !== null && B.safeImg('data:image/jpeg;base64,/9j/4A==') !== null && B.safeImg('data:text/html;base64,AAAA') === null && B.safeImg('javascript:alert(1)') === null && B.safeImg('data:image/png;base64,AA"AA') === null && B.safeImg('https://example.com/x.png') === null && B.safeImg(null) === null);
 check('documents: blocks of text, lists and code, html stays text', JSON.stringify(B.docBlocks('# T\n\nplain <b>x</b>\n- a\n- b\n1. one\n```\n<script>alert(1)</script>\n```\n> quote')) === JSON.stringify([{ k: 'h', t: 'T' }, { k: 'p', t: 'plain <b>x</b>' }, { k: 'li', t: 'a' }, { k: 'li', t: 'b' }, { k: 'oli', t: 'one' }, { k: 'pre', t: '<script>alert(1)</script>' }, { k: 'p', t: 'quote' }]));
 check('compact waiting list: one list, the longest wait first', hoy.espFlat.map(x => x.who).join() === hoy.esperando.flatMap(g => g.items).sort((a, b) => (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || (a.who < b.who ? -1 : a.who > b.who ? 1 : 0)).map(x => x.who).join() && hoy.espFlat.length === hoy.kpi.esperando.n);
-check('texts: groups, explanation and filters exist in both languages', ['x_g_need', 'x_g_wait', 'x_g_run', 'x_mine', 'x_news', 'x_next', 'x_why', 'x_steps', 'x_done_when', 'x_unexplained', 'x_brief', 'x_result', 'x_after', 'x_blocked', 'x_back_hoy', 'x_back_cart'].every(k => B.I18N.en[k] && B.I18N.es[k]) && B.I18N.es.x_why === 'Para qué' && B.I18N.es.x_done_when === 'Hecha cuando' && B.I18N.es.x_g_run === 'En marcha, sin nada pendiente de ti');
+check('texts: groups, explanation and filters exist in both languages', ['x_g_need', 'x_g_wait', 'x_g_run', 'x_mine', 'x_news', 'x_next', 'x_why', 'x_steps', 'x_done_when', 'x_unexplained', 'x_brief', 'x_result', 'x_after', 'x_blocked', 'x_back_hoy', 'x_back_cart'].every(k => B.I18N.en[k] && B.I18N.es[k]) && B.I18N.es.x_why === 'Para qué' && B.I18N.es.x_done_when === 'Hecha cuando' && B.I18N.en.x_g_run === 'Running' && B.I18N.es.x_g_run === 'En marcha');
 process.exit(fail);
 JS
 
@@ -518,7 +525,7 @@ const wmine = mkw('mine', [
 const wwait = mkw('wait', [t1('1.1', 'bob')]), wrun = mkw('run', [t1('1.1', null, { explain: { why: '', steps: [], done: '' } })], { diagram: { file: 'README.md', src: 'javascript:alert(1)' }, summary: { what: 'Runs.', where: '', next: null } });
 const nd = Object.assign({}, data, { delegation: false, check: [], commits: [], works: [wrun, wwait, wmine] });
 const hp = page(nd, '#hoy', {}, { 'board.seen': { [wmine.path]: ['RECORD/2030-01-01.old.done.md'] } });
-check('hoy: three groups in order, with their count', cls(hp.main, 'sit').map(n => n.children[0].textContent + '=' + n.children[1].textContent).join() === 'Need something from you=1,Waiting for others=1,Running, nothing pending from you=1', cls(hp.main, 'sit').map(n => n.textContent));
+check('hoy: three groups in order, with their count', cls(hp.main, 'sit').map(n => n.children[0].textContent + '=' + n.children[1].textContent).join() === 'Need something from you=1,Waiting for others=1,Running=1', cls(hp.main, 'sit').map(n => n.textContent));
 check('hoy: projects come folded', cls(hp.main, 'pcard').length === 3 && cls(hp.main, 'pcard').every(c => c.getAttribute('open') === null));
 const cm = cls(hp.main, 'pcard').find(c => c.textContent.includes('mine'));
 const sumOf = c => tag(c, 'summary')[0], metaOf = c => cls(c, 'pc-meta')[0] || new Node('none');
@@ -549,7 +556,7 @@ const fl = page(nd, '#w/' + encodeURIComponent(wmine.path), {}, {});
 check('ficha: back to Today and to the portfolio, summary, diagram and records folded at the end', cls(fl.main, 'backlink').map(a => a.getAttribute('href')).join() === '#hoy,#cartera' && fl.main.textContent.includes('It does X.') && cls(fl.main, 'diagbtn').length === 1 && cls(fl.main, 'recfold').length === 1 && cls(fl.main, 'recfold')[0].tagName === 'details' && fl.main.textContent.includes('5 of 9') , fl.main.textContent.slice(0, 200));
 check('ficha: tasks unfold there too', cls(fl.main, 'trow').length === 4 && cls(fl.main, 'tgl').length === 4);
 const es2 = page(Object.assign({}, nd, { language: 'es' }), '#hoy', {}, {});
-check('hoy: Spanish group names and labels', cls(es2.main, 'sit').map(n => n.children[0].textContent).join() === 'Necesitan algo de ti,Esperando a otros,En marcha, sin nada pendiente de ti' && es2.main.textContent.includes('Siguiente:'));
+check('hoy: Spanish group names and labels', cls(es2.main, 'sit').map(n => n.children[0].textContent).join() === 'Necesitan algo de ti,Esperando a otros,En marcha' && es2.main.textContent.includes('Siguiente:'));
 check('hoy: where we are only in the open card, with its date apart', cls(cm, 'pc-over')[0].textContent.includes('Where we are') && cls(cm, 'pc-over')[0].textContent.includes('Halfway.') && cls(cm, 'wdate').length === 1 && cls(cm, 'wdate')[0].textContent.length > 3);
 check('hoy: objectives of the open card with their counts and the done tasks folded, finished ones too', cls(cm, 'donefold').length === 2 && cls(cm, 'donefold')[0].textContent.includes('See what is done (1)') && cls(cm, 'donefold')[0].textContent.includes('Old done') && cm.textContent.includes('3 done, 4 open') && cm.textContent.includes('Finished'), cm.textContent.slice(-300));
 check('ficha: the finished objective is listed with what is done', cls(fl.main, 'objgroup').length === 2 && cls(fl.main, 'objgroup')[1].textContent.includes('2 done, 0 open') && cls(fl.main, 'objgroup')[1].textContent.includes('Finished') && cls(fl.main, 'objgroup')[1].textContent.includes('Finished two') && cls(cls(fl.main, 'objgroup')[1], 'trow').length === 0);
@@ -566,7 +573,7 @@ const clp = page(Object.assign({}, nd, { works: [wcl] }), '#hoy', {}, {});
 const clpa = openList(clp, 'avisos').textContent;
 check('page: alerts say what each one is', clpa.includes('Order with no answer for 12 days: 1.4') && clpa.includes('No answer') && clpa.includes('Result to review: 1.1'), clpa);
 const clq = page(Object.assign({}, nd, { works: [mkw('cls2', [t1('1.1', 'executor')], { records: [{ file: 'RECORD/2030-01-30.brief.done.md', date: '2030-01-30', slug: 'brief', state: 'done', title: 'B', task: '1.1' }] })] }), '#hoy', {}, {});
-check('page: an order given two days ago is not an alert', !openList(clq, 'avisos').textContent.includes('No answer') && cls(clq.main, 'sit').map(n => n.children[0].textContent).join() === 'Running, nothing pending from you');
+check('page: an order given two days ago is not an alert', !openList(clq, 'avisos').textContent.includes('No answer') && cls(clq.main, 'sit').map(n => n.children[0].textContent).join() === 'Running');
 const rrow = cls(clp.main, 'trow').filter(r => r.getAttribute('data-task') === '1.1')[0];
 check('page: a task with a result to review carries the chip, the one with the agent does not', rrow.textContent.includes('To review') && !cls(clp.main, 'trow').filter(r => r.getAttribute('data-task') === '1.4')[0].textContent.includes('To review'));
 check('page: Spanish texts of the new alerts', (() => { const e = openList(page(Object.assign({}, nd, { language: 'es', works: [wcl] }), '#hoy', {}, {}), 'avisos').textContent; return e.includes('Encargo sin respuesta desde hace 12 días: 1.4') && e.includes('Sin respuesta'); })());

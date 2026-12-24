@@ -441,7 +441,7 @@ var Board = (function () {
       see_all: 'see all ({n})', show_less: 'show fewer', more: 'See more', less: 'See less', no_desc: 'No description in the ROADMAP',
       needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
-      x_g_need: 'Need something from you', x_g_wait: 'Waiting for others', x_g_run: 'Running, nothing pending from you',
+      x_g_need: 'Need something from you', x_g_wait: 'Waiting for others', x_g_run: 'Running',
       x_mine: 'Yours: {n}|Yours: {n}', x_news: '{n} new record|{n} new records', x_next: 'Next', x_now: 'Now', x_tasks_of: '{d} of {t} tasks', x_plan_now: 'of the current plan', x_old: 'Date of this note',
       x_what: 'What it is', x_where: 'Where we are', x_why: 'Why', x_steps: 'Steps', x_done_when: 'Done when', x_unexplained: 'Not explained yet',
       x_brief: 'Brief', x_result: 'Latest result', x_after: 'After', x_after_t: 'Comes after {ids}', x_blocked: 'Blocked',
@@ -529,7 +529,7 @@ var Board = (function () {
       see_all: 'ver todas ({n})', show_less: 'ver menos', more: 'Ver más', less: 'Ver menos', no_desc: 'Sin descripción en la ROADMAP',
       needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
-      x_g_need: 'Necesitan algo de ti', x_g_wait: 'Esperando a otros', x_g_run: 'En marcha, sin nada pendiente de ti',
+      x_g_need: 'Necesitan algo de ti', x_g_wait: 'Esperando a otros', x_g_run: 'En marcha',
       x_mine: 'Te toca {n}|Te tocan {n}', x_news: '{n} novedad|{n} novedades', x_next: 'Siguiente', x_now: 'Ahora', x_tasks_of: '{d} de {t} tareas', x_plan_now: 'del plan vigente', x_old: 'Fecha de esta nota',
       x_what: 'Qué es', x_where: 'Dónde estamos', x_why: 'Para qué', x_steps: 'Pasos', x_done_when: 'Hecha cuando', x_unexplained: 'Sin explicar todavía',
       x_brief: 'Brief', x_result: 'Último resultado', x_after: 'Después', x_after_t: 'Va después de {ids}', x_blocked: 'Bloqueada',
@@ -954,12 +954,14 @@ var Board = (function () {
       }
       var dated = items.filter(function (x) { return x.date; }).sort(function (a, b) { return cmpStr(a.date, b.date) || cmpId(a.task.id, b.task.id); });
       var doing = items.filter(function (x) { return x.task.state === 'doing'; }).length;
+      // a task to go on with: in progress, not waiting for another team, not after an open one, not Blocked
+      var canGo = items.some(function (x) { return x.task.state === 'doing' && x.cls !== 'others' && !x.after.length && !x.blocked; });
       var near = dated.length ? dated[0] : null, soon = !!near && near.due.delta <= 7;
       out.push({
         work: w, path: w.path, name: workName(w), slot: ctxSlot(data, w.context), paused: w.status === 'paused',
         items: items, groups: groupItems(w, items, lang), allCount: items.length,
         doing: doing, done: done, total: total, pct: total ? Math.round(100 * done / total) : 0,
-        waits: waitN, mineN: mineN, group: mineN ? 'need' : waitN ? 'wait' : 'run',
+        waits: waitN, mineN: mineN, group: mineN ? 'need' : waitN && !canGo ? 'wait' : 'run',
         next: nextC, stages: stagesOf(w, all), objP: objProgress(w, all), doneTasks: doneTasks, planNow: !!(w.progress && w.progress.source === 'current'),
         what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
         nearest: near, nextDue: near ? near.due : null, dueSoon: soon, defaultOpen: doing > 0 || soon,
