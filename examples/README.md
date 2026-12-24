@@ -12,3 +12,5 @@ Read the example work in this order:
 6. [Decision](work-repo/work/acme/2026-12-18.staging-backup-not-finishing/RECORD/2026-12-19.decision-retention-in-job.done.md): the options and the one chosen.
 
 In a real work repository `evidence/` is never committed to git. It is here only because this is an example.
+
+`packs/acmectl/` is a made-up rule pack to copy into `packs/`; see [Add a pack](../docs/add-a-pack.md). It is not active here.
