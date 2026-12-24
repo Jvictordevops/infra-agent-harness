@@ -118,6 +118,7 @@ mkdir -p contexts work/global
 
 # 3. Configure the harness for this repo
 printf 'language=en\nmethod=light\n# modules=evidence,architect-executor\n' > .harness.conf
+printf 'evidence/\n.tmp/\n' > .gitignore
 
 # 4. Point git hooks at the harness
 git config core.hooksPath ~/infra-agent-harness/bin/hooks
@@ -156,6 +157,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 - [docs/method.md](docs/method.md): the light work method (default).
 - [docs/method-full.md](docs/method-full.md): the full method (strict numbering).
 - [docs/reference.md](docs/reference.md): every skill, hook, rule pack and command, written from the code.
+- [docs/adapt-to-your-company.md](docs/adapt-to-your-company.md): your accounts, clusters and rules, step by step, with a made-up company.
 - [docs/tools.md](docs/tools.md): reference: tool notes, read-only executors, hook registration, decision log.
 - [packs/README.md](packs/README.md): rule packs, credential files, commands that show secrets.
 - [modules/evidence/README.md](modules/evidence/README.md): evidence store, archives, secrets backends.

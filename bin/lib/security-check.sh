@@ -63,7 +63,7 @@ security_checks() {
 
   # 0. Profile and environment: always shown
   prof="$(profile_name)"; packs="$(profile_packs "$HARNESS" | paste -sd, -)"
-  _sec ok profile "profile: $prof · packs: ${packs:-none} · environment: not defined (7.4)"
+  _sec ok profile "profile: $prof · packs: ${packs:-none} · environment: not defined"
 
   # 1. Read-only mode
   if [ -f "$mode" ]; then _sec ok ro-mode "read-only mode is on (ro mode status)"
