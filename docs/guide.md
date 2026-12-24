@@ -2,7 +2,7 @@
 
 One path from nothing to an agent working read-only against your infrastructure. One step at a time: each step says what to run and what you should see. Reference detail is in [tools.md](tools.md) and [packs/README.md](../packs/README.md); what it covers at a glance is the table in the [README](../README.md#what-it-protects-and-what-it-doesnt) and the limits are in [threat-model.md](threat-model.md).
 
-About 30 minutes. You need Linux, macOS or WSL2, with `bash`, `git` and `jq`. `gitleaks` is needed for the commit hook of your work repo.
+About 30 minutes. You need Linux, macOS or WSL2, with `bash`, `git` and `jq`. `gitleaks` is needed for the commit hook of your work repo. On Linux and WSL2 you also need `gawk`.
 
 ## 1. Check the tools
 
@@ -14,6 +14,7 @@ You should see four `ok` lines. What to do with a `MISS`:
 
 - `jq`: `sudo apt-get install jq` or `brew install jq`. Without it the guards block every command (they fail closed), so install it first.
 - `gitleaks`: `brew install gitleaks`, or the binary from its [releases page](https://github.com/gitleaks/gitleaks/releases) copied to a folder of your PATH. Without it `doctor` shows one `FAIL` in step 5 and commits in your work repo are blocked.
+- `awk` (Linux and WSL2): `awk --version` must say `GNU Awk`. With `mawk`, the default on Debian and Ubuntu, the guards block every command: `sudo apt-get install gawk`.
 - `claude`: install Claude Code from its [documentation](https://docs.claude.com/en/docs/claude-code/overview).
  On Windows, `claude` lives on the Windows side and everything else inside WSL: run the `claude plugin` commands of step 2 in a Windows terminal and the rest in WSL.
 
@@ -61,7 +62,7 @@ Run it from the work repo. First look at what it would do; it writes nothing:
 cd ~/my-work && ~/.local/share/infra-agent-harness/current/bin/link-harness --dry-run
 ```
 
-You should see `would:` lines: link `GLOBAL.md` as `~/.claude/CLAUDE.md`, link `ro` and `security-profile` into `~/.local/bin`, set the git hooks of the repo, and merge the permission rules into `~/.claude/settings.json`. Then run it for real:
+You should see `would:` lines: link `GLOBAL.md` as `~/.claude/CLAUDE.md`, link `ro` and `security-profile` into `~/.local/bin`, set the git hooks of the repo, and merge the permission rules into `~/.claude/settings.json` (also links for Copilot CLI under `~/.copilot`). Then run it for real:
 
 ```bash
 cd ~/my-work && ~/.local/share/infra-agent-harness/current/bin/link-harness
@@ -85,7 +86,7 @@ The last line should be `=== 0 fail(s), N warning(s)` (one `FAIL` if you skipped
 
 ## 6. See a guard block
 
-In a Claude Code session opened in `~/my-work`, ask the agent to run `kubectl delete pod demo`. Nothing is deleted: the command never runs. You should see `Blocked destructive platform command`. Then look at the log from a terminal:
+In a Claude Code session opened in `~/my-work`, ask the agent to run `kubectl delete pod demo`. Nothing is deleted: the command never runs. You should see `blocked destructive platform command`. Then look at the log from a terminal:
 
 ```bash
 jq -r '[.ts,.hook,.reason,.command]|@tsv' ~/.local/state/infra-agent-harness/hook-decisions.jsonl | tail -3
@@ -250,4 +251,4 @@ One hook source per tool. A tool that finds the guards in two places runs them t
 
 - Update: `claude plugin update infra-agent-harness@infra-agent-harness`, open a new session, then run `link-harness` again from your work repo.
 - Copilot CLI: `copilot plugin update infra-agent-harness` and `copilot plugin uninstall infra-agent-harness`.
-- Uninstall: `claude plugin uninstall infra-agent-harness@infra-agent-harness`. Then remove by hand what `link-harness` added: the rules in `~/.claude/settings.json` (or restore a `settings.json.bak-<date>` copy), the links in `~/.local/bin` and `~/.claude/CLAUDE.md`, the `core.hooksPath` of your work repo (`git config --unset core.hooksPath`) and `~/.config/infra-agent-harness/`.
+- Uninstall: `claude plugin uninstall infra-agent-harness@infra-agent-harness`. Then remove by hand what `link-harness` added: the rules in `~/.claude/settings.json` (or restore a `settings.json.bak-<date>` copy), the links in `~/.local/bin`, `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md` and `~/.copilot/skills`, the `core.hooksPath` of your work repo (`git config --unset core.hooksPath`) and `~/.config/infra-agent-harness/`.

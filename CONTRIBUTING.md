@@ -10,7 +10,7 @@ Thanks for looking. This is a small project with one maintainer: short pull requ
 
 ## Set up
 
-You need `bash`, `git`, `jq`, `shellcheck` and `gitleaks`, plus `zstd`, `openssl` and `python3` for the tests of the evidence module. On Ubuntu: `sudo apt-get install git jq shellcheck zstd openssl python3`; `gitleaks` comes from its [releases page](https://github.com/gitleaks/gitleaks/releases).
+You need `bash`, `git`, `jq`, `shellcheck`, `gitleaks` and, on Linux, `gawk` (with `mawk` the guards block everything), plus `zstd`, `openssl` and `python3` for the tests of the evidence module. On Ubuntu: `sudo apt-get install git jq gawk shellcheck zstd openssl python3`; `gitleaks` comes from its [releases page](https://github.com/gitleaks/gitleaks/releases).
 
 ```bash
 git clone https://github.com/Jvictordevops/infra-agent-harness && cd infra-agent-harness

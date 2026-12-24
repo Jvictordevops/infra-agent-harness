@@ -186,7 +186,7 @@ cpush            # copy something, then send it
 cpull            # on the other machine: paste it into your local clipboard
 cpush --remote   # through the secrets backend instead of the LAN server
 cpull --remote
-clip status      # server URL, health, backend status
+bin/clip status  # server URL, health, backend status
 ```
 
 - One slot. The server returns it **and empties it** on `cpull`; `--remote` pulls also blank the backend secret.
