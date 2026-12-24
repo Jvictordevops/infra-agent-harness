@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Fail when a relative link of a Markdown file points nowhere: a missing file, or a missing heading (#anchor).
+
+Usage: .github/scripts/check-links      every tracked .md file of the repository
+Looked at: [text](path), ![image](path), src="path" and href="path". Left out: links to other sites (no network
+here), code (blocks and `spans`), and targets with a placeholder of a template (<name>, {{NAME}}).
+"""
+import os
+import re
+import subprocess
+import sys
+
+LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)|\b(?:src|href)=\"([^\"]+)\"")
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def prose(path):
+    """(line number, text) of the lines outside code blocks and HTML comments, without the code spans."""
+    fence, out = "", []
+    with open(path, encoding="utf-8") as f:
+        text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), f.read(), flags=re.S)
+    for n, line in enumerate(text.split("\n"), 1):
+        m = FENCE.match(line)
+        if m and (not fence or m.group(1) == fence):
+            fence = "" if fence else m.group(1)
+        elif not fence:
+            out.append((n, line))
+    return out
+
+
+def anchors(path):
+    """The anchors GitHub gives to the headings of a file, plus the explicit ones."""
+    seen, out = {}, set()
+    for _, line in prose(path):
+        out.update(re.findall(r"<a (?:id|name)=\"([^\"]+)\"", line))
+        m = re.match(r"#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if m:
+            title = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", m.group(1))
+            slug = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+            n = seen.get(slug, 0)
+            seen[slug] = n + 1
+            out.add(slug if n == 0 else "%s-%d" % (slug, n))
+    return out
+
+
+os.chdir(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True).stdout.strip())
+bad, total = [], 0
+for doc in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.md"], check=True, capture_output=True, text=True).stdout.splitlines():
+    if not os.path.exists(doc):
+        continue
+    for n, line in prose(doc):
+        for m in LINK.finditer(re.sub(r"(`+).*?\1", lambda s: "x" * len(s.group(0)), line)):
+            target = m.group(1) or m.group(2)
+            if re.match(r"[a-z][a-z0-9+.-]*:", target) or re.search(r"[<{]", target):
+                continue
+            total += 1
+            path, _, anchor = target.partition("#")
+            full = os.path.normpath(os.path.join(os.path.dirname(doc), path)) if path else doc
+            if not os.path.exists(full):
+                bad.append("%s:%d: %s: no such file" % (doc, n, target))
+            elif anchor and full.endswith(".md") and anchor not in anchors(full):
+                bad.append("%s:%d: %s: no such heading" % (doc, n, target))
+if bad:
+    sys.exit("check-links: broken links\n  " + "\n  ".join(bad))
+print("check-links: %d relative links, all good" % total)
