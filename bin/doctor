@@ -96,7 +96,7 @@ pchosen="$(profile_packs "$HARNESS" | paste -sd, -)"
 ok "security profile: $(profile_name) · packs: ${pchosen:-none} ($pf$([ -f "$pf" ] || echo ', missing: defaults'))"
 case "$praw" in
   ''|permissive|standard|strict) ;;
-  isolated) warn "security profile 'isolated' is planned, not available yet; using standard: security-profile set <profile>" ;;
+  isolated) warn "security profile 'isolated' does not exist (a whole session in a fence: claude-fenced); using standard: security-profile set <profile>" ;;
   *) warn "security profile '$praw' is not valid; using standard: security-profile set permissive|standard|strict" ;;
 esac
 punknown="$(profile_unknown_packs "$HARNESS" | paste -sd, -)"

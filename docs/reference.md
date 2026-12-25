@@ -61,6 +61,7 @@ In `bin/`. The options are in the header of each file.
 | [`board`](../bin/board) | Read-only dashboard of the works repository: one static HTML page (default) or its JSON data (--json). |
 | [`board-auto`](../bin/board-auto) | Rebuild the dashboard in the background after the works repo changes. |
 | [`check-work`](../bin/check-work) | Validate work folders (work/&lt;context>/&lt;YYYY-MM-DD.slug>/) against the standard. |
+| [`claude-fenced`](../bin/claude-fenced) | Open Claude Code inside a fence (Anthropic's Sandbox Runtime, 'srt'), for a session that nobody watches: it writes only in the project, your home is hidden and only the listed domains answer. |
 | [`denylist-scan`](../bin/denylist-scan) | Fail if tracked files contain anything that identifies a real company or person. |
 | [`doctor`](../bin/doctor) | Check the setup of this machine for the harness. |
 | [`link-harness`](../bin/link-harness) | Install the harness for the agent tools of this machine. |

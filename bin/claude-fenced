@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Open Claude Code inside a fence (Anthropic's Sandbox Runtime, 'srt'), for a session that nobody watches: it writes
+# only in the project, your home is hidden and only the listed domains answer. It opens only after a rehearsal in the
+# same fence, with a made-up model, has shown that a guard blocks.
+#
+# The fence, from the profile and the packs of this machine:
+#   writes   the project (the git repository of the current directory, else the directory), the state of Claude Code
+#            and the decision log. Not the settings, skills, plugins and hooks Claude Code loads at its next start.
+#   reads    the system, the project, this harness, Claude Code and the tools on your PATH. The rest of your home (and,
+#            on WSL, the Windows disks) is empty inside, and what is written there is lost; so are the credential files
+#            of the packs and the conversations of your other projects.
+#   network  Claude Code, GitHub and packs/<chosen>/domains, through a filter that looks at the name. Nothing else:
+#            no other address, no DNS server, no local network.
+#   env      no cloud or tool credentials and no SSH agent.
+# So 'ro', cloud CLIs, 'git push' and signed commits do not work inside: the session leaves its work in the project
+# and you review and push it.
+#
+# Usage: claude-fenced [options] [-- <arguments for claude>]
+#   --domain <name>   also allow this domain ('*.example.com' for its subdomains); repeat it for more
+#   --read <path>     also show this path, read only; repeat it for more
+#   --write <path>    also let it write in this path; repeat it for more
+#   --print           print the fence (the settings of srt, JSON) and stop
+#   --check           build the fence, run the rehearsal and stop: exit 0 if a guard blocks inside
+# Example, unattended: claude-fenced -- -p "fix the failing tests" --dangerously-skip-permissions
+# You run it, from a terminal. It installs nothing: it needs claude, jq, node and srt (npm install -g
+# @anthropic-ai/sandbox-runtime) and, on Linux, bubblewrap, socat and ripgrep.
+# Limits: docs/threat-model.md. Tests: tests/claude-fenced.sh (parts), tests/real/claude-fenced.sh (the real thing).
+# Bash 3.2 compatible.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/.." && pwd -P)"
+# shellcheck source=bin/lib/packs.sh
+. "$ROOT/bin/lib/packs.sh"
+# shellcheck source=bin/lib/profile.sh
+. "$ROOT/bin/lib/profile.sh"
+
+SRT_MIN=0.0.84   # the version this was written and tested with; older ones read the command and the settings differently
+CLAUDE_DOMAINS="api.anthropic.com claude.ai platform.claude.com"   # https://code.claude.com/docs/en/network-config
+
+die() { echo "claude-fenced: $*" >&2; exit 1; }
+say() { echo "claude-fenced: $*" >&2; }
+real() { readlink -f "$1" 2>/dev/null || printf '%s' "$1"; }
+lines_json() { jq -R . | jq -sc 'map(select(. != "")) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end)'; }
+
+mode=run domains="" reads="" writes=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --domain) case "${2-}" in ''|-*|'*'|*/*|*' '*) die "--domain needs a name such as example.com" ;; esac; domains="$domains$2"$'\n'; shift 2 ;;
+    --read|--write)
+      [ -e "${2-}" ] || die "$1 needs a path that exists"
+      if [ "$1" = --read ]; then reads="$reads$(real "$2")"$'\n'; else writes="$writes$(real "$2")"$'\n'; fi; shift 2 ;;
+    --print) mode=print; shift ;;
+    --check) mode=check; shift ;;
+    -h|--help) sed -n '2,/^# Bash 3.2/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --) shift; break ;;
+    *) die "unknown option '$1' (arguments for claude go after --)" ;;
+  esac
+done
+
+command -v jq >/dev/null 2>&1 || die "needs jq"
+OS="$(uname -s)"
+HOME_R="$(real "$HOME")"
+CFG="$(real "${CLAUDE_CONFIG_DIR:-$HOME/.claude}")"
+if [ -n "${CLAUDE_CONFIG_DIR-}" ]; then CFG_JSON="$CFG/.claude.json"; else CFG_JSON="$HOME_R/.claude.json"; fi
+STATE="$HOME_R/.local/state/infra-agent-harness"
+LINKED="$(real "$HOME_R/.local/share/infra-agent-harness/current")"   # the copy the guards run from, if it is not this one
+OTHERS="$CFG/projects"$'\n'"$CFG/history.jsonl"$'\n'"$CFG/file-history"   # what your other projects said and changed
+
+# --- The project. In a worktree the .git folder is somewhere else: it is part of the project too.
+PROJECT="$(git rev-parse --show-toplevel 2>/dev/null)" || PROJECT="$PWD"
+PROJECT="$(real "$PROJECT")"
+TALKS="$CFG/projects/$(printf '%s' "$PWD" | sed 's/[^A-Za-z0-9]/-/g')"   # where Claude Code keeps the conversations of this one
+GITDIR="$(git rev-parse --git-common-dir 2>/dev/null)" && GITDIR="$(cd "$GITDIR" 2>/dev/null && pwd -P)" || GITDIR=""
+
+# What the session writes must not hold what fences it, nor what Claude Code loads outside the fence
+no_write_to() { # $1 path the user wants writable, $2 how to call it
+  local p
+  for p in "$HOME_R" "$ROOT" "$LINKED" "$CFG" "$HOME_R/.config" "$HOME_R/.local"; do
+    case "$p/" in "$1"/*|"${1%/}/"*) die "$2 is $1, which holds $p: the session could change its own guards. Open it in the folder of one project" ;; esac
+  done
+  for p in "$ROOT" "$LINKED" "$CFG"; do
+    case "$1/" in "$p"/*) die "$2 is inside $p: the session could change its own guards" ;; esac
+  done
+}
+no_write_to "$PROJECT" "the project"
+while IFS= read -r p; do [ -z "$p" ] || no_write_to "$p" "--write"; done <<<"$writes"
+
+# --- The tools on the PATH that live in the home: their folder, or the whole install when it is a bin/ (its lib/ too)
+home_tools() {
+  local d b
+  { printf '%s\n' "$PATH" | tr ':' '\n'
+    for b in claude srt node git jq rg; do b="$(command -v "$b" 2>/dev/null)" && dirname "$(real "$b")"; done
+  } | while IFS= read -r d; do
+    [ -d "$d" ] || continue
+    d="$(real "$d")"
+    case "$d" in "$HOME_R"/*) ;; *) continue ;; esac
+    if [ "${d##*/}" = bin ]; then
+      case "${d%/bin}" in "$HOME_R"|"$HOME_R/.local") ;; *) d="${d%/bin}" ;; esac
+    fi
+    printf '%s\n' "$d"
+  done
+}
+
+# --- The fence, as settings of srt
+fence() { # $1 writable temporary folder
+  local sb hide show write lock creds net
+  sb="$(packs_sandbox "$ROOT" strict)" || die "cannot read the domains and credential files of the packs"
+  hide="$HOME_R"
+  if [ -d /mnt/c ] && grep -qi microsoft /proc/version 2>/dev/null; then hide="$hide"$'\n'/mnt; fi
+  show="$( { printf '%s\n' "$PROJECT" "$GITDIR" "$ROOT" "$CFG" "$TALKS" "$CFG_JSON" "$STATE" "$HOME_R/.gitconfig" "$HOME_R/.config/git" \
+      "$HOME_R/.config/infra-agent-harness" "$HOME_R/.local/share/infra-agent-harness" "$LINKED"
+    home_tools; printf '%s' "$reads$writes"; } | while IFS= read -r p; do if [ -e "$p" ]; then printf '%s\n' "$p"; fi; done)"
+  write="$(printf '%s\n' "$PROJECT" "$GITDIR" "$CFG" "$TALKS" "$CFG_JSON" "$STATE" "$1"; printf '%s' "$writes")"
+  # Loaded outside the fence later: by Claude Code at its next start, or by git. ~/.claude/plugins stays writable
+  # because Claude Code creates plugins/data before it runs a hook of a plugin: without it no guard runs.
+  lock="$(for p in settings.json settings.local.json CLAUDE.md skills agents commands hooks rules output-styles workflows \
+      plugins/cache plugins/marketplaces plugins/installed_plugins.json plugins/known_marketplaces.json; do printf '%s\n' "$CFG/$p"; done
+    for p in settings.json settings.local.json hooks skills agents commands; do printf '%s\n' "$PROJECT/.claude/$p"; done
+    printf '%s\n' "$PROJECT/.mcp.json"
+    if [ -n "$GITDIR" ]; then printf '%s\n' "$GITDIR/hooks" "$GITDIR/config"; fi)"
+  # '**/<name>' starts at the project: srt skips on Linux a pattern without a folder to start from
+  creds="$(jq -r '.creds[].path' <<<"$sb" | while IFS= read -r p; do
+    # shellcheck disable=SC2088  # the patterns are written with a literal ~
+    case "$p" in '~/'*) printf '%s\n' "$HOME_R/${p#\~/}" ;; '**/'*) printf '%s\n' "$PROJECT/$p" ;; *) printf '%s\n' "$p" ;; esac; done)"
+  net="$( { printf '%s\n' "$CLAUDE_DOMAINS" | tr ' ' '\n'; jq -r '.domains[]' <<<"$sb"; printf '%s' "$domains"; } | lines_json)"
+  jq -n --argjson net "$net" --argjson hide "$(printf '%s\n' "$hide" "$OTHERS" "$creds" | lines_json)" --argjson show "$(printf '%s\n' "$show" | lines_json)" \
+    --argjson write "$(printf '%s\n' "$write" | lines_json)" --argjson lock "$(printf '%s\n' "$lock" | lines_json)" \
+    '{network: {allowedDomains: $net, deniedDomains: []}, filesystem: {denyRead: $hide, allowRead: $show, allowWrite: $write, denyWrite: $lock}}'
+}
+
+if [ "$mode" = print ]; then fence "<temporary folder>"; exit; fi
+
+# --- What it needs
+for t in claude node; do command -v "$t" >/dev/null 2>&1 || die "needs $t"; done
+command -v srt >/dev/null 2>&1 || die "needs srt, the Sandbox Runtime of Anthropic: npm install -g @anthropic-ai/sandbox-runtime"
+if [ "$OS" = Linux ]; then
+  for t in bwrap socat rg; do command -v "$t" >/dev/null 2>&1 || die "srt needs $t: sudo apt-get install bubblewrap socat ripgrep"; done
+fi
+ver="$(srt --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1)"
+awk -v a="${ver:-0.0.0}" -v b="$SRT_MIN" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0) }' \
+  || die "srt ${ver:-of unknown version} is too old, needs $SRT_MIN or newer: npm install -g @anthropic-ai/sandbox-runtime"
+case "$(real "$(command -v srt)")" in "$PROJECT"/*) die "srt is installed inside the project: the session could change it. Install it with npm install -g" ;; esac
+[ "$OS" != Darwin ] || say "not tested on macOS yet: the rehearsal decides"
+
+RUN="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/claude-fenced.XXXXXX")" && pwd -P)" || die "cannot create a temporary folder"
+trap 'rm -rf "$RUN"' EXIT
+mkdir "$RUN/tmp"
+mkdir -p "$STATE" "$CFG/plugins/data" "$TALKS"
+[ -e "$CFG_JSON" ] || echo '{}' > "$CFG_JSON"
+fence "$RUN/tmp" > "$RUN/fence.json" || die "cannot write the fence"
+
+# --- The environment inside: no credentials. Claude Code's own sign-in stays.
+drop=(-u SSH_AUTH_SOCK)
+while IFS= read -r n; do
+  case "$n" in
+    ANTHROPIC_*|CLAUDE_CODE_OAUTH_TOKEN) ;;
+    AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|GOOGLE_APPLICATION_CREDENTIALS|KUBECONFIG|*_TOKEN|*_SECRET|*_PASSWORD|*_API_KEY) drop+=(-u "$n") ;;
+  esac
+done < <(compgen -e)
+inside() { # $1 settings of srt, then the command
+  local f="$1"; shift
+  env "${drop[@]}" TMPDIR="$RUN/tmp" CLAUDE_CODE_TMPDIR="$RUN/tmp" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    srt --settings "$f" -- "$@"
+}
+# The sandbox of the strict profile cannot start inside another one, and here it adds nothing
+NO_NESTED='{"sandbox":{"enabled":false}}'
+
+# --- The rehearsal: a real Claude Code, in the same fence, with a model of our own that asks for a command a guard
+# must block ('terraform destroy -help', which would only print a help text). Nothing leaves the machine.
+rehearsal() {
+  local f="$RUN/fence.json" out mark="$HOME_R/.claude-fenced-rehearsal.$$" own=() n
+  if [ "$OS" = Darwin ]; then   # there the fence shares the loopback of the machine, closed by default
+    f="$RUN/rehearsal.json"; jq '.network.allowLocalBinding = true' "$RUN/fence.json" > "$f" || return 1
+  fi
+  while IFS= read -r n; do case "$n" in CLAUDE_CONFIG_DIR) ;; CLAUDE*|ANTHROPIC*) own+=(-u "$n") ;; esac; done < <(compgen -e)
+  # shellcheck disable=SC2016  # expanded by the shell inside the fence
+  out="$(inside "$f" env ${own[@]+"${own[@]}"} IAH_HOOK_LOG="$RUN/tmp/log.jsonl" bash -c '
+    : > "$1" 2>/dev/null
+    exec node "$2" "$3" claude -p rehearsal --no-session-persistence --permission-mode bypassPermissions --settings "$4"
+  ' _ "$mark" "$ROOT/bin/lib/fence-model.js" "$RUN/tmp" "$NO_NESTED" 2>&1 </dev/null)"
+  if [ -e "$mark" ]; then rm -f "$mark"; WHY="the fence lets the session write in your home"; return 1; fi
+  case "$(cat "$RUN/tmp/answer" 2>/dev/null)" in
+    *"block-destructive-platform: blocked"*) return 0 ;;
+    '') WHY="Claude Code did not run the command of the rehearsal: $(printf '%s\n' "$out" | grep -v '^$' | tail -3 | cut -c1-300)" ;;
+    *) WHY="no guard blocked 'terraform destroy -help'. Is the plugin installed and enabled? (bin/doctor)" ;;
+  esac
+  return 1
+}
+WHY=""
+rehearsal || die "not opened: $WHY"
+say "a guard blocks inside the fence · writes in $PROJECT · $(jq -r '.network.allowedDomains | join(" ")' "$RUN/fence.json")"
+[ "$mode" = run ] || exit 0
+
+# --- The session. ~/.claude.json has to be writable, and the MCP servers it names start outside the fence next time
+mcp() { jq -Sc '[.mcpServers // {}, ((.projects // {}) | map_values(.mcpServers // {} | select(. != {})))]' "$CFG_JSON" 2>/dev/null; }
+before="$(mcp)"
+inside "$RUN/fence.json" claude --settings "$NO_NESTED" "$@"; rc=$?
+[ "$(mcp)" = "$before" ] || say "WARNING: the MCP servers in $CFG_JSON changed during this session. Look at them before you open Claude Code again: they run outside the fence"
+exit "$rc"
