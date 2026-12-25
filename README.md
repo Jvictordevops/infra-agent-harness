@@ -160,6 +160,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 - [docs/adapt-to-your-company.md](docs/adapt-to-your-company.md): your accounts, clusters and rules, step by step, with a made-up company.
 - [docs/tools.md](docs/tools.md): reference: tool notes, read-only executors, hook registration, decision log.
 - [docs/add-a-pack.md](docs/add-a-pack.md): add the rules of another cloud or tool, from an example pack.
+- [examples/](examples/README.md): a complete made-up work and an example pack, to read or to copy.
 - [packs/README.md](packs/README.md): rule packs, credential files, commands that show secrets.
 - [modules/evidence/README.md](modules/evidence/README.md): evidence store, archives, secrets backends.
 - [modules/architect-executor/README.md](modules/architect-executor/README.md): architect and executor protocol, SSH.
