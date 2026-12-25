@@ -24,12 +24,12 @@ A piece that takes you a few steps is not worth a session of its own. A large ta
 4. **Run it in the background**, with the model always written down (a small one unless the piece needs more):
 
    ```bash
-   cd <project> && claude-fenced -- -p "$(cat <brief>)" --model sonnet --dangerously-skip-permissions > <temporary folder>/out.txt 2> <temporary folder>/err.txt
+   cd <project> && claude-fenced -- -p "$(cat <brief>)" --model sonnet --dangerously-skip-permissions < /dev/null > <temporary folder>/out.txt 2> <temporary folder>/err.txt
    ```
 
    Skipping the permission prompts is acceptable only because the fence is there. If the piece downloads packages, open that domain and no other: `--domain registry.npmjs.org`, `--domain pypi.org --domain files.pythonhosted.org`.
 
-**If it does not open** (`claude-fenced: …` in `err.txt`), tell the user the reason and stop there. Never run the piece unattended without the fence, never install what is missing yourself, and never open more with `--read` or `--write` to make it work: those are for the user to decide.
+**If it does not open** (`claude-fenced: not opened`, `needs …` in `err.txt`), or `out.txt` says `Not logged in` (the user signs in once, running `claude` in a terminal), tell the user the reason and stop there. Never run the piece unattended without the fence, never install what is missing yourself, and never open more with `--read` or `--write` to make it work: those are for the user to decide.
 
 ## Review, before you hand it over
 
