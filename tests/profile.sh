@@ -62,8 +62,16 @@ eq "set keeps packs" "$(chosen)" "aws kubernetes"
 eq "set keeps packs: profile" "$(profile_name)" standard
 "$SP" set permissive --packs=none >/dev/null 2>&1 || ko "set --packs=none fails"
 eq "set --packs=none" "$(chosen)" ""
+# the AWS profiles claude-fenced may open: empty unless the user writes them, and kept by the other changes
+eq "no fence_aws" "$(profile_raw fence_aws)" ""
+"$SP" set standard --packs aws --fence-aws "dev, pre" >/dev/null 2>&1 || ko "set --fence-aws fails"
+eq "set --fence-aws" "$(profile_raw fence_aws)" "dev,pre"
+"$SP" set strict --packs=all >/dev/null 2>&1; eq "set keeps fence_aws" "$(profile_raw fence_aws)" "dev,pre"
+out="$("$SP" show)"; case "$out" in *"claude-fenced --aws: dev,pre"*) ;; *) ko "show does not name the AWS profiles: $out" ;; esac
+"$SP" set permissive --packs none --fence-aws=none >/dev/null 2>&1 || ko "set --fence-aws=none fails"
+eq "set --fence-aws=none" "$(profile_raw fence_aws)" ""
 before="$(cat "$IAH_PROFILE_FILE")"
-for bad in "set isolated" "set bogus" "set strict --packs gcp" "set strict --packs ../aws" "set" "set strict --packs" "nonsense"; do
+for bad in "set strict --fence-aws" "set strict --fence-aws a/*" "set strict --fence-aws dev#x" "set isolated" "set bogus" "set strict --packs gcp" "set strict --packs ../aws" "set" "set strict --packs" "nonsense"; do
   # shellcheck disable=SC2086  # split the case into words on purpose
   if "$SP" $bad >/dev/null 2>&1; then ko "security-profile $bad should fail"; fi
 done

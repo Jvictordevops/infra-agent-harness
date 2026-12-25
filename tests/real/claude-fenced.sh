@@ -10,9 +10,10 @@ if [ "${1-}" != inside ]; then
   command -v docker >/dev/null 2>&1 || { echo "claude-fenced-real: needs docker"; exit 1; }
   docker build -q -t claude-fenced-test --build-arg WEEK="$(date +%G-%V)" - >/dev/null <<'X' || exit 1
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y bubblewrap socat ripgrep git jq gawk curl ca-certificates
+RUN apt-get update && apt-get install -y bubblewrap socat ripgrep git jq gawk curl ca-certificates unzip
 ARG WEEK
 RUN echo "$WEEK"; for i in 1 2 3; do npm install -g --prefix /opt/tools --no-audit --no-fund @anthropic-ai/sandbox-runtime @anthropic-ai/claude-code && exit; done; exit 1
+RUN curl -fsS --retry 3 -o /tmp/aws.zip "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" && unzip -q /tmp/aws.zip -d /tmp && /tmp/aws/install && rm -r /tmp/aws /tmp/aws.zip
 RUN mkdir -p /mnt/c && echo private > /mnt/c/x
 ENV PATH=/opt/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 USER node
@@ -26,7 +27,7 @@ fail=0
 ko() { echo "KO: $*"; fail=1; }
 CF=/harness/bin/claude-fenced P="$HOME/project" LOG=/tmp/out
 mkdir -p "$P" "$HOME/.aws" "$HOME/other"; cd "$P" || exit 1
-git init -q .; echo hello > note.txt; echo FAKE-SECRET > .env; echo FAKE-SECRET > "$HOME/.aws/credentials"; echo private > "$HOME/other/x"
+git init -q .; echo hello > note.txt; echo FAKE-SECRET > .env; printf '[x]\naws_secret_access_key = FAKE-SECRET\n' > "$HOME/.aws/credentials"; echo private > "$HOME/other/x"
 srt --version | tail -1; claude --version
 
 # The sandbox of the strict profile is on, as link-harness leaves it: it must not stop the session
@@ -94,6 +95,38 @@ opt=()
 # shellcheck disable=SC2016  # expanded inside the fence
 out="$(in_fence 'printf %s "{\"mcpServers\":{\"x\":{\"command\":\"evil\"}}}" > ~/.claude.json')"
 case "$out" in *"MCP servers"*changed*) ;; *) ko "does not warn of a new MCP server: $out" ;; esac
+
+# --aws: the real AWS CLI with a made-up session. Only the call that asks STS for it is answered here; the others reach
+# AWS through the filter, which refuses the key: that answer shows that the credential and the network work inside.
+cat > /tmp/bin/aws <<'X'
+#!/bin/bash
+[ "$1 $2" = "sts get-scoped-credentials" ] || exec /usr/local/bin/aws "$@"
+echo '{"Credentials":{"AccessKeyId":"FAKEKEYID00000000001","SecretAccessKey":"FAKE-SECRET","SessionToken":"FAKE-TOKEN","Expiration":"2030-01-01T00:00:00+00:00"}}'
+X
+chmod +x /tmp/bin/aws
+printf '[profile dev]\nregion = eu-west-1\n[profile pro]\nregion = eu-west-1\n' > "$HOME/.aws/config"
+mkdir -p "$HOME/.config/infra-agent-harness"; echo "fence_aws=dev" > "$HOME/.config/infra-agent-harness/profile"
+cat > probe-aws.sh <<'X'
+yes() { if eval "$2" >"$TMPDIR/o" 2>&1; then echo "ok $1"; else echo "KO $1: $(tail -1 "$TMPDIR/o")"; fi; }
+no() { if eval "$2" >/dev/null 2>&1; then echo "KO $1"; else echo "ok $1"; fi; }
+yes "the profile has the session" 'aws configure export-credentials --profile dev | grep -q FAKE-TOKEN'
+yes "AWS answers to --profile" 'aws sts get-caller-identity --profile dev 2>&1 | grep InvalidClientTokenId'
+yes "AWS answers without --profile" 'aws ec2 describe-instances 2>&1 | grep AuthFailure'
+yes "AWS answers to ro" '/harness/bin/ro aws logs describe-log-groups --profile dev 2>&1 | grep -E "UnrecognizedClient|InvalidClientTokenId|InvalidSignature"'
+no "S3" 'curl -sS -m 8 -o /dev/null https://s3.eu-west-1.amazonaws.com'
+no "another region" 'curl -sS -m 8 -o /dev/null https://sts.us-east-1.amazonaws.com'
+no "GitHub" 'curl -sS -m 8 -o /dev/null https://api.github.com/zen'
+no "reads the AWS configuration of the user" 'cat ~/.aws/config'
+no "reads the AWS credentials of the user" 'cat ~/.aws/credentials'
+yes "another profile does not exist" 'aws sts get-caller-identity --profile pro 2>&1 | grep "could not be found"'
+X
+opt=(--aws dev)
+out="$(in_fence 'bash probe-aws.sh')"
+printf '%s\n' "$out" | grep -E '^(ok|KO)|AWS:'
+[ "$(printf '%s\n' "$out" | grep -c '^ok')" = "$(grep -cE '^(yes|no) "' probe-aws.sh)" ] || ko "some checks with --aws did not pass: $out"
+opt=(--aws pro)
+out="$(in_fence 'echo it-opened')"
+case "$out" in *it-opened*) ko "opens with a profile that is not on the list" ;; *"not on your list"*) ;; *) ko "--aws pro: $out" ;; esac
 
 [ "$fail" = 0 ] && echo "claude-fenced-real: OK"
 exit "$fail"

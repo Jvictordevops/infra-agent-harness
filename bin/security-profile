@@ -2,9 +2,11 @@
 # security-profile — show or set the security profile of this machine and the packs it uses.
 # Usage:
 #   security-profile [show]                           the profile, the chosen packs and the file
-#   security-profile set <profile> [--packs <list>]   only the user, from a terminal (ro-guard blocks agents)
+#   security-profile set <profile> [--packs <list>] [--fence-aws <names>]
+#                                                     only the user, from a terminal (ro-guard blocks agents)
 #     <profile>  permissive | standard | strict       (a whole session in a fence: claude-fenced)
 #     <list>     all | none | comma list of installed packs (aws,kubernetes); kept as it is when omitted
+#     <names>    none | comma list of the AWS profiles that claude-fenced --aws may open; kept when omitted
 # After 'set', run link-harness so ~/.claude/settings.json follows the profile.
 # Profiles and packs: docs/tools.md and packs/README.md. File: ~/.config/infra-agent-harness/profile.
 set -euo pipefail
@@ -15,7 +17,7 @@ HARNESS="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/
 # shellcheck source-path=SCRIPTDIR source=lib/profile.sh
 . "$HARNESS/bin/lib/profile.sh"
 
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { echo "security-profile: $*" >&2; exit 2; }
 list() { tr '\n' ',' | sed 's/,$//; s/,/, /g'; }
 
@@ -25,6 +27,7 @@ show() {
   chosen="$(profile_packs "$HARNESS" | list)"
   echo "profile: $(profile_name)"
   echo "packs:   ${chosen:-none} (installed: $(packs_names "$HARNESS" | list))"
+  raw="$(profile_raw fence_aws)"; [ -z "$raw" ] || echo "claude-fenced --aws: $raw"
   if [ -f "$f" ]; then echo "file:    $f"; else echo "file:    $f (missing: defaults)"; fi
   raw="$(profile_raw profile)"
   case "$raw" in ''|permissive|standard|strict) ;; *) echo "warning: profile '$raw' is not valid; using standard" >&2 ;; esac
@@ -33,7 +36,7 @@ show() {
 }
 
 set_profile() {
-  local p="${1-}" packs n f tmp before
+  local p="${1-}" packs fence n f tmp before
   [ -n "$p" ] || usage
   shift
   case "$p" in
@@ -48,14 +51,18 @@ set_profile() {
       command -v "$n" >/dev/null 2>&1 || die "strict needs '$n' for the sandbox (Claude Code would not start without it): sudo apt-get install bubblewrap socat"
     done
   fi
-  packs="$(profile_raw packs)"
+  packs="$(profile_raw packs)" fence="$(profile_raw fence_aws)"
   while [ $# -gt 0 ]; do
     case "$1" in
       --packs) [ $# -ge 2 ] || usage; packs="$(printf '%s' "$2" | tr -d ' \t')"; shift 2 ;;
       --packs=*) packs="$(printf '%s' "${1#--packs=}" | tr -d ' \t')"; shift ;;
+      --fence-aws) [ $# -ge 2 ] || usage; fence="$(printf '%s' "$2" | tr -d ' \t')"; shift 2 ;;
+      --fence-aws=*) fence="$(printf '%s' "${1#--fence-aws=}" | tr -d ' \t')"; shift ;;
       *) usage ;;
     esac
   done
+  [ "$fence" != none ] || fence=""
+  [[ "$fence" =~ ^[A-Za-z0-9_.@+/,-]*$ ]] || die "--fence-aws takes names of AWS profiles separated by commas, or none"
   case "$packs" in
     ''|all|none) ;;
     *) for n in $(printf '%s' "$packs" | tr ',' ' '); do
@@ -71,6 +78,7 @@ set_profile() {
   { echo "# Security profile of this machine. Change it with 'security-profile set', then run link-harness."
     echo "profile=$p"
     [ -z "$packs" ] || echo "packs=$packs"
+    [ -z "$fence" ] || echo "fence_aws=$fence"
   } > "$tmp"
   chmod 644 "$tmp"
   mv -f "$tmp" "$f"

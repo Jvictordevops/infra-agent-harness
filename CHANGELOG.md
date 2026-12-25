@@ -10,6 +10,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 - `claude-fenced`: opens Claude Code inside the Sandbox Runtime of Anthropic, for a session nobody watches. It writes only in the project, the rest of your home is hidden and only the listed domains answer. It does not open if a guard does not block inside. You install the Sandbox Runtime; see `docs/tools.md`.
 - Skill `fenced-task`: Claude opens that fence for you. A piece that only writes or tests code in one project, needs no cloud and no answer half way goes inside; Claude reviews the result before giving it to you, and commits and pushes outside. If the fence does not open, it says so and stops.
+- `claude-fenced --aws <profile>`: the session in the fence can also read AWS, with a read-only session cut from yours that expires by itself. Ten services answer, in the region of the profile, and GitHub is closed. It only opens the profiles you list with `security-profile set <profile> --fence-aws <profiles>`; the list is empty by default and agents cannot change it. Not for Kubernetes. Needs an AWS CLI with `sts get-scoped-credentials` (2.43.5 has it).
 
 ### Changed
 

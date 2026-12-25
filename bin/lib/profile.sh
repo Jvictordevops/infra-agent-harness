@@ -2,6 +2,7 @@
 # Security profile of this machine: ~/.config/infra-agent-harness/profile (IAH_PROFILE_FILE overrides), lines "key=value":
 #   profile=permissive|standard|strict      default standard (a whole session in a fence is not a profile: bin/claude-fenced)
 #   packs=all|none|<comma list>             packs whose permissions are used; default all installed packs
+#   fence_aws=<comma list>                  AWS profiles claude-fenced --aws may open; default none
 # Parsed as data, never sourced. Only the user changes it (bin/security-profile set, from a terminal); ro-guard
 # blocks agents from touching it. Choosing packs only takes permissions away, never blocks (packs/README.md).
 #
