@@ -6,6 +6,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Changed
+
+- `doctor --security` no longer shows `environment: not defined`: corporate and personal environments are not planned any more. The proxy and certificate settings of a company laptop are in `docs/adapt-to-your-company.md`.
+
 ## [0.7.0] - 2026-12-24
 
 This release is about starting well: guides to adapt the harness to your company and to add your own tools, a finished example to read, and two guard faults fixed (`mawk` and the `grep` tool of Copilot CLI).

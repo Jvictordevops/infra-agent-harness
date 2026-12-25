@@ -32,9 +32,9 @@ export FAKE_RO_LOG="$TMP/ro.log" FAKE_K8S="$TMP/k8s"
 run() { OUT="$(cd "$TMP/repo" && IAH_REPO="$TMP/repo" bash "$ROOT/bin/doctor" --security "$@" 2>&1)"; RC=$?; }
 reset() { rm -f "$IAH_PROFILE_FILE" "$RO_MODE_FILE" "$FAKE_RO_LOG" "$FAKE_K8S" "$HOME/.claude/settings.json" "$HOME/.claude/settings.local.json" "$TMP/repo/.claude/"*; unset RO_PROFILES RO_CONTEXTS; }
 
-# --- 0. profile and environment are always shown
+# --- 0. the profile and its packs are always shown
 reset; run --no-network
-has "base" "profile: standard"; has "base" "environment: not defined"; has "base" "packs:"
+has "base" "profile: standard"; has "base" "packs:"; hasnt "base" "environment:"
 [ "$RC" = 0 ] || ko "base: exit $RC"
 echo "profile=strict" > "$IAH_PROFILE_FILE"; run --no-network; has "strict shown" "profile: strict"
 

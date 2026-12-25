@@ -61,9 +61,9 @@ security_checks() {
   local settings="${IAH_SECURITY_SETTINGS:-$HOME/.claude/settings.json}"
   local prof packs
 
-  # 0. Profile and environment: always shown
+  # 0. Profile and packs: always shown
   prof="$(profile_name)"; packs="$(profile_packs "$HARNESS" | paste -sd, -)"
-  _sec ok profile "profile: $prof · packs: ${packs:-none} · environment: not defined"
+  _sec ok profile "profile: $prof · packs: ${packs:-none}"
 
   # 1. Read-only mode
   if [ -f "$mode" ]; then _sec ok ro-mode "read-only mode is on (ro mode status)"
