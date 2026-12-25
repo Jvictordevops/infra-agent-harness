@@ -8,6 +8,23 @@ Everything here describes code that exists in this repo. Planned items are liste
 - Your **work repo** is a separate git repo with your instructions, contexts and works.
 - The harness never lives inside the work repo. The work repo points to it with one git setting and one config file.
 
+## The whole picture
+
+![Every command of the agent passes the guards, read-only mode and a read-only credential before it reaches AWS, Kubernetes or another machine; blocks are logged and git hooks check every commit](img/how-it-fits.svg)
+
+- **One plugin for Claude Code and Copilot CLI** brings the guards (`hooks/hooks.json`) and the skills. `bin/doctor` fails if one tool would run the guards twice.
+- **Guards** run before every command and fail closed: `ro-guard`, `block-destructive-platform`, `credential-guard`. Claude Code also gets the `deny` / `ask` rules and the `strict` sandbox.
+- **Read-only mode** sends cloud, cluster and SSH access through `bin/ro`, one allow-listed read at a time. Only you switch it on or off.
+- **A read-only credential** is the layer that holds whatever runs: a read-only role, or in AWS a session cut out of your own with `bin/aws-scoped` ([how it works](architecture.md#5-read-only-aws-session-aws-scoped)).
+- **After the fact:** every block goes to the decision log, and git hooks check what you commit to your work repo (your data, separate from the harness).
+
+### How a work is organized
+
+![A work is a folder with README, ROADMAP, RECORD, LESSONS and evidence; skills start, resume and close it, check-work and git hooks check it; the optional architect-executor module splits it between two sessions that talk through git](img/how-work-flows.svg)
+
+- **One folder per work**, driven by the skills `new-project`, `load-project` and `close-task`; `bin/check-work` and the git hooks check it. Every finding or decision is a new record, so another session (or another person) can resume the work cold.
+- **Optional module `architect-executor`:** one session plans and reviews, another does the work, and they talk only through git. Same machine or another, same tool or another; on one machine, one clone of the work repo per session. Turn it on with `modules=architect-executor` in `.harness.conf` ([module](../modules/architect-executor/README.md)).
+
 ## 1. Harness and work repo
 
 ```mermaid
@@ -297,7 +314,48 @@ For each setting the first of these wins:
 - **Reload.** Every 60 s while the tab is visible (and nobody is typing in a field) the page runs `location.reload()`; the route is in `location.hash` and the scroll position in `sessionStorage`, so the screen stays. (`<meta http-equiv=refresh>` does not work when the page is opened from a `\\wsl.localhost` share, JS does.) Reloading re-reads the file: run `bin/board` again to refresh the data; the header shows when it was generated. The refresh button copies the command that brings the commits made on another machine (`repo.pull`: `cd <repo> && git pull --ff-only`), because a static page cannot run it; with `board=auto` the pull rebuilds the page. If the branch has no upstream, `repo.pull` is null and the button just reloads.
 - **Logic and tests.** The JS keeps the view models as pure functions of `(data, today)` and a thin render layer; `tests/board-js.sh` runs the pure part under `node` when it is installed (a test-only tool; the page and `bin/board` never need it).
 
-## 11. What it does not protect against
+## 11. The fence (claude-fenced)
+
+For code work that nobody watches. The whole Claude Code process runs inside the Sandbox Runtime: its tools, the hooks and the MCP servers too.
+
+```mermaid
+sequenceDiagram
+  participant S as Session you talk to
+  participant F as claude-fenced
+  participant I as Claude Code inside
+  S->>F: a brief, by the rule of fenced-task
+  F->>I: rehearsal, with a made-up model
+  I-->>F: a guard blocked terraform destroy
+  Note over F: no block, no session
+  F->>I: the brief
+  I-->>S: changes in the project, no commit
+  S->>S: read the diff, run the tests
+  S->>S: commit and push, outside
+```
+
+- **Built from the same lists** as `strict`: the domains of the chosen packs and the credential files of every pack.
+- **Inside:** the project can be written; the rest of your home looks empty; no cloud credentials, no SSH agent, and only the listed domains answer.
+- **The rehearsal and the session share the environment**, and the options of `claude` that turn the guards off are refused. Without that, the rehearsal could pass and the session run without guards.
+- **Who opens it:** the skill `fenced-task`, or you from a terminal. How to use it: [tools.md](tools.md). What it does not stop: [threat-model.md](threat-model.md).
+
+## 12. What is in this repository
+
+- **Agent guards** (`hooks/`). With the plugin they are active as soon as it is installed (`hooks/hooks.json`); in a manual install `bin/link-harness` registers them in `~/.claude/settings.json`. Only the user changes the security profile (`bin/security-profile`); see `docs/tools.md`.
+  - `ro-guard`: in read-only mode, blocks `aws`, `kubectl`, `helm`, `terraform`, `ssh`... outside `bin/ro`.
+  - `block-destructive-platform`: blocks `terraform destroy`, `kubectl delete`, `aws ... delete-*`, `helm uninstall`...
+  - `credential-guard`: in every mode, blocks reading, copying or sending credential files (`cat ~/.aws/credentials`, `curl -T ~/.netrc`, the Read tool on `.env`); using them (`ssh -i`, `--kubeconfig`, `source .env`) passes. The same for commands that print a secret: `gh auth token` or `aws secretsmanager get-secret-value` on the screen is blocked, piped into `docker login --password-stdin` or kept in `TOKEN=$(…)` passes.
+  - `permissions.deny` / `permissions.ask` rules from `hooks/settings.base.json` and the packs (plugins cannot ship them, so `bin/link-harness` merges them into `~/.claude/settings.json` in both modes).
+- **Rule packs** (`packs/`): the platform rules of the guards and `bin/ro`, one folder per technology (<!-- generated:pack-names -->`aws`, `helm`, `kubernetes`, `terraform`<!-- /generated -->), as data plus a small `bin/ro` check. Format and how to add one: [packs/README.md](../packs/README.md).
+  - Every block is appended to `~/.local/state/infra-agent-harness/hook-decisions.jsonl`.
+- **Read-only executor** (`bin/ro`): one allow-listed command at a time, here or over SSH (`--host`).
+- **Git hooks** (`bin/hooks/`): `commit-msg` (optional: blocks AI attribution when the repo sets `ai_attribution=block`), `prepare-commit-msg` (adds the task trailer), `pre-commit` (gitleaks, then `bin/check-work --staged`), `post-merge` and `post-rewrite` (re-run `link-harness`), and `post-commit`; with `board=auto` in `.harness.conf`, `post-commit`, `post-merge` and `post-rewrite` also rebuild the dashboard in the background (`bin/board-auto`).
+- **Method** (`docs/method.md`, `docs/method-full.md`): `bin/new-work`, `bin/check-work`, `templates/`, English and Spanish vocabulary in `locale/`.
+- **Skills** (`skills/`): <!-- generated:skill-names -->`close-task`, `digest`, `fenced-task`, `init-context`, `load-project`, `new-project`, `parallel-audit`, `parallel-review`, `release-docs`, `role`, `troubleshoot`<!-- /generated -->. What each one is for: [docs/reference.md](reference.md).
+- **Modules** (`modules/`): `evidence` (shared evidence store, encrypted archives), `architect-executor` (two roles in two sessions: architect plans and reviews, executor does the work; same or different machine).
+- **Board** (`bin/board`): a static HTML dashboard of the works repo, in one file, with no server or network (section 10). `docs/img/make-board-sample.sh` builds the made-up repository of the picture in the README.
+- **Tools**: `bin/doctor` (checks a machine, read-only), `bin/denylist-scan` (used by this repo's own contributor hook and CI; `--history` checks every commit, `--quiet` never prints the matching text).
+
+## 13. What it does not protect against
 
 - **Mistakes, not adversaries.** The hooks catch common slips. A script written on the fly (a `.sh` the agent creates and runs) is not inspected, and neither are all possible ways to spell a command.
 - **Credential files: commands, not processes.** `credential-guard` reads the command line. A reader missing from its list, a script that opens the file itself or a path built in a variable gets through; the `Read(…)` rules only cover the commands Claude Code recognises. The sandbox of the `strict` profile is the barrier for those. Commands that print a secret are followed through pipes and `$(…)`, but a secret already in a variable or in the environment (`echo $TOKEN`, `env`) is not seen.

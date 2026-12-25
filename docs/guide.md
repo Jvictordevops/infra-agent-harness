@@ -1,6 +1,6 @@
 # Guide: install and first day
 
-One path from nothing to an agent working read-only against your infrastructure. One step at a time: each step says what to run and what you should see. Reference detail is in [tools.md](tools.md) and [packs/README.md](../packs/README.md); what it covers at a glance is the table in the [README](../README.md#what-it-protects-and-what-it-doesnt) and the limits are in [threat-model.md](threat-model.md).
+One path from nothing to an agent working read-only against your infrastructure. One step at a time: each step says what to run and what you should see. Reference detail is in [tools.md](tools.md) and [packs/README.md](../packs/README.md); what each layer stops, and what it does not, is in [threat-model.md](threat-model.md).
 
 About 30 minutes. You need Linux, macOS or WSL2, with `bash`, `git` and `jq`. `gitleaks` is needed for the commit hook of your work repo.
 
@@ -35,7 +35,7 @@ ls ~/.local/share/infra-agent-harness/current/bin
 
 You should see `check-work`, `doctor`, `link-harness`, `new-work`, `ro`, `security-profile` and a few more. From this moment the three guards are active in every session.
 
-If you use Copilot CLI only, see [Copilot CLI](#copilot-cli) below. If you prefer a clone, follow "Manual install" in the [README](../README.md#manual-install) and replace `~/.local/share/infra-agent-harness/current` with your clone in the steps below.
+If you use Copilot CLI only, see [Copilot CLI](#copilot-cli) below. If you prefer a clone, follow [Manual install](#manual-install) and replace `~/.local/share/infra-agent-harness/current` with your clone in the steps below.
 
 ## 3. Create your work repo
 
@@ -253,6 +253,66 @@ One hook source per tool. A tool that finds the guards in two places runs them t
 - Claude Code and Copilot on the same machine is fine: the Claude Code plugin or manual install plus the Copilot plugin run the guards once in each tool.
 
 `bin/doctor` checks this offline and prints one line with the places it found. It is a `FAIL` when one tool has two sources; a file it cannot read is reported as unknown and never a `FAIL`.
+
+## How the plugin behaves
+
+The guards work with `gawk`, with `mawk` (the default `awk` of Debian and Ubuntu) and with the `awk` of macOS. With one they cannot use they block every command, and `bin/doctor` says so.
+
+- The plugin provides the skills and puts `bin/` (`check-work`, `new-work`, `ro`, `link-harness`...) on the PATH of the agent's Bash tool. A `SessionStart` hook keeps `~/.local/share/infra-agent-harness/current` pointing at the installed version.
+- Needs `jq` (and `git`; `gitleaks` for the commit hook). The guards read every command with `jq`: without it they block every call and say why, they never let it through.
+- The guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) are active as soon as the plugin is installed: its `hooks/hooks.json` registers them as PreToolUse hooks (Bash; `credential-guard` also on Read and Grep). The security profile defaults to `standard` (`bin/security-profile`).
+- Start one Claude Code session after installing: its `SessionStart` hook creates the stable link. Then, once, from your work repo (see the manual steps 2 and 3 below to create it), run `link-harness` from a terminal: it merges the `permissions.deny` / `permissions.ask` rules (plugins cannot ship them; it adds no hooks and removes the guard entries a previous plugin-mode run put in `~/.claude/settings.json`, backing the file up first), links `GLOBAL.md`, sets the repo's git hooks and handles Copilot. Plugin commands are only on the agent's PATH, so from a terminal use the plugin directory, for example `~/.local/share/infra-agent-harness/current/bin/link-harness` (the link exists after the first Claude Code session with the plugin). Copilot skill links always go through that stable link, never into the versioned plugin directory. If you skip `link-harness`, a second `SessionStart` hook (`hooks/install-check/install-check.sh`) says so in one line at the start of each session while any `deny` rule is missing from `~/.claude/settings.json`; with the rules in place it says nothing.
+- In plugin mode `link-harness` removes only the skill links in `~/.claude/skills` that point into this harness. Links that belong to another harness (for example a private work repo with its own skills) are kept, so a skill name may appear twice: prefixed (`infra-agent-harness:close-task`) and unprefixed. `link-harness --dry-run` prints what it would change and writes nothing; `bin/doctor` uses it and never writes.
+- On WSL the plugin mode does not copy skills into the Windows profile (it would overwrite skills of other harnesses): install the plugin from the Windows side with the same two `claude plugin` commands.
+- For development, add your clone instead: `claude plugin marketplace add <path to your clone>` (the plugin loads in place).
+
+## Manual install
+
+Needs `git`, `jq` and `gitleaks`. The commit hook blocks commits when `gitleaks` is missing.
+
+```bash
+# 1. Clone the harness (anywhere; the examples use ~/infra-agent-harness)
+git clone <this-repo-url> ~/infra-agent-harness
+
+# 2. Prepare your work repo (a separate git repo)
+mkdir -p ~/my-work && cd ~/my-work && git init
+cp ~/infra-agent-harness/templates/GLOBAL.md GLOBAL.md        # edit the TODO profile
+cp ~/infra-agent-harness/templates/root-pointer.md AGENTS.md
+cp ~/infra-agent-harness/templates/root-pointer.md CLAUDE.md
+mkdir -p contexts work/global
+
+# 3. Configure the harness for this repo
+printf 'language=en\nmethod=light\n# modules=evidence,architect-executor\n' > .harness.conf
+printf 'evidence/\n.tmp/\n' > .gitignore
+
+# 4. Point git hooks at the harness
+git config core.hooksPath ~/infra-agent-harness/bin/hooks
+
+# 5. From the work repo: install skills, this GLOBAL.md and the hooks into ~/.claude and ~/.copilot
+~/infra-agent-harness/bin/link-harness
+
+# 6. Check the machine (from the work repo, so it sees its settings)
+~/infra-agent-harness/bin/doctor
+```
+
+- Then start your first work from the agent: ask for a new project and the `new-project` skill runs `bin/new-work`.
+- `link-harness` is idempotent and never removes your own settings. It reads the work repo of the current directory (or `$IAH_REPO`). The `post-merge` and `post-rewrite` hooks re-run it after each pull of the work repo; after pulling the harness, run it yourself.
+- Prefer the plugin install above when you use Claude Code; the manual install is the fallback.
+
+## Configuration
+
+| Setting | Where | Values | Default |
+|---|---|---|---|
+| `language` | `.harness.conf` | `en`, `es` (a `locale/<lang>.sh` file) | `en` |
+| `method` | `.harness.conf` | `light`, `full` | `light` |
+| `modules` | `.harness.conf` | comma list: `evidence`, `architect-executor` | none |
+| `ai_attribution` | `.harness.conf` | `allow`, `block`: with `block` the `commit-msg` hook refuses commits with AI attribution (tool `Co-authored-by` trailers, "Generated with", model names, an agent as author) | `allow` |
+| `denylist` | `.harness.conf` | path, relative to the work repo, of your private denylist; `link-harness` links `~/.config/infra-agent-harness/denylist.txt` to it (read by `denylist-scan`) | none |
+| `owner` | `.harness.conf` | the name you use in ROADMAP waiting markers (`⇢ <who>`), one token (letters, digits, `-`, `_`); lets tools tell "waiting on me" from "waiting on others" | none |
+| `board` | `.harness.conf` | `auto`: the git hooks rebuild the dashboard in the background (`bin/board-auto`) | none |
+| `IAH_LANG`, `IAH_METHOD`, `IAH_MODULES`, `IAH_AI_ATTRIBUTION`, `IAH_DENYLIST`, `IAH_OWNER` | environment | same as above; they win over `.harness.conf` (`IAH_DENYLIST` is the path itself) | unset |
+| `IAH_REPO` | environment | path of the work repo | the git repo of the current directory |
+| `evidence.conf` | `~/.config/infra-agent-harness/` | per-machine keys of the evidence module | see its README |
 
 ## Update and uninstall
 

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 378" width="1200" height="378" role="img" aria-labelledby="t d">
+  <title id="t">Three ways to work</title>
+  <desc id="d">With you there, the guards are on. If your role can do anything, read-only mode. If nobody is watching, Claude Code runs inside a fence.</desc>
+  <defs>
+    <style>
+      :root { --bg:#ffffff; --card:#f8fafc; --line:#dfe5ec; --ink:#0f1b2d; --text:#334155; --muted:#5b6b80; --arrow:#8494a8;
+              --teal:#0d9488; --tealbg:#e6f7f4; --red:#dc2626; --redbg:#fdecec; --amber:#b45309; --amberbg:#fdf3e1; --violet:#6d4be0; --violetbg:#f0ecfd; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg:#0d1117; --card:#151b23; --line:#2d3643; --ink:#f0f3f6; --text:#c9d1d9; --muted:#97a3b2; --arrow:#6b788a;
+                --teal:#2dd4bf; --tealbg:#10302f; --red:#f87171; --redbg:#3a1a1d; --amber:#f0a54a; --amberbg:#35260f; --violet:#b49cfb; --violetbg:#251f3d; }
+      }
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; fill: var(--text); }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .arr { stroke: var(--arrow); stroke-width: 3; fill: none; } .ah { fill: var(--arrow); }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--arrow)"/></marker><marker id="ateal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--red)"/></marker><marker id="aamber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--amber)"/></marker><marker id="aviolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--violet)"/></marker>
+  </defs>
+  <rect width="1200" height="378" rx="18" style="fill:var(--bg)"/>
+  <rect x="24" y="24" width="368" height="330" rx="18" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+  <rect x="48" y="48" width="64" height="64" rx="16" style="fill:var(--tealbg)"/>
+  <path transform="translate(62 62) scale(1.5)" d="M12 2.500l8 3v6c0 5-3.300 8.500-8 10-4.700-1.500-8-5-8-10v-6z" style="fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="130" y="74" font-size="18" font-weight="700" text-anchor="start" style="fill:var(--teal)">You are there</text>
+  <text x="130" y="103" font-size="26" font-weight="750" text-anchor="start" style="fill:var(--ink)">Guards on</text>
+  <text x="48" y="156" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">The normal day. The agent works</text>
+  <text x="48" y="185" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">as usual and only the dangerous</text>
+  <text x="48" y="214" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">commands stop.</text>
+  <path d="M48 262H368" style="stroke:var(--line);stroke-width:1.5"/>
+  <rect x="48" y="284" width="320" height="46" rx="10" style="fill:var(--tealbg)"/>
+  <text x="208" y="313" font-size="19" font-weight="600" text-anchor="middle" style="fill:var(--ink)">on from the start</text>
+  <rect x="416" y="24" width="368" height="330" rx="18" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+  <rect x="440" y="48" width="64" height="64" rx="16" style="fill:var(--amberbg)"/>
+  <path transform="translate(454 62) scale(1.5)" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" style="fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="522" y="74" font-size="18" font-weight="700" text-anchor="start" style="fill:var(--amber)">Your role can do anything</text>
+  <text x="522" y="103" font-size="26" font-weight="750" text-anchor="start" style="fill:var(--ink)">Read-only mode</text>
+  <text x="440" y="156" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">Cloud and clusters only through</text>
+  <text x="440" y="185" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">ro: one read at a time, from a</text>
+  <text x="440" y="214" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">list. Only you switch it off.</text>
+  <path d="M440 262H760" style="stroke:var(--line);stroke-width:1.5"/>
+  <rect x="440" y="284" width="320" height="46" rx="10" style="fill:var(--amberbg)"/>
+  <text x="600" y="313" font-size="19" font-weight="600" text-anchor="middle" class="m" style="fill:var(--ink)">ro mode on</text>
+  <rect x="808" y="24" width="368" height="330" rx="18" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+  <rect x="832" y="48" width="64" height="64" rx="16" style="fill:var(--violetbg)"/>
+  <path transform="translate(846 62) scale(1.5)" d="M5 21V6l2.500-2.500L10 6v15M14 21V6l2.500-2.500L19 6v15M2.500 10.500h19M2.500 16h19" style="fill:none;stroke:var(--violet);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="914" y="74" font-size="18" font-weight="700" text-anchor="start" style="fill:var(--violet)">Nobody is watching</text>
+  <text x="914" y="103" font-size="26" font-weight="750" text-anchor="start" style="fill:var(--ink)">The fence</text>
+  <text x="832" y="156" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">Claude Code locked in one</text>
+  <text x="832" y="185" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">project: no cloud keys, no other</text>
+  <text x="832" y="214" font-size="20" font-weight="400" text-anchor="start" style="fill:var(--text)">files, only the sites on a list.</text>
+  <path d="M832 262H1152" style="stroke:var(--line);stroke-width:1.5"/>
+  <rect x="832" y="284" width="320" height="46" rx="10" style="fill:var(--violetbg)"/>
+  <text x="992" y="313" font-size="19" font-weight="600" text-anchor="middle" style="fill:var(--ink)">the agent opens it for you</text>
+</svg>

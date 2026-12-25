@@ -4,9 +4,21 @@ What each layer of the harness stops, what it does not, and what you should add 
 
 ## In one minute
 
-- The table in the [README](../README.md#what-it-protects-and-what-it-doesnt) says in one screen what each layer stops. This page is the detail behind it.
 - The harness stops **mistakes**, not an **adversary**: an agent set on going around it (because a page it read told it to, or because it "fixes" what blocks it) can do so.
 - The barrier that holds against both is **the credential you give the agent**. With a read-only role, nothing here has to be perfect.
+
+Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is what you must set up (usually nothing). Detail: [threat model](threat-model.md). In Copilot CLI the hook guards (`ro-guard`, `block-destructive-platform`, `credential-guard`) and the decision log work; the `strict` sandbox and the `deny` / `ask` permission rules (which the protected-files row also relies on) are Claude Code only.
+
+| Layer | Stops | Does not stop | You do |
+|---|---|---|---|
+| Read-only credential | Every cloud write, whatever runs | Reads of data the role can read; Kubernetes, if the AWS session is cut with `aws-scoped` (EKS sees the same role) | Give the agent a read-only role; in AWS with an admin role, cut one with `bin/aws-scoped` and keep `ro mode on`: with the mode off the agent can still use your source profile ([guide](guide.md#a-read-only-aws-session-for-the-agent)) |
+| `strict` profile (sandbox) | Writes outside the session folder, unlisted domains, credential files, also from a script | `ro`; a session opened in your home | Optional: `security-profile set strict` |
+| `claude-fenced` (the whole session in a fence) | The same, for every tool, hook and MCP server of the session | Uploads to an allowed domain; what it writes in the project | Optional, for unattended runs: install `srt`, open with `claude-fenced` |
+| Read-only mode (`ro`, `ro-guard`) | `aws s3 ls` typed outside `bin/ro` while the mode is on | A tool not on its list (`psql`); a script that calls the tool | With an admin role: `ro mode on`, once |
+| `block-destructive-platform` | `kubectl delete pod x`, `terraform destroy`, anywhere in the line | A destructive command not on the list; the same call from a script or SDK | Nothing |
+| `credential-guard` | `cat ~/.aws/credentials`, `curl -T ~/.netrc`, `gh auth token` on the screen | `cd ~/.aws && cat credentials`; a secret already in a variable (`echo $TOKEN`) | Nothing: using a credential (`ssh -i`) passes |
+| Protected files (`ro-guard`, `deny`) | The agent writing `~/.claude/settings.json`, the security profile or the installed plugin | A clone loaded for development; a person with access to your machine | Run `link-harness` once: plugins cannot ship the `deny` rules |
+| After the fact | Nothing: it records every block (`hook-decisions.jsonl`) and `gitleaks` stops a secret in a commit | What ran | `gitleaks` installed |
 
 ## What we protect
 
