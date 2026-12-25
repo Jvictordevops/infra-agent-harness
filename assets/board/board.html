@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Board</title>
 <style>
 :root {
+  color-scheme: light;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --page: #ffffff; --surface: #ffffff; --border: #e3e3e0; --ink: #25262b; --ink2: #63666e; --hair: #eeeeeb;
@@ -19,16 +20,16 @@
   --sz1: #256b5d; --sz2: #4b5a98; --sz3: #7d4f89;
   --k1: #f3f3f1; --k2: #fbf3e1; --k3: #e8f0fb; --k4: #e8f4ec; --d1: #9a9da5; --d2: #d9a02f; --d3: #4d80d8; --d4: #46a36c;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #17181c; --surface: #24262c; --border: #353841; --ink: #e9eaee; --ink2: #a0a4af; --hair: #31343c;
-    --accent: #8aaef5; --accent-h: #a9c4fa; --on-accent: #14151a;
-    --good: #62b987; --good-ink: #7fcf9f; --warn: #dcaa4b; --warn-ink: #14151a; --crit: #e0716a; --crit-ink: #ee918b;
-    --neutral-bg: rgba(255,255,255,.08); --row-hover: #2c2f37;
-    --c1: #7fa5ee; --c2: #e39470; --c3: #67bba9; --c4: #d9b054; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263; --cn: #8f939d;
-    --sz1: #6fc3b1; --sz2: #a0aeea; --sz3: #c79bd3;
-    --k1: #1e2025; --k2: #1e2025; --k3: #1e2025; --k4: #1e2025;
-  }
+/* dark only when the reader asks for it with the button of the header, whatever the browser prefers */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #17181c; --surface: #24262c; --border: #353841; --ink: #e9eaee; --ink2: #a0a4af; --hair: #31343c;
+  --accent: #8aaef5; --accent-h: #a9c4fa; --on-accent: #14151a;
+  --good: #62b987; --good-ink: #7fcf9f; --warn: #dcaa4b; --warn-ink: #14151a; --crit: #e0716a; --crit-ink: #ee918b;
+  --neutral-bg: rgba(255,255,255,.08); --row-hover: #2c2f37;
+  --c1: #7fa5ee; --c2: #e39470; --c3: #67bba9; --c4: #d9b054; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263; --cn: #8f939d;
+  --sz1: #6fc3b1; --sz2: #a0aeea; --sz3: #c79bd3;
+  --k1: #1e2025; --k2: #1e2025; --k3: #1e2025; --k4: #1e2025;
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 76px; }
@@ -61,7 +62,7 @@ svg.ic.fill { fill: currentColor; stroke: none; }
 .btn:hover { border-color: var(--accent); color: var(--accent); background: var(--surface); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover { background: var(--accent-h); border-color: var(--accent-h); color: var(--on-accent); }
-.btn.icon { width: 32px; padding: 0; }
+.btn.icon { width: 32px; padding: 0; } .btn.icon[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .btn.ok { border-color: var(--good); color: var(--good-ink); }
 .btn.sm { height: 28px; }
 .linkbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 500; padding: 0; cursor: pointer; }
@@ -475,7 +476,7 @@ var Board = (function () {
       pt_doctor: 'Doctor', pt_doctor_v: 'ok {o} · warnings {w} · failures {f}', pt_blocks: 'Blocks, last {n} days', pt_blocks_v: '{t} in total · {r} real work · {d} development',
       pt_blocks_x: '{f} with friction · {p} probable false positives', pt_noblocks: 'No decision log on that machine', pt_clean: 'No warnings or failures.', pt_issues: 'Warnings and failures',
       pt_guards: 'What the guards blocked',
-      updated: 'Updated', reload: 'Reload', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
+      updated: 'Updated', reload: 'Reload', theme_dark: 'Dark theme', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
       menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
       age_today: 'since today', age_one: 'for 1 day', age_n: 'for {n} days',
@@ -562,7 +563,7 @@ var Board = (function () {
       pt_doctor: 'Doctor', pt_doctor_v: 'ok {o} · avisos {w} · fallos {f}', pt_blocks: 'Bloqueos, últimos {n} días', pt_blocks_v: '{t} en total · {r} en trabajo real · {d} en desarrollo',
       pt_blocks_x: '{f} con fricción · {p} falsos positivos probables', pt_noblocks: 'Sin registro de decisiones en ese equipo', pt_clean: 'Sin avisos ni fallos.', pt_issues: 'Avisos y fallos',
       pt_guards: 'Lo que han bloqueado los guards',
-      updated: 'Actualizado', reload: 'Recargar', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
+      updated: 'Actualizado', reload: 'Recargar', theme_dark: 'Tema oscuro', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
       menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
       age_today: 'desde hoy', age_one: 'desde hace 1 día', age_n: 'desde hace {n} días',
@@ -2357,6 +2358,7 @@ var Board = (function () {
     if (drawNow) drawNow();
     else if (Q.trim()) location.hash = '#hoy';   // Ficha and Semana: the search happens on Hoy
   }
+  function setTheme(dark) { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }
   function renderHeader(r) {
     var s = T(lang), hd = document.getElementById('top');
     var had = document.activeElement === searchEl, a = had ? searchEl.selectionStart : 0, b = had ? searchEl.selectionEnd : 0;
@@ -2373,6 +2375,11 @@ var Board = (function () {
     var age = diff(String(g).slice(0, 10), today);
     if (age !== null && age >= 1) right.appendChild(chip('warn', 'alert', s.stale));
     right.appendChild(el('span', null, [meta.join(' · ')]));
+    var isDark = lstore('board.theme') === 'dark';
+    var themeBtn = el('button', { type: 'button', class: 'btn icon theme', title: s.theme_dark, 'aria-label': s.theme_dark, 'aria-pressed': isDark ? 'true' : 'false', onclick: function () {
+      isDark = !isDark; themeBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false'); setTheme(isDark); lstore('board.theme', isDark ? 'dark' : 'light');
+    } }, [svg('moon')]);
+    right.appendChild(themeBtn);
     // a static page cannot run git: the button copies the pull command; without one (no upstream) it just reloads
     var pull = data.repo.pull || null, tip = pull ? s.pull + ': ' + pull : s.reload;
     right.appendChild(el('button', { type: 'button', class: 'btn icon', title: tip, 'aria-label': tip, onclick: function () { if (pull) copyText(pull, null, s.pull_ok); else doReload(); } }, [svg('reload')]));
@@ -2418,6 +2425,7 @@ var Board = (function () {
     if (!data) { document.getElementById('main').textContent = T('en').data_error; return; }
     lang = I18N[data.language] ? data.language : 'en';
     document.documentElement.lang = lang;
+    setTheme(lstore('board.theme') === 'dark');
     today = data.today || String(data.generated_at || '').slice(0, 10);
     document.getElementById('foot').textContent = T(lang).title + ' · ' + (data.repo.name || '') + ' · ' + (data.generated_at || '');
     var dlg = document.getElementById('dlg'), dx = document.getElementById('dlgx');

@@ -10,6 +10,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 # The template's application script, and a fixture shaped like `bin/board --json`
 sed -n '/^<script id="board-app">$/,/^<\/script>$/p' "$ROOT/assets/board/board.html" | sed '1d;$d' > "$TMP/app.js"
+cp "$ROOT/assets/board/board.html" "$TMP/board.html"
 [ -s "$TMP/app.js" ] || { echo "board-js: FAIL: no application script in the template"; exit 1; }
 
 cat > "$TMP/fixture.json" <<'JSON'
@@ -401,14 +402,14 @@ function page(data, hash, store = {}, local) {
   ids['board-data'].textContent = JSON.stringify(data);
   const on = {}, copied = [];
   const document = { createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), createTextNode: text, getElementById: i => ids[i] || null,
-    addEventListener: (k, f) => { on[k] = f; }, documentElement: {}, body: new Node('body'), activeElement: null, visibilityState: 'visible' };
+    addEventListener: (k, f) => { on[k] = f; }, documentElement: new Node('html'), body: new Node('body'), activeElement: null, visibilityState: 'visible' };
   const win = { addEventListener() {}, scrollTo() {}, scrollY: 0 }, loc = { hash, pathname: '/', search: '', reloads: 0, reload() { this.reloads++; } };
   const session = { getItem: k => k in store ? JSON.stringify(store[k]) : null, setItem: (k, v) => { store[k] = JSON.parse(v); } };
   const lst = local === undefined ? { getItem: () => null, setItem() {} } : local && local.fail ? { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } } : { getItem: k => k in local ? JSON.stringify(local[k]) : null, setItem: (k, v) => { local[k] = JSON.parse(v); } };
   const navigator = { clipboard: { writeText: t => { copied.push(t); return Promise.resolve(); } } };
   new Function('document', 'window', 'location', 'navigator', 'sessionStorage', 'localStorage', 'setInterval', 'setTimeout', 'history',
     fs.readFileSync(dir + '/app.js', 'utf8'))(document, win, loc, navigator, session, lst, f => { ticks.push(f); return 0; }, () => 0, {});
-  return { main: ids.main, top: ids.top, win: ids.pwin, dlg: ids.pdlg, toast: ids.toast, loc, on, copied, ticks, body: document.body };
+  return { main: ids.main, top: ids.top, win: ids.pwin, dlg: ids.pdlg, toast: ids.toast, loc, on, copied, ticks, body: document.body, root: document.documentElement };
 }
 // the card of a project and its window: press the card and give back what the window shows
 const cardBtn = (pg, name) => cls(pg.main, 'kcard').find(c => c.textContent.includes(name)) || new Node('none');
@@ -644,6 +645,15 @@ const n2 = page(nd, '#hoy', nses, nloc);
 check('window: the reload opens it again', n2.dlg.open === true && cls(n2.win, 'prow').length === 4 && newsIn(n2.win) === '1 new record', newsIn(n2.win));
 shutWin(n2);
 check('news: closing the window drops them, and it does not come back on the next reload', n2.dlg.open === false && nses['board.win'] === null && !page(nd, '#hoy', nses, nloc).dlg.open && newsIn(openCard(n2, 'mine')) === '' && !!cls(n2.win, 'pc-meta')[0]);
+
+// ---- theme: light unless the reader presses the button, whatever the browser prefers
+const looks = {}, th = page(nd, '#hoy', {}, looks), themeBtn = pg => cls(pg.top, 'theme')[0] || new Node('none');
+check('theme: light by default, and the page does not ask the browser', th.root.getAttribute('data-theme') === 'light' && themeBtn(th).getAttribute('aria-pressed') === 'false' && !/prefers-color-scheme/.test(fs.readFileSync(dir + '/board.html', 'utf8')));
+if (themeBtn(th).onclick) themeBtn(th).onclick();
+check('theme: the button turns the dark one on, and it stays after the reload', th.root.getAttribute('data-theme') === 'dark' && page(nd, '#hoy', {}, looks).root.getAttribute('data-theme') === 'dark' && looks['board.theme'] === 'dark');
+if (themeBtn(th).onclick) themeBtn(th).onclick();
+check('theme: pressing it again goes back to light', th.root.getAttribute('data-theme') === 'light' && page(nd, '#hoy', {}, looks).root.getAttribute('data-theme') === 'light');
+check('theme: without storage it is light and the button works', (() => { const x = page(nd, '#hoy', {}, { fail: true }); if (themeBtn(x).onclick) themeBtn(x).onclick(); return x.root.getAttribute('data-theme') === 'dark'; })());
 
 // ---- columns: moving, keeping the place, closed works
 const DAY = '2030-02-01';

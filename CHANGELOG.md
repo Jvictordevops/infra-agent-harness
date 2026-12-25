@@ -16,7 +16,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 - The `isolated` profile is not planned any more: `claude-fenced` takes its place.
 - `doctor --security` no longer shows `environment: not defined`: corporate and personal environments are not planned any more. The proxy and certificate settings of a company laptop are in `docs/adapt-to-your-company.md`.
-- Board, Today in columns: the open projects are cards in Backlog, Sprint, Development and Done, which you move by dragging a card or with the buttons of its window; the place is kept in the browser and moves nothing in the works repo. A project opens in a window with one line per task and, apart, the pull requests of its tasks, once each (the list that was "Open pull requests" is now "Pull requests of its tasks"). The three groups, "Expand all"/"Collapse all" and the separate list of closed works are gone; soft light and dark palette.
+- Board, Today in columns: the open projects are cards in Backlog, Sprint, Development and Done, which you move by dragging a card or with the buttons of its window; the place is kept in the browser and moves nothing in the works repo. A project opens in a window with one line per task and, apart, the pull requests of its tasks, once each (the list that was "Open pull requests" is now "Pull requests of its tasks"). The three groups, "Expand all"/"Collapse all" and the separate list of closed works are gone; a soft light palette, also when the browser prefers dark; a button in the header turns the dark one on.
 
 ### Security
 
