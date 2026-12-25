@@ -17,6 +17,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 - The `isolated` profile is not planned any more: `claude-fenced` takes its place.
 - `doctor --security` no longer shows `environment: not defined`: corporate and personal environments are not planned any more. The proxy and certificate settings of a company laptop are in `docs/adapt-to-your-company.md`.
 
+### Security
+
+- The decision log no longer keeps the secret values of a blocked command (`--value`, `--password`, `TOKEN=`, headers, tokens): it writes `***`. Before, a blocked `aws ssm put-parameter --value …` left its value readable in `~/.local/state/infra-agent-harness/hook-decisions.jsonl`, a file only your user can read. The first block after updating cleans the old log by itself. If a secret of yours went through a blocked command, change it: an agent that read the log has seen it.
+
 ## [0.7.0] - 2026-12-24
 
 This release is about starting well: guides to adapt the harness to your company and to add your own tools, a finished example to read, and two guard faults fixed (`mawk` and the `grep` tool of Copilot CLI).
