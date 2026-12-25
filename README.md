@@ -58,7 +58,8 @@ Mistakes, not an adversary. From the strongest layer to the weakest; "You do" is
 | Layer | Stops | Does not stop | You do |
 |---|---|---|---|
 | Read-only credential | Every cloud write, whatever runs | Reads of data the role can read; Kubernetes, if the AWS session is cut with `aws-scoped` (EKS sees the same role) | Give the agent a read-only role; in AWS with an admin role, cut one with `bin/aws-scoped` and keep `ro mode on`: with the mode off the agent can still use your source profile ([guide](docs/guide.md#a-read-only-aws-session-for-the-agent)) |
-| `strict` profile (sandbox) | Writes outside the session folder, unlisted domains, credential files, also from a script | `ro`; a session opened in your home | Optional, for unattended runs: `security-profile set strict` |
+| `strict` profile (sandbox) | Writes outside the session folder, unlisted domains, credential files, also from a script | `ro`; a session opened in your home | Optional: `security-profile set strict` |
+| `claude-fenced` (the whole session in a fence) | The same, for every tool, hook and MCP server of the session | Uploads to an allowed domain; what it writes in the project | Optional, for unattended runs: install `srt`, open with `claude-fenced` |
 | Read-only mode (`ro`, `ro-guard`) | `aws s3 ls` typed outside `bin/ro` while the mode is on | A tool not on its list (`psql`); a script that calls the tool | With an admin role: `ro mode on`, once |
 | `block-destructive-platform` | `kubectl delete pod x`, `terraform destroy`, anywhere in the line | A destructive command not on the list; the same call from a script or SDK | Nothing |
 | `credential-guard` | `cat ~/.aws/credentials`, `curl -T ~/.netrc`, `gh auth token` on the screen | `cd ~/.aws && cat credentials`; a secret already in a variable (`echo $TOKEN`) | Nothing: using a credential (`ssh -i`) passes |
@@ -169,14 +170,14 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 
 What is described above exists in this repo, with tests under `tests/`, `packs/*/` and `modules/*/tests/`: `tests/run` runs them all and `tests/lint` runs shellcheck. CI (`.github/workflows/ci.yml`) runs both, plus gitleaks and the denylist scan of the tree and the whole history, on every push to `main`, every pull request and every release tag (macOS on release tags). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-Used daily on WSL2 and macOS with Claude Code. Less tested: the two optional modules (their READMEs say which parts) and the `strict` profile on macOS.
+Used daily on WSL2 and macOS with Claude Code. Less tested: the two optional modules (their READMEs say which parts) and the `strict` profile on macOS. Not tested on macOS: `claude-fenced`.
 
 Planned, not implemented (do not rely on any of these):
 
 - Read-only mode per work repo instead of per machine.
 - An IT managed policy.
 - Packs for other clouds (GCP, Azure, on-prem).
-- Container isolation (the `isolated` profile).
+- Cloud credentials inside `claude-fenced`.
 
 ## Contributing and security
 

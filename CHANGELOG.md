@@ -6,8 +6,13 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- `claude-fenced`: opens Claude Code inside the Sandbox Runtime of Anthropic, for a session nobody watches. It writes only in the project, the rest of your home is hidden and only the listed domains answer. It does not open if a guard does not block inside. You install the Sandbox Runtime; see `docs/tools.md`.
+
 ### Changed
 
+- The `isolated` profile is not planned any more: `claude-fenced` takes its place.
 - `doctor --security` no longer shows `environment: not defined`: corporate and personal environments are not planned any more. The proxy and certificate settings of a company laptop are in `docs/adapt-to-your-company.md`.
 
 ## [0.7.0] - 2026-12-24

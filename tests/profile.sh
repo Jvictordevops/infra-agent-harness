@@ -33,7 +33,7 @@ eq "spaces: packs in name order" "$(chosen)" "aws kubernetes"
 prof "profile=bogus"
 eq "invalid profile" "$(profile_name)" standard
 prof "profile=isolated"
-eq "isolated is not available yet" "$(profile_name)" standard
+eq "isolated is not a profile" "$(profile_name)" standard
 prof "packs=none"
 eq "packs=none" "$(chosen)" ""
 prof "packs=all"
@@ -68,7 +68,7 @@ for bad in "set isolated" "set bogus" "set strict --packs gcp" "set strict --pac
   if "$SP" $bad >/dev/null 2>&1; then ko "security-profile $bad should fail"; fi
 done
 eq "failed sets leave the file alone" "$(cat "$IAH_PROFILE_FILE")" "$before"
-out="$("$SP" set isolated 2>&1)"; case "$out" in *"not available yet"*) ;; *) ko "isolated says it is not available yet: $out" ;; esac
+out="$("$SP" set isolated 2>&1)"; case "$out" in *claude-fenced*) ;; *) ko "isolated does not name claude-fenced: $out" ;; esac
 case "$out" in *[0-9].[0-9]*) ko "isolated promises a version: $out" ;; esac
 for f in "$TMP"/profile.*; do [ -e "$f" ] && ko "temp file left next to the profile: $f"; done
 

@@ -35,7 +35,7 @@ From the strongest to the weakest. "Where" says what to read or run.
 - **Stops:** every write to the cloud, whatever the agent runs, if the role is read-only.
 - **Does not stop:** reads of data the role can read (objects in S3, items in a table, log lines).
 - **Do this:** give the agent its own profile or role with a read-only policy, without `s3:PutObject`, `iam:*` write actions or `ssm:SendCommand`. Keep the administrator role for the terminal where you run the commands yourself. If the only role you have is an administrator, keep read-only mode on (layer 4).
-- **AWS with an administrator role:** `bin/aws-scoped` cuts a read-only session out of your own (STS `get-scoped-credentials` from an SSO or role session, never access keys or root; the policy `packs/aws/scoped-readonly.json`, read calls of 29 named services; tested on a real account: writes, secret values, object contents and `AssumeRole` refused) and the agent uses it as a profile with `credential_process`; see [the guide](guide.md#a-read-only-aws-session-for-the-agent). With read-only mode on and `RO_PROFILES` listing only the `-agent` profiles, every cloud call of the agent goes through `ro` with the scoped profile, so a write that the verb list of `ro` misses is still refused by AWS (IAM backs the allow-list). **With read-only mode off, the scoped session protects nothing by itself:** the source profile is in the same `~/.aws/config` and its login works for `aws --profile <source>`, so the agent can use it. To rely on the scoped session alone, the agent must run where the source profile is not available (a container or another user: not provided yet). Limits: the policy is an allow-list (a new `Get*` of AWS is allowed); **Kubernetes is not covered**: EKS sees the same role ARN, so in the cluster the agent keeps your permissions (use a read-only cluster role or keep `ro`); the session has the identity of the source one, so the audit trail shows your role with the session description `infra-agent-harness`.
+- **AWS with an administrator role:** `bin/aws-scoped` cuts a read-only session out of your own (STS `get-scoped-credentials` from an SSO or role session, never access keys or root; the policy `packs/aws/scoped-readonly.json`, read calls of 29 named services; tested on a real account: writes, secret values, object contents and `AssumeRole` refused) and the agent uses it as a profile with `credential_process`; see [the guide](guide.md#a-read-only-aws-session-for-the-agent). With read-only mode on and `RO_PROFILES` listing only the `-agent` profiles, every cloud call of the agent goes through `ro` with the scoped profile, so a write that the verb list of `ro` misses is still refused by AWS (IAM backs the allow-list). **With read-only mode off, the scoped session protects nothing by itself:** the source profile is in the same `~/.aws/config` and its login works for `aws --profile <source>`, so the agent can use it. To rely on the scoped session alone, the agent must run where the source profile is not available (another user, or a container: not provided; `claude-fenced` has no cloud credentials at all). Limits: the policy is an allow-list (a new `Get*` of AWS is allowed); **Kubernetes is not covered**: EKS sees the same role ARN, so in the cluster the agent keeps your permissions (use a read-only cluster role or keep `ro`); the session has the identity of the source one, so the audit trail shows your role with the session description `infra-agent-harness`.
 
 ### 2. The sandbox of the `strict` profile
 
@@ -45,6 +45,17 @@ From the strongest to the weakest. "Where" says what to read or run.
   - a credential file created after the command starts, or a `.env` outside the folder the session started in;
   - anything, if you open the session in your home directory: the whole home is then writable.
 - **Where:** `bin/security-profile set strict`, then `bin/link-harness`. What changes in daily work: [tools.md](tools.md).
+
+### 2b. The whole session in a fence (`bin/claude-fenced`)
+
+- **Stops:** the same as layer 2, but for the whole process: the Write and Read tools, the hooks, the MCP servers and whatever they start. Inside there are no cloud credentials, no SSH agent, no way to another address or DNS server, and the rest of your home is not there. It does not open if a guard does not block inside.
+- **Does not stop:**
+  - **sending data to an allowed domain.** With GitHub on the list, a session misled by what it read can upload the project there. The filter looks at the name, not at the content;
+  - **reading Claude Code's own files:** its sign-in and `~/.claude.json` are inside, because it needs them. If you keep keys of MCP servers in that file, the session can read them. The conversations of your other projects are hidden;
+  - **leaving something in the project** that runs later, when you build, test or commit. Settings, hooks, skills and MCP servers of the project are read only; a `Makefile` or a script is not. Read the diff first;
+  - a `.env` or `*.key` created in the project after the session starts;
+  - a flaw in the Sandbox Runtime, a young tool that has had some: update it.
+- **Where:** [tools.md](tools.md), "A session nobody watches". Tested with Claude Code 2.1.358 and Sandbox Runtime 0.0.84 on Linux (`tests/real/claude-fenced.sh`); not on macOS.
 
 ### 3. Permission rules of Claude Code (`deny`, `ask`, `Read(…)`)
 
@@ -93,7 +104,7 @@ All three read the command line before it runs (all with the common parser). The
 1. A read-only role or profile for the agent. Everything else is a second line.
 2. Install, run `bin/link-harness`, then `bin/doctor` until it shows no `FAIL` ([guide.md](guide.md)). Then `bin/doctor --security`: it shows the profile and the cloud role the agent uses, and warns about read-only mode off, permission prompts turned off in a settings file and credential variables in the environment (names only, never values). It does **not** check whether the role can write: use a read-only role. `bin/doctor --security --json` gives the same checks as a JSON document with stable ids, for tools that read the posture of each machine ([tools.md](tools.md)).
 3. With an administrator role: `ro mode on` before the session, and leave it on.
-4. For unattended or long runs: the `strict` profile, with the session opened in the work repo.
+4. For unattended runs: `claude-fenced`, from the folder of the project. For long runs with you around: the `strict` profile, with the session opened in the work repo.
 5. Look at the decision log now and then: a command blocked many times is either a rule to relax or a habit to correct.
 
 ## Reporting

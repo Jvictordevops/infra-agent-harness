@@ -23,7 +23,7 @@ Two separate things: the **harness** (this repo: `bin/`, `hooks/`, `skills/`, `t
 ```
 
 - `<context>` is `global` or any folder `<name>` that has `contexts/<name>/` in the consumer repo (folders starting with `_` are templates, not contexts).
-- The harness provides `bin/` (<!-- generated:command-names -->`aws-scoped`, `board`, `board-auto`, `check-work`, `denylist-scan`, `doctor`, `link-harness`, `new-work`, `posture`, `render-template`, `ro`, `security-profile`<!-- /generated -->; git hooks in `bin/hooks/`), `hooks/` (agent hooks), `skills/` and `templates/` (`README.md`, `record.md`, `decision.md`, `roadmap.md`, `training-unit.md`). The consumer repo points its git hooks at the harness: `git config core.hooksPath <harness>/bin/hooks`.
+- The harness provides `bin/` (<!-- generated:command-names -->`aws-scoped`, `board`, `board-auto`, `check-work`, `claude-fenced`, `denylist-scan`, `doctor`, `link-harness`, `new-work`, `posture`, `render-template`, `ro`, `security-profile`<!-- /generated -->; git hooks in `bin/hooks/`), `hooks/` (agent hooks), `skills/` and `templates/` (`README.md`, `record.md`, `decision.md`, `roadmap.md`, `training-unit.md`). The consumer repo points its git hooks at the harness: `git config core.hooksPath <harness>/bin/hooks`.
 
 ## 2. Work types
 
