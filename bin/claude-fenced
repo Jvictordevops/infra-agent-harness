@@ -131,7 +131,8 @@ fence() { # $1 writable temporary folder
 if [ "$mode" = print ]; then fence "<temporary folder>"; exit; fi
 
 # --- What it needs
-for t in claude node; do command -v "$t" >/dev/null 2>&1 || die "needs $t"; done
+command -v node >/dev/null 2>&1 || die "needs node"
+command -v claude >/dev/null 2>&1 || die "needs claude on the PATH (the desktop app does not put it there): npm install -g @anthropic-ai/claude-code, then run claude once to sign in"
 command -v srt >/dev/null 2>&1 || die "needs srt, the Sandbox Runtime of Anthropic: npm install -g @anthropic-ai/sandbox-runtime"
 if [ "$OS" = Linux ]; then
   for t in bwrap socat rg; do command -v "$t" >/dev/null 2>&1 || die "srt needs $t: sudo apt-get install bubblewrap socat ripgrep"; done
