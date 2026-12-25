@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 for t in jq node curl git; do command -v "$t" >/dev/null || { echo "skip: needs $t"; exit 0; }; done
 TMP="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" IAH_PROFILE_FILE="$TMP/packs-chosen" T="$TMP" TMPDIR="$TMP/tmp"
-unset CLAUDE_CONFIG_DIR
+for v in $(compgen -e | grep -E "^(CLAUDE|ANTHROPIC)"); do unset "$v"; done
 CF="$ROOT/bin/claude-fenced"
 P="$HOME/code/app"
 mkdir -p "$TMP/bin" "$TMPDIR" "$P" "$HOME/.claude" "$HOME/tools/x/bin" "$HOME/more"; git init -q "$P"; cd "$P" || exit 1
@@ -29,6 +29,7 @@ cat > "$TMP/bin/claude" <<'X'
 #!/usr/bin/env bash
 case "$*" in *"-p rehearsal"*)
   [ -n "${ANSWER-}" ] || exit 1
+  compgen -e > "$T/env-rehearsal"
   jq -n --arg a "$ANSWER" '{messages: [{content: [{type: "tool_result", content: $a}]}]}' | curl -s -d @- "$ANTHROPIC_BASE_URL" >/dev/null; exit ;;
 esac
 printf '%s\n' "$@" > "$T/args"; compgen -e > "$T/env"
@@ -70,6 +71,10 @@ AWS_SECRET_ACCESS_KEY=x GH_TOKEN=x SSH_AUTH_SOCK=x ANTHROPIC_API_KEY=x opens -- 
 [ "$(tail -2 "$TMP/args" 2>/dev/null | paste -sd'|' -)" = "-p|do it" ] || ko "arguments of claude: $(cat "$TMP/args" 2>&1)"
 for v in AWS_SECRET_ACCESS_KEY GH_TOKEN SSH_AUTH_SOCK; do grep -qx "$v" "$TMP/env" && ko "$v reaches the session"; done
 grep -qx ANTHROPIC_API_KEY "$TMP/env" || ko "the sign-in of Claude Code does not reach the session"
+CLAUDE_CODE_SIMPLE=1 opens; for f in env env-rehearsal; do grep -qx CLAUDE_CODE_SIMPLE "$TMP/$f" || ko "$f: not the environment of the other one"; done
+CLAUDECODE=1 CLAUDE_CODE_SESSION_ID=x CLAUDE_CODE_SIMPLE=1 CLAUDE_CODE_USE_BEDROCK=1 opens
+for v in CLAUDECODE CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SIMPLE; do grep -qx "$v" "$TMP/env" "$TMP/env-rehearsal" && ko "$v of the calling session gets in"; done
+grep -qx CLAUDE_CODE_USE_BEDROCK "$TMP/env" || ko "the provider of the user is lost"
 RC=7 opens; [ $? = 7 ] || ko "the exit code of claude is lost"
 opens --check || ko "--check fails"; [ ! -e "$TMP/args" ] || ko "--check opens the session"
 [ -z "$(ls "$TMPDIR")" ] || ko "leaves temporary files: $(ls "$TMPDIR")"
@@ -89,6 +94,7 @@ FENCE=0 shut "write in your home"
 [ -z "$(ls "$HOME"/.claude-fenced-rehearsal.* 2>/dev/null)" ] || ko "leaves the mark of the rehearsal"
 SRT_VERSION=0.0.9 shut "too old"
 shut "example.com" --domain '*'; shut "a path that exists" --read "$HOME/nothing"; shut "unknown option" -p x
+for a in --bare --safe-mode --setting-sources=project --settings; do shut "turn the guards off" -- "$a" x; done
 shut "change its own guards" --write "$HOME/.claude/plugins"
 cd "$HOME" && shut "change its own guards"
 cd "$ROOT" && shut "change its own guards"
