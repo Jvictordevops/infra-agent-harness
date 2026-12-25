@@ -15,7 +15,12 @@
 # So 'ro', cloud CLIs, 'git push' and signed commits do not work inside: the session leaves its work in the project
 # and you review and push it.
 #
+# With --aws <profile> it can also read AWS: a session that only reads, cut from yours with aws-scoped and gone when
+# it expires. Then GitHub and the domains of the packs are closed, and a short list of AWS services answers, in the
+# region of the profile. Only for the profiles you listed: security-profile set <profile> --fence-aws <list>.
+#
 # Usage: claude-fenced [options] [-- <arguments for claude>]
+#   --aws <profile>   also give it a read-only AWS session of this profile
 #   --domain <name>   also allow this domain ('*.example.com' for its subdomains); repeat it for more
 #   --read <path>     also show this path, read only; repeat it for more
 #   --write <path>    also let it write in this path; repeat it for more
@@ -37,14 +42,19 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")/.."
 SRT_MIN=0.0.84   # the version this was written and tested with; older ones read the command and the settings differently
 CLAUDE_DOMAINS="api.anthropic.com claude.ai platform.claude.com"   # https://code.claude.com/docs/en/network-config
 
+# With --aws, <service>.<region>.amazonaws.com. Left out on purpose: S3, SQS and SNS, where somebody else can have a
+# place that takes data without the credential of the session, and Kubernetes, where AWS does not cut the role.
+AWS_SERVICES="sts ec2 autoscaling elasticloadbalancing ecs lambda rds logs monitoring cloudtrail"
+
 die() { echo "claude-fenced: $*" >&2; exit 1; }
 say() { echo "claude-fenced: $*" >&2; }
 real() { readlink -f "$1" 2>/dev/null || printf '%s' "$1"; }
 lines_json() { jq -R . | jq -sc 'map(select(. != "")) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end)'; }
 
-mode=run domains="" reads="" writes=""
+mode=run domains="" reads="" writes="" aws="" region=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --aws) [[ "${2-}" =~ ^[A-Za-z0-9_.@+/][A-Za-z0-9_.@+/-]*$ ]] || die "--aws needs a profile of your AWS configuration"; aws="$2"; shift 2 ;;
     --domain) case "${2-}" in ''|-*|'*'|*/*|*' '*) die "--domain needs a name such as example.com" ;; esac; domains="$domains$2"$'\n'; shift 2 ;;
     --read|--write)
       [ -e "${2-}" ] || die "$1 needs a path that exists"
@@ -71,6 +81,19 @@ STATE="$HOME_R/.local/state/infra-agent-harness"
 LINKED="$(real "$HOME_R/.local/share/infra-agent-harness/current")"   # the copy the guards run from, if it is not this one
 OTHERS="$CFG/projects"$'\n'"$CFG/history.jsonl"$'\n'"$CFG/file-history"   # what your other projects said and changed
 
+# --- AWS: is the profile on the list of the user, and which region
+if [ -n "$aws" ]; then
+  allowed="$(profile_raw fence_aws)"
+  case ",$allowed," in *",$aws,"*) ;; *) die "not opened: the AWS profile '$aws' is not on your list (now: ${allowed:-empty}). Only you change it, from a terminal: security-profile set $(profile_name) --fence-aws ${allowed:+$allowed,}$aws" ;; esac
+  if [ -n "${CLAUDE_CODE_USE_BEDROCK-}" ]; then die "--aws does not work with Claude Code on Bedrock: the read-only session cannot call the model"; fi
+  while IFS= read -r d; do
+    case "$d" in '*.com'|'*.aws'|'*'*amazonaws.com|'*'*api.aws|*.eks.amazonaws.com|*eks-cluster.*api.aws) die "--domain $d with --aws can reach a Kubernetes cluster, which sees your role with all its permissions: name one AWS service, such as iam.amazonaws.com" ;; esac
+  done < <(printf '%s' "$domains" | tr '[:upper:]' '[:lower:]')
+  command -v aws >/dev/null 2>&1 || die "--aws needs the AWS CLI"
+  region="$(aws configure get region --profile "$aws" 2>&1)" || true   # on failure, what the AWS CLI says
+  [[ "$region" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]+$ ]] || die "the AWS profile '$aws' has no region${region:+ ($(printf '%s' "$region" | tr '\n' ' ' | cut -c1-200))}: aws configure set region <region> --profile $aws"
+fi
+
 # --- The project. In a worktree the .git folder is somewhere else: it is part of the project too.
 PROJECT="$(git rev-parse --show-toplevel 2>/dev/null)" || PROJECT="$PWD"
 PROJECT="$(real "$PROJECT")"
@@ -94,7 +117,7 @@ while IFS= read -r p; do [ -z "$p" ] || no_write_to "$p" "--write"; done <<<"$wr
 home_tools() {
   local d b
   { printf '%s\n' "$PATH" | tr ':' '\n'
-    for b in claude srt node git jq rg; do b="$(command -v "$b" 2>/dev/null)" && dirname "$(real "$b")"; done
+    for b in claude srt node git jq rg ${aws:+aws}; do b="$(command -v "$b" 2>/dev/null)" && dirname "$(real "$b")"; done
   } | while IFS= read -r d; do
     [ -d "$d" ] || continue
     d="$(real "$d")"
@@ -108,7 +131,7 @@ home_tools() {
 
 # --- The fence, as settings of srt
 fence() { # $1 writable temporary folder
-  local sb hide show write lock creds net
+  local sb hide show write lock creds net p
   sb="$(packs_sandbox "$ROOT" strict)" || die "cannot read the domains and credential files of the packs"
   hide="$HOME_R"
   if [ -d /mnt/c ] && grep -qi microsoft /proc/version 2>/dev/null; then hide="$hide"$'\n'/mnt; fi
@@ -126,8 +149,10 @@ fence() { # $1 writable temporary folder
   # '**/<name>' starts at the project: srt skips on Linux a pattern without a folder to start from
   creds="$(jq -r '.creds[].path' <<<"$sb" | while IFS= read -r p; do
     # shellcheck disable=SC2088  # the patterns are written with a literal ~
-    case "$p" in '~/'*) printf '%s\n' "$HOME_R/${p#\~/}" ;; '**/'*) printf '%s\n' "$PROJECT/$p" ;; *) printf '%s\n' "$p" ;; esac; done)"
-  net="$( { printf '%s\n' "$CLAUDE_DOMAINS" | tr ' ' '\n'; jq -r '.domains[]' <<<"$sb"; printf '%s' "$domains"; } | lines_json)"
+    case "$p" in ('~/'*) printf '%s\n' "$HOME_R/${p#\~/}" ;; ('**/'*) printf '%s\n' "$PROJECT/$p" ;; (*) printf '%s\n' "$p" ;; esac; done)"
+  net="$( { printf '%s\n' "$CLAUDE_DOMAINS" | tr ' ' '\n'
+    if [ -n "$aws" ]; then for p in $AWS_SERVICES; do printf '%s\n' "$p.$region.amazonaws.com"; done; else jq -r '.domains[]' <<<"$sb"; fi
+    printf '%s' "$domains"; } | lines_json)"
   jq -n --argjson net "$net" --argjson hide "$(printf '%s\n' "$hide" "$OTHERS" "$creds" | lines_json)" --argjson show "$(printf '%s\n' "$show" | lines_json)" \
     --argjson write "$(printf '%s\n' "$write" | lines_json)" --argjson lock "$(printf '%s\n' "$lock" | lines_json)" \
     '{network: {allowedDomains: $net, deniedDomains: []}, filesystem: {denyRead: $hide, allowRead: $show, allowWrite: $write, denyWrite: $lock}}'
@@ -155,6 +180,28 @@ mkdir -p "$STATE" "$CFG/plugins/data" "$TALKS"
 [ -e "$CFG_JSON" ] || echo '{}' > "$CFG_JSON"
 fence "$RUN/tmp" > "$RUN/fence.json" || die "cannot write the fence"
 
+# --- The AWS session. The credentials live in variables of this shell, which only inside() exports: never in a file or
+# in the arguments of a command. The file only says where to look for them, so that 'aws --profile <profile>' and 'ro'
+# work inside as they do outside.
+if [ -n "$aws" ]; then
+  answer="$("$ROOT/bin/aws-scoped" --source-profile "$aws" --region "$region")" || die "not opened: no AWS session for the profile '$aws'"
+  IFS=$'\t' read -r aws_key aws_secret aws_token aws_end < <(printf '%s' "$answer" | jq -r '[.AccessKeyId, .SecretAccessKey, .SessionToken, .Expiration] | @tsv')
+  answer=""
+  [ -n "$aws_end" ] || die "not opened: no AWS session for the profile '$aws'"
+  aws_end="$(date -d "$aws_end" '+%Y-%m-%d %H:%M' 2>/dev/null || printf '%s' "$aws_end")"
+  { if [ "$aws" = default ]; then echo "[default]"; else echo "[profile $aws]"; fi
+    echo "region = $region"
+    echo "credential_process = jq -n '{Version: 1, AccessKeyId: env.AWS_ACCESS_KEY_ID, SecretAccessKey: env.AWS_SECRET_ACCESS_KEY, SessionToken: env.AWS_SESSION_TOKEN}'"
+  } > "$RUN/tmp/aws-config"
+fi
+aws_env() {
+  local n
+  while IFS= read -r n; do case "$n" in AWS_*) unset "$n" ;; esac; done < <(compgen -e)
+  export AWS_ACCESS_KEY_ID="$aws_key" AWS_SECRET_ACCESS_KEY="$aws_secret" AWS_SESSION_TOKEN="$aws_token" \
+    AWS_REGION="$region" AWS_DEFAULT_REGION="$region" AWS_CONFIG_FILE="$RUN/tmp/aws-config" AWS_EC2_METADATA_DISABLED=true \
+    AWS_PAGER="" RO_PROFILES="$aws"
+}
+
 # --- The environment inside, the same for the rehearsal and the session: no credentials. Claude Code's own sign-in
 # stays, and nothing of the session that calls this one, if Claude Code does (CLAUDECODE).
 drop=(-u SSH_AUTH_SOCK)
@@ -163,14 +210,16 @@ while IFS= read -r n; do
     CLAUDE_CONFIG_DIR|CLAUDE_CODE_USE_*) ;;
     CLAUDE*) [ "$n" = CLAUDE_CODE_OAUTH_TOKEN ] || [ -z "${CLAUDECODE-}" ] || drop+=(-u "$n") ;;
     ANTHROPIC_*) ;;
-    AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|GOOGLE_APPLICATION_CREDENTIALS|KUBECONFIG|*_TOKEN|*_SECRET|*_PASSWORD|*_API_KEY) drop+=(-u "$n") ;;
+    AWS_*) if [ -z "$aws" ]; then case "$n" in AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|*_TOKEN|*_SECRET|*_PASSWORD|*_API_KEY) drop+=(-u "$n") ;; esac; fi ;;
+    GOOGLE_APPLICATION_CREDENTIALS|KUBECONFIG|*_TOKEN|*_SECRET|*_PASSWORD|*_API_KEY) drop+=(-u "$n") ;;
   esac
 done < <(compgen -e)
-inside() { # $1 settings of srt, then the command
-  local f="$1"; shift
+inside() ( # $1 settings of srt, then the command. In a subshell: the AWS session is not exported to anything else
+  f="$1"; shift
+  if [ -n "$aws" ]; then aws_env; fi
   env "${drop[@]}" TMPDIR="$RUN/tmp" CLAUDE_CODE_TMPDIR="$RUN/tmp" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
     srt --settings "$f" -- "$@"
-}
+)
 # The sandbox of the strict profile cannot start inside another one, and here it adds nothing
 NO_NESTED='{"sandbox":{"enabled":false}}'
 
@@ -198,6 +247,7 @@ rehearsal() {
 WHY=""
 rehearsal || die "not opened: $WHY"
 say "a guard blocks inside the fence · writes in $PROJECT · $(jq -r '.network.allowedDomains | join(" ")' "$RUN/fence.json")"
+[ -z "$aws" ] || say "AWS: profile $aws, region $region, read only, until $aws_end"
 [ "$mode" = run ] || exit 0
 
 # --- The session. ~/.claude.json has to be writable, and the MCP servers it names start outside the fence next time

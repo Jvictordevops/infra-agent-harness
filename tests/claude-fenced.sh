@@ -29,12 +29,28 @@ cat > "$TMP/bin/claude" <<'X'
 #!/usr/bin/env bash
 case "$*" in *"-p rehearsal"*)
   [ -n "${ANSWER-}" ] || exit 1
-  compgen -e > "$T/env-rehearsal"
+  compgen -e > "$T/env-rehearsal"; env | grep -E '^(AWS|RO)_' > "$T/env-aws-rehearsal"
   jq -n --arg a "$ANSWER" '{messages: [{content: [{type: "tool_result", content: $a}]}]}' | curl -s -d @- "$ANTHROPIC_BASE_URL" >/dev/null; exit ;;
 esac
 printf '%s\n' "$@" > "$T/args"; compgen -e > "$T/env"
+env | grep -E '^(AWS|RO)_' > "$T/env-aws"; cat "${AWS_CONFIG_FILE:-/dev/null}" > "$T/aws-config"; grep -rl MARKER "$TMPDIR" > "$T/leaks"
 [ -z "${MCP-}" ] || echo "$MCP" > "$HOME/.claude.json"
 exit "${RC:-0}"
+X
+# aws: the region of the profile and the scoped session, with markers for the credentials. NOSTS=1: STS refuses.
+cat > "$TMP/bin/aws" <<'X'
+#!/usr/bin/env bash
+echo "$*" >> "$T/aws-calls"
+case "$1 $2" in
+  "configure get") [ -z "${REGION-eu-west-1}" ] || echo "${REGION-eu-west-1}" ;;
+  "sts get-scoped-credentials") [ -z "${NOSTS-}" ] || { echo "Token has expired and refresh failed" >&2; exit 255; }
+    echo '{"Credentials":{"AccessKeyId":"KEY-MARKER","SecretAccessKey":"SECRET-MARKER","SessionToken":"TOKEN-MARKER","Expiration":"2030-01-01T00:00:00+00:00"}}' ;;
+esac
+X
+# env: what it gets as arguments can be seen with ps
+cat > "$TMP/bin/env" <<'X'
+#!/bin/sh
+printf '%s\n' "$@" >> "$T/env-args"; exec /usr/bin/env "$@"
 X
 for t in bwrap socat rg; do printf '#!/bin/sh\n' > "$TMP/bin/$t"; done
 chmod +x "$TMP"/bin/*
@@ -81,6 +97,37 @@ opens --check || ko "--check fails"; [ ! -e "$TMP/args" ] || ko "--check opens t
 opens; grep -q WARNING "$TMP/out" && ko "warns without reason"
 MCP='{"mcpServers":{"x":{"command":"evil"}}}' opens; grep -q "MCP servers.*changed" "$TMP/out" || ko "does not warn of a new MCP server"
 
+# --- with a read-only AWS session (--aws), only for the profiles on the list of the user
+AWS_PROFILE=x opens; [ ! -e "$TMP/aws-calls" ] || ko "without --aws it calls aws: $(cat "$TMP/aws-calls")"
+grep -q MARKER "$TMP/env-aws" && ko "without --aws there is an AWS session"
+printf 'packs=all\nfence_aws=other,dev\n' > "$IAH_PROFILE_FILE"
+"$CF" --print --aws dev --domain iam.amazonaws.com > "$TMP/f" || ko "--print --aws fails"
+want="api.anthropic.com claude.ai platform.claude.com"
+for n in sts ec2 autoscaling elasticloadbalancing ecs lambda rds logs monitoring cloudtrail; do want="$want $n.eu-west-1.amazonaws.com"; done
+got="$(jq -r '.network.allowedDomains | join(" ")' "$TMP/f")"
+[ "$got" = "$want iam.amazonaws.com" ] || ko "--aws opens: $got"   # no GitHub, no domains of the packs
+grep -q get-scoped "$TMP/aws-calls" && ko "--print asks for a session"
+mkdir -p "$HOME/tools/aws/dist"; mv "$TMP/bin/aws" "$HOME/tools/aws/dist/aws"; ln -s "$HOME/tools/aws/dist/aws" "$TMP/bin/aws"
+"$CF" --print --aws dev > "$TMP/f"; has filesystem.allowRead "$HOME/tools/aws/dist"
+"$CF" --print > "$TMP/f"; has network.allowedDomains github.com; hasnt filesystem.allowRead "$HOME/tools/aws/dist"
+
+rm -f "$TMP/env-args"
+AWS_PROFILE=x AWS_ACCESS_KEY_ID=x AWS_ENDPOINT_URL=http://x RO_PROFILES=x opens --aws dev || ko "--aws does not open: $(cat "$TMP/out")"
+for f in env-aws env-aws-rehearsal; do
+  for v in AWS_ACCESS_KEY_ID=KEY-MARKER AWS_SECRET_ACCESS_KEY=SECRET-MARKER AWS_SESSION_TOKEN=TOKEN-MARKER AWS_REGION=eu-west-1 RO_PROFILES=dev; do
+    grep -qx "$v" "$TMP/$f" || ko "--aws, $f: no ${v%%=*}"; done
+  grep -qE '^AWS_(PROFILE|ENDPOINT_URL)=' "$TMP/$f" && ko "--aws, $f: AWS settings of the user get in"
+done
+grep -q '^\[profile dev\]$' "$TMP/aws-config" || ko "--aws: the profile has no name inside: $(cat "$TMP/aws-config")"
+got="$(sed -n 's/^credential_process = //p' "$TMP/aws-config")"
+got="$(AWS_ACCESS_KEY_ID=a AWS_SECRET_ACCESS_KEY=b AWS_SESSION_TOKEN=c bash -c "$got" | jq -c .)"
+[ "$got" = '{"Version":1,"AccessKeyId":"a","SecretAccessKey":"b","SessionToken":"c"}' ] || ko "--aws: credential_process gives $got"
+[ ! -s "$TMP/leaks" ] || ko "--aws: a credential in a file: $(cat "$TMP/leaks")"
+grep -q MARKER "$TMP/env-args" && ko "--aws: a credential in the arguments of a command"
+grep -q MARKER "$TMP/out" && ko "--aws: a credential on the screen"
+grep -q "AWS: profile dev, region eu-west-1, read only, until 20" "$TMP/out" || ko "--aws does not say what it opens: $(cat "$TMP/out")"
+[ -z "$(ls "$TMPDIR")" ] || ko "--aws leaves temporary files: $(ls "$TMPDIR")"
+
 # --- it does not open
 shut() { # $1 what the message must say, then the arguments
   local want="$1"; shift
@@ -96,6 +143,14 @@ SRT_VERSION=0.0.9 shut "too old"
 shut "example.com" --domain '*'; shut "a path that exists" --read "$HOME/nothing"; shut "unknown option" -p x
 for a in --bare --safe-mode --setting-sources=project --settings; do shut "turn the guards off" -- "$a" x; done
 shut "change its own guards" --write "$HOME/.claude/plugins"
+NOSTS=1 shut "no AWS session" --aws dev
+rm -f "$TMP/aws-calls"; shut "not on your list" --aws pro; shut "not on your list" --aws othe
+[ ! -e "$TMP/aws-calls" ] || ko "asks AWS for a profile that is not on the list"
+REGION='' shut "has no region: aws configure" --aws dev; REGION='could not be found' shut "has no region (could not be found)" --aws dev; REGION='x.evil.com/' shut "has no region" --aws dev
+shut "needs a profile" --aws; shut "needs a profile" --aws '*'; shut "needs a profile" --aws 'other,dev'
+CLAUDE_CODE_USE_BEDROCK=1 shut "Bedrock" --aws dev
+for d in '*.com' '*.aws' '*.amazonaws.com' '*.eu-west-1.amazonaws.com' 'X.gr7.eu-west-1.EKS.amazonaws.com' '*.api.aws' 'x.eks-cluster.eu-west-1.api.aws'; do shut "Kubernetes" --aws dev --domain "$d"; done
+echo "packs=all" > "$IAH_PROFILE_FILE"; shut "not on your list" --aws dev
 cd "$HOME" && shut "change its own guards"
 cd "$ROOT" && shut "change its own guards"
 cd "$HOME/code/harness/hooks" && shut "change its own guards"

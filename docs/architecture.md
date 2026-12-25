@@ -334,8 +334,9 @@ sequenceDiagram
 ```
 
 - **Built from the same lists** as `strict`: the domains of the chosen packs and the credential files of every pack.
-- **Inside:** the project can be written; the rest of your home looks empty; no cloud credentials, no SSH agent, and only the listed domains answer.
+- **Inside:** the project can be written; the rest of your home looks empty; no cloud credentials (but see `--aws` below), no SSH agent, and only the listed domains answer.
 - **The rehearsal and the session share the environment**, and the options of `claude` that turn the guards off are refused. Without that, the rehearsal could pass and the session run without guards.
+- **With `--aws <profile>`** the session outside asks STS for a read-only session (`aws-scoped`) before the rehearsal, and it goes in through the environment: never in a file or in the arguments of a command. The domains of the packs and GitHub give way to ten AWS services in one region. The user lists the profiles (`fence_aws` in the security profile); without the list it does not open.
 - **Who opens it:** the skill `fenced-task`, or you from a terminal. How to use it: [tools.md](tools.md). What it does not stop: [threat-model.md](threat-model.md).
 
 ## 12. What is in this repository
