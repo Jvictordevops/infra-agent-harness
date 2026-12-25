@@ -102,7 +102,7 @@ All three read the command line before it runs (all with the common parser). The
 
 ### 6. After the fact
 
-- **Decision log:** every block, with the command, in `~/.local/state/infra-agent-harness/hook-decisions.jsonl`. It records what was blocked, not what ran.
+- **Decision log:** every block, with the command, in `~/.local/state/infra-agent-harness/hook-decisions.jsonl`. It records what was blocked, not what ran. The secret values are hidden by their name, their place and their shape: a short secret that shows none of them stays, so treat the log as private (mode 600).
 - **Secret scan on commit:** `gitleaks` in the `pre-commit` hook of your work repo. It blocks the commit when `gitleaks` is not installed.
 
 ## What nothing here covers

@@ -87,6 +87,8 @@ Generic notes for the agent tools the harness installs into (Claude Code, Claude
 ### Decision log
 
 - Every block by `ro-guard`, `block-destructive-platform` or `credential-guard` appends one JSON line to `~/.local/state/infra-agent-harness/hook-decisions.jsonl`: outside the repo, mode 600, command cut to 300 characters. `IAH_HOOK_LOG` changes the path. Logging never makes a hook fail.
+- The secret values of the command are written as `***` (`hooks/lib/redact.jq`): the value of an option or a variable named like a secret (`--password`, `--value`, `TOKEN=`), an `Authorization` header, what `echo` sends to another tool, and anything with the shape of a token. A variable (`$TOKEN`) stays. A short secret with none of those signs is not recognised. If the values cannot be hidden, the block is written without its command.
+- Versions up to 0.7.0 wrote the command as it was. The first block with a later version cleans that log once, in the background (`hook-decisions.jsonl.redacted` says it is done). A copy you made of it, or a backup, is not cleaned.
 - See what is being blocked:
 
   ```
