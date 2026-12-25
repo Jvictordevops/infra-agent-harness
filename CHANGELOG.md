@@ -9,6 +9,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 ### Added
 
 - `claude-fenced`: opens Claude Code inside the Sandbox Runtime of Anthropic, for a session nobody watches. It writes only in the project, the rest of your home is hidden and only the listed domains answer. It does not open if a guard does not block inside. You install the Sandbox Runtime; see `docs/tools.md`.
+- Skill `fenced-task`: Claude opens that fence for you. A piece that only writes or tests code in one project, needs no cloud or `git push` and no answer half way goes inside; Claude reviews the result before giving it to you. If the fence does not open, it says so and stops.
 
 ### Changed
 

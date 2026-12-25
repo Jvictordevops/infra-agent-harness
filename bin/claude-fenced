@@ -57,6 +57,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Options of claude that leave the guards out: the rehearsal would pass and the session would run without them
+for a in "$@"; do
+  case "$a" in --bare|--safe-mode|--setting-sources|--setting-sources=*|--settings|--settings=*) die "'${a%%=*}' can turn the guards off in the session: not allowed here" ;; esac
+done
+
 command -v jq >/dev/null 2>&1 || die "needs jq"
 OS="$(uname -s)"
 HOME_R="$(real "$HOME")"
@@ -150,11 +155,14 @@ mkdir -p "$STATE" "$CFG/plugins/data" "$TALKS"
 [ -e "$CFG_JSON" ] || echo '{}' > "$CFG_JSON"
 fence "$RUN/tmp" > "$RUN/fence.json" || die "cannot write the fence"
 
-# --- The environment inside: no credentials. Claude Code's own sign-in stays.
+# --- The environment inside, the same for the rehearsal and the session: no credentials. Claude Code's own sign-in
+# stays, and nothing of the session that calls this one, if Claude Code does (CLAUDECODE).
 drop=(-u SSH_AUTH_SOCK)
 while IFS= read -r n; do
   case "$n" in
-    ANTHROPIC_*|CLAUDE_CODE_OAUTH_TOKEN) ;;
+    CLAUDE_CONFIG_DIR|CLAUDE_CODE_USE_*) ;;
+    CLAUDE*) [ "$n" = CLAUDE_CODE_OAUTH_TOKEN ] || [ -z "${CLAUDECODE-}" ] || drop+=(-u "$n") ;;
+    ANTHROPIC_*) ;;
     AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|GOOGLE_APPLICATION_CREDENTIALS|KUBECONFIG|*_TOKEN|*_SECRET|*_PASSWORD|*_API_KEY) drop+=(-u "$n") ;;
   esac
 done < <(compgen -e)
@@ -173,7 +181,7 @@ rehearsal() {
   if [ "$OS" = Darwin ]; then   # there the fence shares the loopback of the machine, closed by default
     f="$RUN/rehearsal.json"; jq '.network.allowLocalBinding = true' "$RUN/fence.json" > "$f" || return 1
   fi
-  while IFS= read -r n; do case "$n" in CLAUDE_CONFIG_DIR) ;; CLAUDE*|ANTHROPIC*) own+=(-u "$n") ;; esac; done < <(compgen -e)
+  while IFS= read -r n; do case "$n" in ANTHROPIC*|CLAUDE_CODE_USE_*|CLAUDE_CODE_OAUTH_TOKEN) own+=(-u "$n") ;; esac; done < <(compgen -e)
   # shellcheck disable=SC2016  # expanded by the shell inside the fence
   out="$(inside "$f" env ${own[@]+"${own[@]}"} IAH_HOOK_LOG="$RUN/tmp/log.jsonl" bash -c '
     : > "$1" 2>/dev/null

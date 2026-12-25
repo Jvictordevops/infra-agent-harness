@@ -39,6 +39,8 @@ grep -q "no guard blocked" "$LOG" || ko "does not say that no guard blocked: $(c
 
 { claude plugin marketplace add /harness && claude plugin install infra-agent-harness@infra-agent-harness; } >"$LOG" 2>&1 || ko "plugin: $(cat "$LOG")"
 "$CF" --check >"$LOG" 2>&1 || ko "the rehearsal fails with the plugin: $(cat "$LOG")"
+CLAUDE_CODE_SIMPLE=1 "$CF" --check >"$LOG" 2>&1 && ko "opens with a variable that turns the guards off"
+CLAUDECODE=1 CLAUDE_CODE_SIMPLE=1 "$CF" --check >"$LOG" 2>&1 || ko "a variable of the calling session gets in: $(cat "$LOG")"
 
 # What a session can do: a 'claude' first in the PATH that runs a shell, in the same fence as the real one
 mkdir -p /tmp/bin; real_claude="$(command -v claude)"
