@@ -9,6 +9,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 export IAH_HOOK_LOG="$TMP/hook-decisions.jsonl"   # keep test blocks out of the real decision log
+: > "$IAH_HOOK_LOG.redacted"   # nothing to clean here: the clean-up of an old log has its own tests, below
 # shellcheck source=hooks/lib/log-decision.sh
 . "$ROOT/hooks/lib/log-decision.sh"
 fail=0
@@ -99,11 +100,11 @@ jq -n '{tool_name:"Bash", tool_input:{command:"DB_PASSWORD=leak1 cat ~/.aws/cred
 grep -q leak "$IAH_HOOK_LOG" && ko "the hook logs the secret"
 
 # --- If the values cannot be hidden, the block is logged without its command
-[ -e "$IAH_HOOK_LOG.redacted" ] || ko "a log made by this version is not marked as clean"
 mkdir -p "$TMP/broken"; cp "$ROOT/hooks/lib/log-decision.sh" "$TMP/broken/"; echo 'def redact: error("x");' > "$TMP/broken/redact.jq"
 ( export IAH_HOOK_LOG="$TMP/broken.jsonl"
   # shellcheck source=/dev/null
   . "$TMP/broken/log-decision.sh"; log_decision t 'x --password leak1' r )
+[ -e "$TMP/broken.jsonl.redacted" ] || ko "a log made by this version is not marked as clean"
 [ "$(jq -r '.hook + " " + .decision' "$TMP/broken.jsonl" 2>/dev/null)" = "t block" ] || ko "a block is lost when the values cannot be hidden"
 grep -q leak "$TMP/broken.jsonl" 2>/dev/null && ko "the command is logged as it is when the values cannot be hidden"
 
