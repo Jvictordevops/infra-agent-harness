@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 594" width="1200" height="594" role="img" aria-labelledby="t d">
+  <title id="t">How it works</title>
+  <desc id="d">You ask the agent; guards check every command before it runs. Commands that only look go through; the ones that destroy or read a secret are blocked. Findings, decisions and blocks stay written down.</desc>
+  <defs>
+    <style>
+      :root { --bg:#ffffff; --card:#f8fafc; --line:#dfe5ec; --ink:#0f1b2d; --text:#334155; --muted:#5b6b80; --arrow:#8494a8;
+              --teal:#0d9488; --tealbg:#e6f7f4; --red:#dc2626; --redbg:#fdecec; --amber:#b45309; --amberbg:#fdf3e1; --violet:#6d4be0; --violetbg:#f0ecfd; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg:#0d1117; --card:#151b23; --line:#2d3643; --ink:#f0f3f6; --text:#c9d1d9; --muted:#97a3b2; --arrow:#6b788a;
+                --teal:#2dd4bf; --tealbg:#10302f; --red:#f87171; --redbg:#3a1a1d; --amber:#f0a54a; --amberbg:#35260f; --violet:#b49cfb; --violetbg:#251f3d; }
+      }
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; fill: var(--text); }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .arr { stroke: var(--arrow); stroke-width: 3; fill: none; } .ah { fill: var(--arrow); }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--arrow)"/></marker><marker id="ateal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--red)"/></marker><marker id="aamber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--amber)"/></marker><marker id="aviolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--violet)"/></marker>
+  </defs>
+  <rect width="1200" height="594" rx="18" style="fill:var(--bg)"/>
+  <rect x="24" y="150" width="190" height="170" rx="16" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+  <path transform="translate(101 172) scale(1.5)" d="M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.6-4.4 3.8-6.5 8-6.5s7.400 2.100 8 6.500" style="fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="119" y="244" font-size="23" font-weight="700" text-anchor="middle" style="fill:var(--ink)">You ask</text>
+  <text x="119" y="274" font-size="17" font-weight="400" text-anchor="middle" style="fill:var(--muted)">&quot;why is payments</text>
+  <text x="119" y="297" font-size="17" font-weight="400" text-anchor="middle" style="fill:var(--muted)">failing?&quot;</text>
+  <path class="arr" d="M214 235H262" marker-end="url(#a)"/>
+  <rect x="270" y="150" width="190" height="170" rx="16" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+  <path transform="translate(347 172) scale(1.5)" d="M5 8.500h14v11H5zM12 8.500V4.500M9 13v2.500M15 13v2.500M2.500 12.500v4M21.500 12.500v4" style="fill:none;stroke:var(--violet);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="365" y="244" font-size="23" font-weight="700" text-anchor="middle" style="fill:var(--ink)">The agent</text>
+  <text x="365" y="274" font-size="17" font-weight="400" text-anchor="middle" style="fill:var(--muted)">Claude Code or</text>
+  <text x="365" y="297" font-size="17" font-weight="400" text-anchor="middle" style="fill:var(--muted)">Copilot CLI</text>
+  <path class="arr" d="M460 235H498" marker-end="url(#a)"/>
+  <rect x="506" y="110" width="214" height="250" rx="18" style="fill:var(--tealbg);stroke:var(--teal);stroke-width:2.5"/>
+  <path transform="translate(589 134) scale(2)" d="M12 2.500l8 3v6c0 5-3.300 8.500-8 10-4.700-1.500-8-5-8-10v-6z" style="fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="613" y="220" font-size="24" font-weight="750" text-anchor="middle" style="fill:var(--ink)">The guards</text>
+  <text x="613" y="254" font-size="17.5" font-weight="400" text-anchor="middle" style="fill:var(--text)">check every command</text>
+  <text x="613" y="278" font-size="17.5" font-weight="400" text-anchor="middle" style="fill:var(--text)">before it runs</text>
+  <text x="613" y="318" font-size="17" font-weight="600" text-anchor="middle" style="fill:var(--teal)">if they fail, they block</text>
+  <path class="arr" d="M720 190C752 190 736 89 766 89H785" marker-end="url(#ateal)" style="stroke:var(--teal)"/>
+  <rect x="794" y="28" width="382" height="122" rx="16" style="fill:var(--tealbg);stroke:var(--teal);stroke-width:1.5"/>
+  <path transform="translate(812 46) scale(1.1)" d="M4 13l5 5L20 6" style="fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="850" y="66" font-size="21" font-weight="700" text-anchor="start" style="fill:var(--ink)">It only looks</text>
+  <text x="850" y="96" font-size="18" font-weight="400" text-anchor="start" class="m" style="fill:var(--text)">kubectl get pods</text>
+  <text x="850" y="127" font-size="18" font-weight="600" text-anchor="start" style="fill:var(--teal)">Runs, and the agent keeps working</text>
+  <path class="arr" d="M720 235C752 235 736 235 766 235H785" marker-end="url(#ared)" style="stroke:var(--red)"/>
+  <rect x="794" y="174" width="382" height="122" rx="16" style="fill:var(--redbg);stroke:var(--red);stroke-width:1.5"/>
+  <path transform="translate(812 192) scale(1.1)" d="M6 6l12 12M18 6L6 18" style="fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="850" y="212" font-size="21" font-weight="700" text-anchor="start" style="fill:var(--ink)">It destroys or deletes</text>
+  <text x="850" y="242" font-size="18" font-weight="400" text-anchor="start" class="m" style="fill:var(--text)">terraform destroy</text>
+  <text x="850" y="273" font-size="18" font-weight="600" text-anchor="start" style="fill:var(--red)">Blocked. Only you can run it</text>
+  <path class="arr" d="M720 280C752 280 736 381 766 381H785" marker-end="url(#aamber)" style="stroke:var(--amber)"/>
+  <rect x="794" y="320" width="382" height="122" rx="16" style="fill:var(--amberbg);stroke:var(--amber);stroke-width:1.5"/>
+  <path transform="translate(812 338) scale(1.1)" d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" style="fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="850" y="358" font-size="21" font-weight="700" text-anchor="start" style="fill:var(--ink)">It reads a secret</text>
+  <text x="850" y="388" font-size="18" font-weight="400" text-anchor="start" class="m" style="fill:var(--text)">cat ~/.aws/credentials</text>
+  <text x="850" y="419" font-size="18" font-weight="600" text-anchor="start" style="fill:var(--amber)">Blocked. The secret stays private</text>
+  <path class="arr" d="M365 320V470" marker-end="url(#aviolet)" style="stroke:var(--violet)"/>
+  <path class="arr" d="M613 360V470" marker-end="url(#ateal)" style="stroke:var(--teal)"/>
+  <rect x="24" y="478" width="1152" height="92" rx="16" style="fill:var(--violetbg);stroke:var(--violet);stroke-width:1.5"/>
+  <path transform="translate(46 502) scale(1.9)" d="M4 4.500h6a2.500 2.500 0 0 1 2 1 2.500 2.500 0 0 1 2-1h6v14h-6a2.500 2.500 0 0 0-2 1 2.500 2.500 0 0 0-2-1H4zM12 5.500v14" style="fill:none;stroke:var(--violet);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  <text x="110" y="517" font-size="22" font-weight="700" text-anchor="start" style="fill:var(--ink)">The work stays written down</text>
+  <text x="110" y="547" font-size="18" font-weight="400" text-anchor="start" style="fill:var(--text)">Findings, decisions and next steps, in your git repository. Every block, in a log on your machine.</text>
+</svg>

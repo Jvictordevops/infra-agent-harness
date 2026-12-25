@@ -62,7 +62,7 @@
   <line x1="256" y1="314" x2="482" y2="314" style="stroke:var(--line);stroke-width:1"/>
   <text class="k" x="256" y="334" style="fill:var(--muted)">CLAUDE CODE ALSO</text>
   <text class="b" x="256" y="354">deny / ask permission rules</text>
-  <text class="b" x="256" y="374"><tspan class="m">strict</tspan> sandbox for unattended runs</text>
+  <text class="b" x="256" y="374"><tspan class="m">strict</tspan> sandbox, or the fence</text>
 
   <!-- 3. ro -->
   <rect class="card" x="532" y="100" width="182" height="290" rx="14"/>
@@ -96,9 +96,9 @@
   <rect class="card" x="974" y="100" width="102" height="290" rx="14"/>
   <rect class="c5" x="974" y="100" width="102" height="6" clip-path="url(#k4)"/>
   <text class="k c5" x="990" y="130">REACHES</text>
-  <rect class="pill" x="990" y="150" width="70" height="30" rx="8"/><text class="b" x="1004" y="170">AWS</text>
-  <rect class="pill" x="990" y="188" width="70" height="30" rx="8"/><text class="b" x="997" y="208">K8s</text>
-  <rect class="pill" x="990" y="226" width="70" height="30" rx="8"/><text class="b" x="996" y="246">SSH</text>
+  <rect class="pill" x="990" y="150" width="70" height="30" rx="8"/><text class="b" x="1025" y="170" text-anchor="middle">AWS</text>
+  <rect class="pill" x="990" y="188" width="70" height="30" rx="8"/><text class="b" x="1025" y="208" text-anchor="middle">K8s</text>
+  <rect class="pill" x="990" y="226" width="70" height="30" rx="8"/><text class="b" x="1025" y="246" text-anchor="middle">SSH</text>
   <text class="s" x="990" y="300">Kubernetes</text>
   <text class="s" x="990" y="318">sees the</text>
   <text class="s" x="990" y="336">same role:</text>
