@@ -67,7 +67,7 @@ Then follow [the guide](docs/guide.md), about 30 minutes, step by step: it adds 
 - **See everything on one page:** `bin/board` draws your works, what needs you and what was blocked. A local file: no server, and it sends nothing.
 
 <p align="center">
-  <img src="docs/img/board-today.png" width="720" alt="The Today screen of the board, with made-up works of the company acme: what needs you, the next step of each work and what waits for others">
+  <img src="docs/img/board-today.png" width="720" alt="The Today screen of the board, with made-up works of the company acme: the works in four columns (Backlog, Sprint, Development, Done) with the next step of each, and a line with what is in progress and what waits for others">
 </p>
 
 ## What it protects and what it doesn't

@@ -4,28 +4,32 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Board</title>
 <style>
 :root {
-  --font: system-ui, "Segoe UI", -apple-system, Roboto, sans-serif;
+  color-scheme: light;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --page: #f6f7f9; --surface: #ffffff; --border: #e4e7ec; --ink: #191919; --ink2: #5f6672; --hair: #eceef2;
-  --accent: #2370cd; --accent-h: #1b64be; --on-accent: #ffffff;
-  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
-  --good: #0aac23; --good-ink: #006c10; --warn: #fbb315; --warn-ink: #0b0b0b; --serious: #f18a59; --crit: #dc3c3d; --crit-ink: #a62a2b;
-  --neutral-bg: rgba(25,25,25,.06); --row-hover: #f2f5fa;
-  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647; --cn: #7c828d;
-  --sz1: #17806f; --sz2: #4a62b8; --sz3: #8a4fa0;
+  --page: #ffffff; --surface: #ffffff; --border: #e3e3e0; --ink: #25262b; --ink2: #63666e; --hair: #eeeeeb;
+  --accent: #3565c0; --accent-h: #28509c; --on-accent: #ffffff;
+  --shadow: none;
+  --good: #3d9a63; --good-ink: #256540; --warn: #e0a63a; --warn-ink: #2a1f00; --serious: #f18a59; --crit: #c9483f; --crit-ink: #a03630;
+  --neutral-bg: rgba(37,38,43,.06); --row-hover: #f6f6f4;
+  --c1: #4673c9; --c2: #c26a45; --c3: #3a9080; --c4: #b98d20; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647; --cn: #85888f;
+  --sz1: #256b5d; --sz2: #4b5a98; --sz3: #7d4f89;
+  --k1: #f3f3f1; --k2: #fbf3e1; --k3: #e8f0fb; --k4: #e8f4ec; --d1: #9a9da5; --d2: #d9a02f; --d3: #4d80d8; --d4: #46a36c;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0b0b0b; --surface: #17181b; --border: #2a2d33; --ink: #efefef; --ink2: #9c9c9c; --hair: #25272c;
-    --accent: #519ced; --accent-h: #6aaaf0; --on-accent: #0b0b0b; --shadow: none;
-    --good-ink: #0aac23; --crit-ink: #ee6a6b; --neutral-bg: rgba(255,255,255,.08); --row-hover: #1d1f24;
-    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263; --cn: #8b9099;
-    --sz1: #3fb7a2; --sz2: #8498e0; --sz3: #c08ad8;
-  }
+/* dark only when the reader asks for it with the button of the header, whatever the browser prefers */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #17181c; --surface: #24262c; --border: #353841; --ink: #e9eaee; --ink2: #a0a4af; --hair: #31343c;
+  --accent: #8aaef5; --accent-h: #a9c4fa; --on-accent: #14151a;
+  --good: #62b987; --good-ink: #7fcf9f; --warn: #dcaa4b; --warn-ink: #14151a; --crit: #e0716a; --crit-ink: #ee918b;
+  --neutral-bg: rgba(255,255,255,.08); --row-hover: #2c2f37;
+  --c1: #7fa5ee; --c2: #e39470; --c3: #67bba9; --c4: #d9b054; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263; --cn: #8f939d;
+  --sz1: #6fc3b1; --sz2: #a0aeea; --sz3: #c79bd3;
+  --k1: #1e2025; --k2: #1e2025; --k3: #1e2025; --k4: #1e2025;
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 76px; }
@@ -43,7 +47,7 @@ svg.ic.sm { width: 14px; height: 14px; }
 svg.ic.fill { fill: currentColor; stroke: none; }
 
 /* app bar */
-.appbar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
+.appbar { position: sticky; top: 0; z-index: 10; background: var(--page); border-bottom: 1px solid var(--border); }
 .appbar .in { max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 56px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--ink); }
 .brand svg { width: 24px; height: 24px; color: var(--accent); }
@@ -58,7 +62,7 @@ svg.ic.fill { fill: currentColor; stroke: none; }
 .btn:hover { border-color: var(--accent); color: var(--accent); background: var(--surface); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover { background: var(--accent-h); border-color: var(--accent-h); color: var(--on-accent); }
-.btn.icon { width: 32px; padding: 0; }
+.btn.icon { width: 32px; padding: 0; } .btn.icon[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .btn.ok { border-color: var(--good); color: var(--good-ink); }
 .btn.sm { height: 28px; }
 .linkbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 500; padding: 0; cursor: pointer; }
@@ -76,7 +80,7 @@ svg.ic.fill { fill: currentColor; stroke: none; }
 .chip.warn { background: var(--warn); color: var(--warn-ink); font-weight: 600; }
 .chip.warnt { background: color-mix(in srgb, var(--warn) 22%, transparent); }
 .chip.serious { background: var(--serious); color: #0b0b0b; font-weight: 600; }
-.chip.crit { background: var(--crit); color: #fff; font-weight: 600; }
+.chip.crit { background: var(--crit); color: var(--on-accent); font-weight: 600; }
 .chip.critt { background: color-mix(in srgb, var(--crit) 14%, transparent); color: var(--crit-ink); font-weight: 600; }
 .chip.neutral { color: var(--ink2); }
 .pill { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; font-family: var(--mono); font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); white-space: nowrap; flex: none; }
@@ -84,6 +88,7 @@ svg.ic.fill { fill: currentColor; stroke: none; }
 
 /* layout */
 main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
+body.wide main, body.wide .appbar .in { max-width: 1720px; }
 .page-title { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
 .lede { color: var(--ink2); font-size: 16px; margin: 6px 0 20px; max-width: 70ch; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -115,40 +120,94 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .kpi.static { cursor: default; }
 .kpi.static:hover { border-color: var(--border); }
 
-/* project cards (Hoy): a <details> per work */
+/* Hoy: one column per stage, one card per work */
 .hfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 #sec-proyectos { gap: 12px; }
-.hfilters .tools { margin-left: auto; display: flex; gap: 6px; }
-.pcard { margin-bottom: 8px; }
-.pcard > summary { display: flex; flex-direction: column; gap: 2px; padding: 12px 20px; cursor: pointer; list-style: none; border-radius: 11px; }
-.pcard[open] > summary { border-radius: 11px 11px 0 0; }
-.pcard > summary::-webkit-details-marker, .psec > summary::-webkit-details-marker { display: none; }
-.pcard > summary:hover, .psec > summary:hover { background: var(--row-hover); }
-.pcard[open] > summary { border-bottom: 1px solid var(--hair); }
-.pc-row { display: flex; align-items: center; gap: 6px 16px; }
-.pc-lead { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
-.caret { color: var(--ink2); transition: transform 120ms; }
-.pcard:not([open]) .caret, .psec:not([open]) .caret { transform: rotate(-90deg); }
-.pc-title { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.kboard { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 14px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+@media (max-width: 620px) { .kboard { grid-template-columns: minmax(0, 1fr); } }
+.kcol { min-width: 0; min-height: 200px; border-radius: 14px; padding: 10px; }
+.k-backlog { background: var(--k1); --kd: var(--d1); } .k-sprint { background: var(--k2); --kd: var(--d2); } .k-development { background: var(--k3); --kd: var(--d3); } .k-done { background: var(--k4); --kd: var(--d4); }
+.kcol.over { outline: 2px dashed var(--kd); outline-offset: -2px; }
+.kcol h2 { display: flex; align-items: center; gap: 9px; padding: 3px 6px 11px; font-size: 15px; font-weight: 650; }
+.kcol h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--kd); }
+.kcol h2 span { font-weight: 500; color: var(--ink2); }
+.kcard { display: flex; flex-direction: column; gap: 7px; width: 100%; margin-bottom: 8px; padding: 12px 14px 11px; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); cursor: pointer; transition: box-shadow 120ms, border-color 120ms; }
+.kcard[draggable] { cursor: grab; }
+.kcard:hover { border-color: var(--kd); box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+.kcard.drag { opacity: .35; }
+.ktitle { font-size: 15px; font-weight: 620; line-height: 1.32; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.knext, .khit { display: block; font-size: 13.5px; line-height: 1.38; color: var(--ink2); overflow-wrap: anywhere; }
+.kfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 2px; font-size: 12.5px; color: var(--ink2); }
+.kprog { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; }
+.kbar { width: 54px; height: 5px; border-radius: 4px; background: var(--neutral-bg); overflow: hidden; }
+.kbar i { display: block; height: 100%; background: var(--kd); }
+
+/* the window of a project: header and foot stay, the middle scrolls */
+dialog#pdlg { width: min(1240px, 95vw); max-width: none; max-height: 94vh; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 25px 80px rgba(0,0,0,.35); overflow: hidden; }
+dialog#pdlg::backdrop { background: rgba(11,13,18,.45); }
+#pwin { display: flex; flex-direction: column; max-height: calc(94vh - 2px); }
+.phead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 14px 20px 12px; border-bottom: 1px solid var(--hair); }
+.phead h2 { flex: 1 1 280px; min-width: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; outline: none; }
+.pcols { display: flex; flex-wrap: wrap; gap: 5px; }
+.pscroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.pgrid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.pgrid.side { grid-template-columns: minmax(0, 1fr) 290px; }
+.pmain { min-width: 0; padding-bottom: 6px; }
+.paside { min-width: 0; padding: 12px 18px; border-left: 1px solid var(--hair); }
+.paside .pc-over { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; }
+.paside .pc-over p { font-size: 13.5px; }
+.pprs h4 { font-size: 12px; font-weight: 600; color: var(--ink2); margin-bottom: 4px; }
+.pprs + .pc-over { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.ppr { padding: 3px 0; }
+.ppr a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; text-decoration: none; overflow-wrap: anywhere; }
+.ppr a:hover { text-decoration: underline; }
+.ppr .li-sub { padding-left: 20px; }
+@media (max-width: 900px) { .pgrid.side { grid-template-columns: minmax(0, 1fr); } .paside { border-left: 0; border-top: 1px solid var(--hair); } }
 .pc-who { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
-.pc-who .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc, var(--cn)); }
-.pc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; border-bottom: 1px solid var(--hair); }
+.pc-who .dot, .kfoot .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc, var(--cn)); flex: none; }
+.pc-who .dot, .kctx .dot { display: inline-block; }
+.kctx { display: inline-flex; align-items: center; gap: 6px; }
+.pc-title { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.pc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 20px; border-bottom: 1px solid var(--hair); }
 .pc-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.pc-prog { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .progress.thin { width: 56px; height: 5px; }
-.pc-goal { font-size: 13px; color: var(--ink2); padding-left: 26px; }
-.ogroup + .ogroup { border-top: 1px solid var(--hair); }
-.ohead { padding: 12px 20px 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); }
-.ogroup .trow:first-child { border-top: 0; }
-.pc-body { padding-bottom: 4px; }
+.ogroup, .ostage { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 7px 12px 3px 20px; }
+.ogroup > *, .ostage > * { grid-column: 1 / -1; min-width: 0; }
+.ogroup + .ogroup, .ogroup + .ostage, .ostage + .ogroup, .ostage + .ostage { border-top: 1px solid var(--hair); }
+.ohead { font-size: 13px; font-weight: 600; color: var(--ink2); }
 .pc-none, .pc-narrow { padding: 12px 20px 8px; }
-.pc-steps ul { padding: 6px 20px 8px 38px; font-size: 14px; }
-.pc-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--hair); }
-.psec { margin-bottom: 12px; }
-.psec > summary { display: flex; align-items: center; gap: 10px; padding: 12px 20px; font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }
-.psec[open] > summary { border-bottom: 1px solid var(--hair); }
-.pbody { padding: 12px 12px 0; background: var(--page); border-radius: 0 0 12px 12px; }
-.closedbox { margin-bottom: 12px; }
+.pc-steps { padding: 0 20px; }
+.pc-steps ul { padding: 6px 0 8px 18px; font-size: 14px; }
+.pc-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--hair); }
+/* a task of the window: one line, the rest unfolds */
+.prow { border-radius: 7px; }
+.prow:hover { background: var(--row-hover); }
+.tl { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 28px; padding: 0 6px 0 2px; cursor: pointer; }
+.tl .tgl { width: 22px; height: 22px; }
+.tstate { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--cn); flex: none; }
+.tstate.on { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.tstate.blocked { border-color: var(--warn); border-style: dashed; }
+.tl .pill { min-width: 30px; padding: 0; background: none; color: var(--ink2); }
+.tl .tname { flex: 1 1 200px; min-width: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl .tstate.on ~ .tname { font-weight: 650; }
+.tsig { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.tsig .chip { height: 20px; font-size: 11.5px; }
+.tsig a.chip { text-decoration: none; }
+.tsig a.chip:hover { text-decoration: underline; }
+.acts { display: flex; gap: 2px; flex: none; opacity: 0; }
+.prow:hover .acts, .acts:focus-within { opacity: 1; }
+.acts .btn { height: 26px; width: 26px; border-color: transparent; background: none; }
+@media (hover: none) { .acts { opacity: 1; } }
+/* narrow: the name and the copy buttons on the first line, the signals under the name */
+@media (max-width: 620px) {
+  .phead h2 { font-size: 17px; }
+  .acts { opacity: 1; order: 1; }
+  .tl .tname { flex-basis: calc(100% - 160px); white-space: normal; }
+  .tsig { order: 2; flex-basis: 100%; justify-content: flex-start; padding-left: 68px; }
+}
+.tx { display: grid; gap: 8px; padding: 2px 10px 12px 54px; }
+.tx .tdetail { margin: 0; font-size: 13.5px; }
+@media (max-width: 620px) { .tx { padding-left: 24px; } }
 .pc-head { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; border-bottom: 1px solid var(--hair); }
 .pc-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .wcard .pc-title { font-size: 16px; font-weight: 600; }
@@ -156,12 +215,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .trow { display: flex; gap: 16px; align-items: flex-start; padding: 12px 20px; border-top: 1px solid var(--hair); }
 .trow:first-child { border-top: 0; }
 .trow.mine { background: color-mix(in srgb, var(--accent) 4%, transparent); }
-.trow.other .tname { color: var(--ink2); }
 .tmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .thead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .tname { font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.ndoing { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--accent); }
-.ndoing::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .tdesc { font-size: 14px; color: var(--ink2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); line-clamp: var(--lines, 2); overflow: hidden; }
 .tdesc.open { display: block; }
 .trow .tdesc { font-size: 13px; color: var(--ink2); }
@@ -183,12 +239,13 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; outline: none; }
 .tdesc strong { color: var(--ink); font-weight: 600; }
 .tside { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 46%; }
 .tside .chip { height: 24px; }
-@media (max-width: 760px) { .trow { flex-direction: column; gap: 8px; } .tside { align-self: flex-start; justify-content: flex-start; max-width: none; } .pc-head { flex-direction: column; } .hfilters .tools { margin-left: 0; } }
+@media (max-width: 760px) { .trow { flex-direction: column; gap: 8px; } .tside { align-self: flex-start; justify-content: flex-start; max-width: none; } .pc-head { flex-direction: column; } }
 
 /* copy orders menu */
 .more { position: relative; display: inline-flex; }
 .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 180px; display: flex; flex-direction: column; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
 .menu.left { right: auto; left: 0; }
+.menu.up { top: auto; bottom: calc(100% + 4px); }
 .menu button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
 .menu button:hover { background: var(--row-hover); color: var(--accent); }
 
@@ -326,7 +383,7 @@ tr.detail ul { padding-left: 16px; }
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 16px; border-radius: 8px; font-size: 13px; z-index: 20; }
 footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px; }
-/* Hoy: the date with the folded lists, groups, project cards, tasks that unfold */
+/* Hoy: the date with the folded lists, the project window, tasks that unfold */
 .hhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; margin-bottom: 18px; }
 .hdate { font-size: 20px; font-weight: 600; }
 .hlists { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-left: auto; }
@@ -335,9 +392,7 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 .hbtn:hover { background: var(--neutral-bg); color: var(--ink); }
 .hbtn[aria-expanded="true"], .hbtn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .hpanel { margin-bottom: 20px; }
-.sit { font-size: 15px; font-weight: 600; margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
-.sit:first-child { margin-top: 8px; }
-.pc-next { display: flex; align-items: center; gap: 8px; padding-left: 26px; font-size: 13px; min-width: 0; }
+.pc-next { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; max-width: 100%; }
 .pc-next > * { flex: none; }
 .pc-next .nl { color: var(--ink2); }
 .pc-next .nbtn { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
@@ -353,8 +408,13 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 .pc-over p { font-size: 14px; }
 .diagbtn { border: 1px solid var(--hair); border-radius: 8px; background: #fff; padding: 4px; cursor: zoom-in; display: block; max-width: 100%; }
 .diagbtn img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
-.ostage { padding: 10px 20px 2px; }
-.pcard .ohead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding-bottom: 4px; }
+.pwin .ohead { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; padding-bottom: 2px; }
+.pwin .ohead .chip { height: 18px; font-size: 11.5px; padding: 0; background: none; }
+.pwin .donefold { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; padding: 0 8px 0 12px; font-size: 12.5px; }
+.pwin .donefold summary { white-space: nowrap; }
+.pwin .donefold[open] { grid-column: 1 / -1; grid-row: 3; justify-self: start; padding: 4px 0 6px 30px; }
+.pwin .donefold[open] summary { white-space: normal; }
+@media (max-width: 620px) { .pwin .ohead { grid-column: 1 / -1; } .pwin .donefold { grid-column: 1 / -1; grid-row: 3; justify-self: start; padding: 2px 0 4px; } }
 .wdate { font-weight: 400; text-transform: none; color: var(--ink2); }
 .donecard { margin-top: 8px; }
 .donecard .donefold { padding: 0; }
@@ -379,7 +439,7 @@ footer { color: var(--ink2); font-size: 12px; text-align: center; padding: 24px;
 dialog#dlg { max-width: 94vw; max-height: 94vh; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); color: var(--ink); }
 dialog#dlg::backdrop { background: rgba(0, 0, 0, .5); }
 dialog#dlg img { display: block; max-width: 88vw; max-height: 78vh; margin-top: 8px; background: #fff; }
-@media (max-width: 760px) { .pc-over { grid-template-columns: minmax(0, 1fr); } .pc-row { flex-wrap: wrap; } .pc-next { padding-left: 0; } .hlists { margin-left: -8px; } }
+@media (max-width: 760px) { .pc-over { grid-template-columns: minmax(0, 1fr); } .hlists { margin-left: -8px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -388,6 +448,7 @@ dialog#dlg img { display: block; max-width: 88vw; max-height: 78vh; margin-top: 
 <main id="main" tabindex="-1"></main>
 <footer id="foot"></footer>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<dialog id="pdlg"><div id="pwin" class="pwin"></div></dialog>
 <dialog id="dlg"><button type="button" class="btn sm" id="dlgx"></button><img id="dlgimg" alt=""></dialog>
 <noscript>This page needs JavaScript to show the data.</noscript>
 <script type="application/json" id="board-data">
@@ -415,7 +476,7 @@ var Board = (function () {
       pt_doctor: 'Doctor', pt_doctor_v: 'ok {o} · warnings {w} · failures {f}', pt_blocks: 'Blocks, last {n} days', pt_blocks_v: '{t} in total · {r} real work · {d} development',
       pt_blocks_x: '{f} with friction · {p} probable false positives', pt_noblocks: 'No decision log on that machine', pt_clean: 'No warnings or failures.', pt_issues: 'Warnings and failures',
       pt_guards: 'What the guards blocked',
-      updated: 'Updated', reload: 'Reload', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
+      updated: 'Updated', reload: 'Reload', theme_dark: 'Dark theme', pull: 'Copy the command that brings new commits', pull_ok: 'Command copied: paste it in a terminal. The board reloads by itself.', stale: 'Old data: run bin/board again',
       copy: 'Copy phrase', copied: 'Copied ✓', copy_fail: 'Could not copy: select the text and copy it by hand.',
       menu_more: 'More orders', o_pause: 'Pause', o_close: 'Close', o_done: 'Mark as done', o_delegate: 'Delegate',
       age_today: 'since today', age_one: 'for 1 day', age_n: 'for {n} days',
@@ -429,19 +490,18 @@ var Board = (function () {
       ph_delegate: 'you are the architect of {slug} ({path}): delegate task {id} {name}; show me the brief before saving it',
       copy_path: 'Copy path', copy_resume: 'Copy phrase to resume', copy_claude: 'Copy phrase for Claude', open_work: 'Open work',
       head_today: 'Today, {d}', today_word: 'today',
-      s_curso: 'Tasks in progress', s_avisos: 'Alerts', s_pausa: 'Paused ({n})',
-      s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates', s_prs: 'Open pull requests', pr_of: 'Pull request {r}#{n}',
+      s_curso: 'Tasks in progress', s_avisos: 'Alerts',
+      s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates', s_prs: 'Pull requests of its tasks', pr_of: 'Pull request {r}#{n}',
       e_proyectos: 'No open projects.', e_esperando: 'Nobody is keeping you waiting.', e_avisos: 'No alerts.', e_fechas: 'No dated tasks.',
       k_more: '+{n} more',
-      f_expand: 'Expand all', f_collapse: 'Collapse all', you: 'You', n_doing: '{n} in progress', n_waits: '{n} waits for others|{n} wait for others',
-      last_act: 'Last activity', next_steps: 'Next steps', show_all_tasks: 'show all ({n})', closed_title: 'In closed works',
+      col_backlog: 'Backlog', col_sprint: 'Sprint', col_development: 'Development', col_done: 'Done', col_label: 'Column', t_todo: 'Not started', you: 'You', n_doing: '{n} in progress', n_waits: '{n} waits for others|{n} wait for others',
+      last_act: 'Last activity', next_steps: 'Next steps', show_all_tasks: 'show all ({n})',
       r_projects: '{n} project|{n} projects', r_tasks: '{n} task|{n} tasks', r_closed: '{n} in closed works', r_none: 'Nothing matches “{q}”.',
       search_ph: 'Search project or task', search_label: 'Search projects and tasks',
       av_review: 'To review', av_dorm: 'Sleeping', av_result: 'Result to review: {id} {name}', av_deleg: 'Order with no answer for {n} days: {id} {name}', av_noans: 'No answer', x_review_next: 'Review the result: {name}',
       see_all: 'see all ({n})', show_less: 'show fewer', more: 'See more', less: 'See less', no_desc: 'No description in the ROADMAP',
       needs_lbl: 'Needs', sz_minutes: 'minutes', sz_session: 'one session', sz_days: 'several days', f_quick: 'Quick wins: minutes',
       your_turn_chip: 'Your turn', doing_chip: 'In progress',
-      x_g_need: 'Need something from you', x_g_wait: 'Waiting for others', x_g_run: 'Running, nothing pending from you',
       x_mine: 'Yours: {n}|Yours: {n}', x_news: '{n} new record|{n} new records', x_next: 'Next', x_now: 'Now', x_tasks_of: '{d} of {t} tasks', x_plan_now: 'of the current plan', x_old: 'Date of this note',
       x_what: 'What it is', x_where: 'Where we are', x_why: 'Why', x_steps: 'Steps', x_done_when: 'Done when', x_unexplained: 'Not explained yet',
       x_brief: 'Brief', x_result: 'Latest result', x_after: 'After', x_after_t: 'Comes after {ids}', x_blocked: 'Blocked',
@@ -503,7 +563,7 @@ var Board = (function () {
       pt_doctor: 'Doctor', pt_doctor_v: 'ok {o} · avisos {w} · fallos {f}', pt_blocks: 'Bloqueos, últimos {n} días', pt_blocks_v: '{t} en total · {r} en trabajo real · {d} en desarrollo',
       pt_blocks_x: '{f} con fricción · {p} falsos positivos probables', pt_noblocks: 'Sin registro de decisiones en ese equipo', pt_clean: 'Sin avisos ni fallos.', pt_issues: 'Avisos y fallos',
       pt_guards: 'Lo que han bloqueado los guards',
-      updated: 'Actualizado', reload: 'Recargar', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
+      updated: 'Actualizado', reload: 'Recargar', theme_dark: 'Tema oscuro', pull: 'Copiar el comando que trae los commits nuevos', pull_ok: 'Comando copiado: pégalo en la terminal. El panel se recarga solo.', stale: 'Datos antiguos: vuelve a lanzar bin/board',
       copy: 'Copiar frase', copied: 'Copiada ✓', copy_fail: 'No se pudo copiar: selecciona el texto y cópialo a mano.',
       menu_more: 'Más órdenes', o_pause: 'Pausar', o_close: 'Cerrar', o_done: 'Dar por hecha', o_delegate: 'Delegar',
       age_today: 'desde hoy', age_one: 'desde hace 1 día', age_n: 'desde hace {n} días',
@@ -517,19 +577,18 @@ var Board = (function () {
       ph_delegate: 'eres el arquitecto de {slug} ({path}): delega la tarea {id} {name}; enséñame el brief antes de guardarlo',
       copy_path: 'Copiar ruta', copy_resume: 'Copiar frase para retomar', copy_claude: 'Copiar frase para Claude', open_work: 'Abrir ficha',
       head_today: 'Hoy, {d}', today_word: 'hoy',
-      s_curso: 'Tareas en curso', s_avisos: 'Avisos', s_pausa: 'En pausa ({n})',
-      s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas', s_prs: 'PR abiertas', pr_of: 'PR {r}#{n}',
+      s_curso: 'Tareas en curso', s_avisos: 'Avisos',
+      s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas', s_prs: 'PR de sus tareas', pr_of: 'PR {r}#{n}',
       e_proyectos: 'No hay proyectos abiertos.', e_esperando: 'Nadie te hace esperar.', e_avisos: 'Sin avisos.', e_fechas: 'Ninguna tarea con fecha.',
       k_more: '+{n} más',
-      f_expand: 'Desplegar todo', f_collapse: 'Plegar todo', you: 'Tú', n_doing: '{n} en curso', n_waits: '{n} espera a otros|{n} esperan a otros',
-      last_act: 'Última actividad', next_steps: 'Siguientes pasos', show_all_tasks: 'mostrar todas ({n})', closed_title: 'En trabajos cerrados',
+      col_backlog: 'Backlog', col_sprint: 'Sprint', col_development: 'Development', col_done: 'Done', col_label: 'Columna', t_todo: 'Sin empezar', you: 'Tú', n_doing: '{n} en curso', n_waits: '{n} espera a otros|{n} esperan a otros',
+      last_act: 'Última actividad', next_steps: 'Siguientes pasos', show_all_tasks: 'mostrar todas ({n})',
       r_projects: '{n} proyecto|{n} proyectos', r_tasks: '{n} tarea|{n} tareas', r_closed: '{n} en trabajos cerrados', r_none: 'Nada coincide con «{q}».',
       search_ph: 'Buscar proyecto o tarea', search_label: 'Buscar proyectos y tareas',
       av_review: 'Por revisar', av_dorm: 'Dormido', av_result: 'Resultado por revisar: {id} {name}', av_deleg: 'Encargo sin respuesta desde hace {n} días: {id} {name}', av_noans: 'Sin respuesta', x_review_next: 'Revisar el resultado: {name}',
       see_all: 'ver todas ({n})', show_less: 'ver menos', more: 'Ver más', less: 'Ver menos', no_desc: 'Sin descripción en la ROADMAP',
       needs_lbl: 'Falta', sz_minutes: 'minutos', sz_session: 'una sesión', sz_days: 'varios días', f_quick: 'Lo que cuesta minutos',
       your_turn_chip: 'Te toca', doing_chip: 'En curso',
-      x_g_need: 'Necesitan algo de ti', x_g_wait: 'Esperando a otros', x_g_run: 'En marcha, sin nada pendiente de ti',
       x_mine: 'Te toca {n}|Te tocan {n}', x_news: '{n} novedad|{n} novedades', x_next: 'Siguiente', x_now: 'Ahora', x_tasks_of: '{d} de {t} tareas', x_plan_now: 'del plan vigente', x_old: 'Fecha de esta nota',
       x_what: 'Qué es', x_where: 'Dónde estamos', x_why: 'Para qué', x_steps: 'Pasos', x_done_when: 'Hecha cuando', x_unexplained: 'Sin explicar todavía',
       x_brief: 'Brief', x_result: 'Último resultado', x_after: 'Después', x_after_t: 'Va después de {ids}', x_blocked: 'Bloqueada',
@@ -699,12 +758,23 @@ var Board = (function () {
     var s = T(lang);
     return { days: n, since: since, warn: n >= 7, label: n === 0 ? s.age_today : n === 1 ? s.age_one : fill(s.age_n, { n: n }) };
   }
-  // pull requests linked in the open tasks of a work (roadmap.tasks[].prs): one entry per link, with its wait
+  function isPr(pr) { return !!pr && /^https:\/\/github\.com\/[^\/]+\/[^\/]+\/pull\/\d+$/.test(String(pr.url)); }
+  // one entry per pull request, with the tasks that name it; the first item (the longest wait, in a sorted list) gives the wait
+  function prsByLink(items) {
+    var out = [], at = Object.create(null);
+    items.forEach(function (x) {
+      var e = at[x.pr.url];
+      if (!e) { e = at[x.pr.url] = Object.assign({}, x, { tasks: [] }); out.push(e); }
+      if (!e.tasks.some(function (y) { return y.work === x.work && y.task === x.task; })) e.tasks.push({ work: x.work, task: x.task });
+    });
+    return out;
+  }
+  // pull requests linked in the open tasks of a work (roadmap.tasks[].prs): one item per task and link, with its wait
   function prItems(w, today, lang) {
     var out = [];
     tasksOf(w).filter(isOpenTask).forEach(function (t) {
       (t.prs || []).forEach(function (pr) {
-        if (!pr || !/^https:\/\/github\.com\/[^\/]+\/[^\/]+\/pull\/\d+$/.test(String(pr.url))) return;
+        if (!isPr(pr)) return;
         out.push({ work: w, task: t, pr: pr, label: pr.repo + '#' + pr.number, who: t.waiting ? t.waiting.who : null, age: t.waiting ? waitAge(lang, t.waiting.since, today) : null });
       });
     });
@@ -724,7 +794,7 @@ var Board = (function () {
       if (lag !== null && lag >= README_LAG) add('readme', fill(s.h_readme, { n: lag }));
       var age = w.date ? diff(w.date, today) : null;
       if (age !== null && age >= LESSONS_AGE && recs.length >= LESSONS_RECORDS && !w.lessons) add('lessons', fill(s.h_lessons, { d: age, r: recs.length }));
-      var slow = prItems(w, today, lang).filter(function (x) { return x.age && x.age.warn; });
+      var slow = prsByLink(prItems(w, today, lang).filter(function (x) { return x.age && x.age.warn; }));
       if (slow.length) add('pr', cnt(lang, 'h_pr', slow.length), slow.map(function (x) { return { text: x.label, href: x.pr.url }; }));
     });
     return out;
@@ -959,19 +1029,19 @@ var Board = (function () {
         work: w, path: w.path, name: workName(w), slot: ctxSlot(data, w.context), paused: w.status === 'paused',
         items: items, groups: groupItems(w, items, lang), allCount: items.length,
         doing: doing, done: done, total: total, pct: total ? Math.round(100 * done / total) : 0,
-        waits: waitN, mineN: mineN, group: mineN ? 'need' : waitN ? 'wait' : 'run',
+        waits: waitN, mineN: mineN,
         next: nextC, stages: stagesOf(w, all), objP: objProgress(w, all), doneTasks: doneTasks, planNow: !!(w.progress && w.progress.source === 'current'),
         what: (w.summary && w.summary.what) || '', where: (w.summary && w.summary.where) || '', whereDate: (w.summary && w.summary.where_date) || null, diagram: w.diagram && safeImg(w.diagram.src) ? w.diagram : null,
         nearest: near, nextDue: near ? near.due : null, dueSoon: soon, defaultOpen: doing > 0 || soon,
         lastChange: w.last_change || null, idle: w.days_idle === undefined ? null : w.days_idle, nextSteps: realItems(w.next_steps),
-        narrowed: false, forceOpen: false
+        narrowed: false
       });
     });
     return out.sort(cmpCards);
   }
   // The project list of Hoy. f: { q, ctx: [contexts], showAll: { path: true }, quick: true }  (quick: only the tasks that need minutes)
   // A project is shown when it matches or any of its open tasks matches; when only tasks match, the card is
-  // forced open and narrowed to those tasks (unless f.showAll[path]). Closed works are listed apart.
+  // narrowed to those tasks (unless f.showAll[path]). Closed works come apart.
   function viewProjects(data, today, f) {
     f = f || {};
     var lang = data.language, ts = terms(f.q), ctx = f.ctx || [], showAll = f.showAll || {};
@@ -986,20 +1056,20 @@ var Board = (function () {
         var hits = c.items.filter(function (it) { var th = taskHay(it.task); return hasAll(ts, th) || (!pm && hasAll(ts, wh + ' ' + th)); });
         if (!pm && !hits.length) return;
         nTasks += hits.length;
-        c = Object.assign({}, c, { projectMatch: pm, hits: hits.length, forceOpen: true });
+        c = Object.assign({}, c, { projectMatch: pm, hits: hits.length });
         if (!pm && !showAll[c.path]) { c.narrowed = true; c.items = hits; c.groups = groupItems(c.work, hits, lang); }
       }
       if (f.quick) {
         var qs = c.items.filter(function (it) { return it.needs && it.needs.size === 'minutes'; });
         if (!qs.length) return;
-        c = Object.assign({}, c, { forceOpen: true });
+        c = Object.assign({}, c);
         if (!showAll[c.path]) { c.narrowed = true; c.items = qs; c.groups = groupItems(c.work, qs, lang); }
       }
       if (f.kf === 'doing') {   // the "tasks in progress" filter of Hoy (open projects only, as its number counts)
         if (c.paused) return;
         var ks = c.items.filter(function (it) { return it.task.state === 'doing'; });
         if (!ks.length) return;
-        c = Object.assign({}, c, { forceOpen: true });
+        c = Object.assign({}, c);
         if (!showAll[c.path]) { c.narrowed = true; c.items = ks; c.groups = groupItems(c.work, ks, lang); }
       }
       (c.paused ? paused : active).push(c);
@@ -1019,6 +1089,41 @@ var Board = (function () {
       counts: { projects: active.length + paused.length, tasks: nTasks, closed: closed.length }
     };
   }
+  // ---------------------------------------------------------------- view model: the columns of Hoy
+  var COLS = ['backlog', 'sprint', 'development', 'done'], DONE_SHOWN = 5;
+  // where a work starts when nobody has placed it yet
+  function startColumn(w, today) {
+    if (isClosed(w)) return 'done';
+    if (w.status === 'paused') return 'backlog';
+    var n = w.last_change ? diff(w.last_change, today) : null;
+    return n !== null && n <= 1 ? 'development' : 'sprint';
+  }
+  // stored: { path: column }. Every open work gets a place the first time it is seen; a closed one is never stored.
+  function placeWorks(works, stored, today) {
+    var place = Object.assign({}, stored), added = false;
+    (works || []).forEach(function (w) {
+      if (isLive(w) && COLS.indexOf(place[w.path]) < 0) { place[w.path] = startColumn(w, today); added = true; }
+    });
+    return { place: place, added: added };
+  }
+  function columnOf(w, place, today) { return !isClosed(w) && COLS.indexOf(place[w.path]) >= 0 ? place[w.path] : startColumn(w, today); }
+  // the four columns for a view of viewProjects. f: the filters of that view ({ ctx, quick, kf }).
+  // Done also has the closed works: the ones that match a search, else the latest ones (none under a task filter).
+  function boardColumns(data, view, place, today, f) {
+    f = f || {};
+    var ctx = f.ctx || [];
+    var closed = view.terms.length ? view.closed : (f.quick || f.kf) ? [] : (data.works || []).filter(function (w) {
+      return w.status === 'closed' && (!ctx.length || ctx.indexOf(w.context) >= 0);
+    }).sort(function (a, b) { return cmpStr(b.last_change || '', a.last_change || '') || cmpStr(workName(a), workName(b)); }).slice(0, DONE_SHOWN)
+      .map(function (w) { return { work: w, name: workName(w), slot: ctxSlot(data, w.context), tasks: [] }; });
+    var all = view.active.concat(view.paused).map(function (c) { return { work: c.work, name: c.name, slot: c.slot, card: c, tasks: [] }; })
+      .sort(function (a, b) { return cmpCards(a.card, b.card); })
+      .concat(closed.map(function (x) { return { work: x.work, name: x.name, slot: x.slot, card: null, tasks: x.tasks }; }));
+    return COLS.map(function (k) { return { key: k, items: all.filter(function (x) { return columnOf(x.work, place, today) === k; }) }; });
+  }
+  // the title of a card, without the [tag] some titles start with
+  function shortTitle(name) { return String(name).replace(/^\s*\[[^\]]*\]\s*/, '') || String(name); }
+
   // How fresh the check-work review is (data.check_info, written by bin/board): state ok | stale | none | off
   function reviewNote(data, now) {
     var ci = data.check_info, t = T(data.language);
@@ -1088,6 +1193,7 @@ var Board = (function () {
     var prs = [];
     active.forEach(function (c) { prItems(c.work, today, lang).forEach(function (x) { x.mine = !!(data.owner && x.who && same(x.who, data.owner)); prs.push(x); }); });
     prs.sort(function (a, b) { return (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id) || a.pr.number - b.pr.number; });
+    prs = prsByLink(prs);
     var nEsp = esperando.reduce(function (n, g) { return n + g.items.length; }, 0);
     var kpi = { curso: { n: doing }, esperando: { n: nEsp } };   // the two numbers of the heading that are not the length of a list
     return {
@@ -1265,6 +1371,7 @@ var Board = (function () {
     stripMd: stripMd, mdTokens: mdTokens, plain: plain, cmpId: cmpId, isLive: isLive, isClosed: isClosed, isNothing: isNothing, initials: initials,
     taskDesc: taskDesc, taskItem: taskItem, expOf: expOf, nextOf: nextOf, stagesOf: stagesOf, safeImg: safeImg, newsOf: newsOf, docBlocks: docBlocks, needsOf: needsOf, needsView: needsView, contextList: contextList, ctxSlot: ctxSlot, headTitle: headTitle,
     norm: norm, terms: terms, hasAll: hasAll, hlParts: hlParts, buildCards: buildCards, viewProjects: viewProjects,
+    COLS: COLS, startColumn: startColumn, placeWorks: placeWorks, columnOf: columnOf, boardColumns: boardColumns, shortTitle: shortTitle, prsByLink: prsByLink,
     workOrders: workOrders, taskOrders: taskOrders, waitAge: waitAge, viewHealth: viewHealth,
     reviewNote: reviewNote, viewHoy: viewHoy, viewCartera: viewCartera, viewFicha: viewFicha, viewSemana: viewSemana, viewHarness: viewHarness, viewTeams: viewTeams, exportPlain: exportPlain, phrase: phrase
   };
@@ -1274,6 +1381,7 @@ var Board = (function () {
   var data = null, lang = 'en', today = '', toastTimer, clamps = [];
   var Q = '', hlTerms = [], drawNow = null, searchEl = null, searchBox = null, searchTimer;   // search: query, terms to highlight, redraw of the current screen
   var RELOAD_MS = 60000, loadedAt = Date.now();
+  var winPath = null, winOpen = null, dragPath = null;   // the project in the window, how Hoy opens it, the card being dragged
   var CIRCLE = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z';
   var ICONS = {   // constant 24x24 stroke paths; nothing here ever comes from the data
     reload: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'], copy: ['M9 9h11v11H9z', 'M5 15V4h11'], check: ['M5 12.5l4.5 4.5L19 7.5'],
@@ -1322,9 +1430,10 @@ var Board = (function () {
     function ok() { if (okMsg) toast(okMsg, 6000); else toast(s.copied); if (onOk) onOk(); }
     function legacy() {
       var ta = el('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px' });
-      ta.value = text; document.body.appendChild(ta); ta.select();
+      var at = winPath ? document.getElementById('pdlg') : document.body;   // outside a modal window nothing can be selected
+      ta.value = text; at.appendChild(ta); ta.select();
       var good = false; try { good = document.execCommand('copy'); } catch (e) { good = false; }
-      document.body.removeChild(ta);
+      at.removeChild(ta);
       if (good) ok(); else toast(s.copy_fail);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, legacy);
@@ -1367,7 +1476,11 @@ var Board = (function () {
       if (was) return;
       list.className = 'menu'; btn.setAttribute('aria-expanded', 'true');
       openMenu = { box: box, btn: btn, list: list };
-      if (list.getBoundingClientRect().left < 8) list.className = 'menu left';
+      var r = list.getBoundingClientRect(), win = box.closest && (box.closest('.pscroll') || box.closest('dialog'));
+      var side = r.left < 8 ? ' left' : '';
+      // inside the project window a menu that would not fit below opens upwards
+      var up = win && r.bottom > win.getBoundingClientRect().bottom ? ' up' : '';
+      list.className = 'menu' + side + up;
     };
     box.addEventListener('focusout', function (e) { if (openMenu && openMenu.box === box && e.relatedTarget && !box.contains(e.relatedTarget)) closeMenu(false); });
     return box;
@@ -1486,6 +1599,20 @@ var Board = (function () {
     seenOk = lstore('board.seen') !== null;
     seen = m;
   }
+  // the column of each work, kept in the browser by its path. A move that could not be saved lasts as long as the page.
+  var place = {}, unsaved = {};
+  function storedCols() { var m = lstore('board.cols'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function loadCols() {
+    var p = placeWorks(data.works, Object.assign(storedCols(), unsaved), today);
+    place = p.place;
+    if (p.added) lstore('board.cols', place);
+  }
+  function saveCol(path, col) {
+    var m = storedCols();
+    m[path] = place[path] = col;
+    lstore('board.cols', m);
+    if (storedCols()[path] === col) delete unsaved[path]; else unsaved[path] = col;
+  }
   function newsFor(w) { return seenOk ? newsOf(w, seen[w.path]) : []; }
   function markSeen(w) { seen[w.path] = recFiles(w); lstore('board.seen', seen); }
 
@@ -1523,17 +1650,19 @@ var Board = (function () {
     return kids;
   }
   // the toggle of a task and its detail box (built the first time it opens); what is unfolded survives the minute reload
-  function unfold(it) {
+  function unfold(it, onSet) {
     var s = T(lang), key = it.work.path + '|' + it.task.id, box = el('div', { class: 'tdetail hidden' }), built = false;
     var btn = el('button', { type: 'button', class: 'tgl', 'aria-expanded': 'false', 'aria-label': s.x_show + ': ' + it.task.name, title: s.x_show }, [svg('chevron', 'sm')]);
     function set(o, keep) {
       if (o && !built) { taskDetail(it).forEach(function (k) { box.appendChild(k); }); built = true; }
       box.classList.toggle('hidden', !o); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); btn.setAttribute('title', o ? s.x_hide : s.x_show);
+      if (onSet) onSet(o);
       if (!keep) { var st = store('board.tasks') || {}; if (o) st[key] = 1; else delete st[key]; store('board.tasks', st); }
     }
-    btn.onclick = function () { set(btn.getAttribute('aria-expanded') !== 'true'); };
+    function toggle() { set(btn.getAttribute('aria-expanded') !== 'true'); }
+    btn.onclick = toggle;
     if ((store('board.tasks') || {})[key]) set(true, true);
-    return { btn: btn, box: box, open: function () { set(true); } };
+    return { btn: btn, box: box, toggle: toggle, open: function () { set(true); } };
   }
   function taskChips(it) {
     var s = T(lang);
@@ -1558,31 +1687,39 @@ var Board = (function () {
     if (!left.length && !diag) return null;
     return el('div', { class: 'pc-over' }, [el('div', null, left), diag]);
   }
-  // one project card: a <details> whose summary says everything at a glance; the body has the open tasks by objective
+  // a task of the project window: one line; needs, explanation, brief and result unfold under it
   function projTaskRow(it) {
-    var s = T(lang), t = it.task, mark = null, u = unfold(it);
-    var cb = it.desc ? clampBlock(md(it.desc), '', 2, true) : [null, null];
-    if (t.state === 'doing') mark = el('span', { class: 'ndoing' }, [s.doing_chip]);
-    var who = it.mine ? chip('accent', null, s.you) : it.who ? chip('neutral', null, '⇢ ' + it.who) : null;
-    var row = el('div', { class: 'trow' + (it.cls === 'others' ? ' other' : ''), 'data-task': t.id }, [
-      el('div', { class: 'tmain' }, [el('div', { class: 'thead' }, [u.btn, pill(t.id), el('span', { class: 'tname' }, md(t.name)), mark].concat(taskChips(it))), needsLine(it), cb[0], cb[1], u.box].reduce(flat, [])),
-      el('div', { class: 'tside' }, [who, dueChip(it.due)].concat(taskButtons(it)))
+    var s = T(lang), t = it.task, n = it.needs, more = el('div', { class: 'tx hidden' });
+    var u = unfold(it, function (o) { more.classList.toggle('hidden', !o); measureClamps(); });
+    [needsLine(it), it.desc && it.exp.any ? el('p', { class: 'muted small' }, md(it.desc)) : null, u.box].reduce(flat, []).forEach(function (k) { if (k) more.appendChild(k); });
+    var state = t.state === 'doing' ? ['on', s.doing_chip] : it.blocked ? ['blocked', s.x_blocked] : ['', s.t_todo];
+    var prs = prsByLink((t.prs || []).filter(isPr).map(function (p) { return { pr: p, task: t, work: it.work }; }));
+    var signals = taskChips(it).concat([
+      it.mine ? chip('accent', null, s.you) : it.who ? chip('neutral', null, '⇢ ' + it.who) : null,
+      n && n.size ? el('span', { class: 'chip sz sz-' + n.size, title: s.needs_lbl }, [s[SIZES[n.size]]]) : null,
+      dueChip(it.due)
+    ], prs.map(function (x) {
+      return el('a', { class: 'chip good', href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(s.pr_of, { r: x.pr.repo, n: x.pr.number }) }, ['PR #' + x.pr.number]);
+    }));
+    var line = el('div', { class: 'tl', onclick: function (e) { if (!(e.target.closest && e.target.closest('button, a'))) u.toggle(); } }, [
+      u.btn, el('span', { class: 'tstate ' + state[0], role: 'img', 'aria-label': state[1], title: state[1] }), pill(t.id),
+      el('span', { class: 'tname', title: stripMd(t.name) }, md(t.name)),
+      el('span', { class: 'tsig' }, signals), el('span', { class: 'acts' }, taskButtons(it))
     ]);
+    var row = el('div', { class: 'prow', 'data-task': t.id }, [line, more]);
     row.__unfold = u.open;
     return row;
   }
-  function nextLine(c) {
-    var s = T(lang), n = c.next, kids = [el('span', { class: 'nl' }, [s.x_next + ':'])];
+  // "Next: <task>"; pressing it unfolds that task in the window
+  function nextLine(c, root) {
+    var s = T(lang), n = c.next;
     var btn = el('button', { type: 'button', class: 'nbtn' }, hl(n.text));
-    btn.onclick = function (e) {
-      e.preventDefault(); e.stopPropagation();
-      var d = btn.closest('details'); if (d) d.open = true;
-      var rows = d ? d.querySelectorAll('.trow') : [], row = null;
-      Array.prototype.forEach.call(rows, function (r) { if (n.id && r.getAttribute('data-task') === n.id) row = r; });
-      if (row && row.__unfold) { row.__unfold(); row.scrollIntoView({ block: 'center' }); }
+    btn.onclick = function () {
+      Array.prototype.forEach.call(root.querySelectorAll('.prow'), function (row) {
+        if (n.id && row.getAttribute('data-task') === n.id) { row.__unfold(); row.scrollIntoView({ block: 'center' }); }
+      });
     };
-    kids.push(btn);
-    return el('div', { class: 'pc-next' }, kids);
+    return el('div', { class: 'pc-next' }, [el('span', { class: 'nl' }, [s.x_next + ':']), btn]);
   }
   function doneFold(list) {
     var s = T(lang);
@@ -1607,50 +1744,51 @@ var Board = (function () {
     if (txt) kids.push(el('span', { class: 'ahora' }, [txt]));
     return kids.length ? el('div', { class: 'pc-stage' }, kids) : null;
   }
-  function projCard(c, onUnfilter) {
-    var s = T(lang), w = c.work, saved = store('board.proj') || {};
-    var open = c.forceOpen ? true : !!saved[c.path];
-    // opening a card marks its news as seen; they stay readable until it is closed, also across the reload
-    var news = newsFor(w), newsEl = null, held = (store('board.news') || {})[c.path];
-    if (open && held) news = (w.records || []).filter(function (r) { return held.indexOf(r.file) >= 0 || news.indexOf(r) >= 0; });
-    function hold(files) { var h = store('board.news') || {}; if (files) h[c.path] = files; else delete h[c.path]; store('board.news', h); }
-    if (news.length) newsEl = el('span', { class: 'chip news', title: news.map(function (r) { return r.title || r.slug; }).join('\n') }, [el('span', { class: 'dot' }), cnt(lang, 'x_news', news.length)]);
-    var facts = [];
+  // the news of a project stay readable while its window is open, also across the reload
+  function holdNews(path, files) { var h = store('board.news') || {}; if (files) h[path] = files; else delete h[path]; store('board.news', h); }
+  // what the window of a project shows: the header with its column, the facts, the tasks by objective, the side and the orders
+  function projWindow(c, column, on) {
+    var s = T(lang), w = c.work;
+    // opening a project marks its news as seen
+    var news = newsFor(w), held = (store('board.news') || {})[c.path];
+    if (held) news = (w.records || []).filter(function (r) { return held.indexOf(r.file) >= 0 || news.indexOf(r) >= 0; });
+    if (news.length) { markSeen(w); holdNews(c.path, news.map(function (r) { return r.file; })); }
+
+    var head = el('div', { class: 'phead' }, [
+      el('h2', { tabindex: '-1' }, hl(shortTitle(c.name))),
+      el('div', { class: 'pcols', role: 'group', 'aria-label': s.col_label }, COLS.map(function (k) {
+        return el('button', { type: 'button', class: 'tog', 'data-col': k, 'aria-pressed': k === column ? 'true' : 'false', onclick: function () { on.move(k); } }, [s['col_' + k]]);
+      })),
+      el('button', { type: 'button', class: 'btn sm pclose', onclick: on.close }, [s.x_close])
+    ]);
+
+    var last = w.last_change ? friendly(w.last_change, today, lang, 'past').rel : '';
+    var facts = [el('span', { class: 'pc-who muted small ctx-' + c.slot, title: last ? s.last_act + ': ' + w.last_change : null }, [el('span', { class: 'dot' }), w.context + (last ? ' · ' + last : '')])];
+    if (c.paused) facts.push(statusBadge(w));
     if (c.mineN) facts.push(chip('accent', null, cnt(lang, 'x_mine', c.mineN)));
     if (c.doing) facts.push(chip('accent', 'play', fill(s.n_doing, { n: c.doing })));
     facts.push(dueChip(c.nextDue));
     if (c.waits) facts.push(el('span', { class: 'muted small' }, [cnt(lang, 'n_waits', c.waits)]));
-    var last = w.last_change ? friendly(w.last_change, today, lang, 'past').rel : '';
-    var sum = el('summary', null, [
-      el('div', { class: 'pc-row' }, [
-        el('div', { class: 'pc-lead' }, [svg('chevron', 'caret'), el('span', { class: 'pc-title' }, hl(c.name))]),
-        el('div', { class: 'pc-who muted small ctx-' + c.slot, title: last ? s.last_act + ': ' + w.last_change : null }, [el('span', { class: 'dot' }), w.context + (last ? ' · ' + last : '')])
-      ]),
-      c.next ? nextLine(c) : null
-    ]);
-    // the first strip of the open card: what is pending, the news and how far the plan is
-    if (newsEl) facts.push(newsEl);
-    var body = [el('div', { class: 'pc-meta' }, [el('div', { class: 'pc-facts' }, facts), stageLine(c)])];
-    if (c.narrowed) {
-      var un = el('button', { type: 'button', class: 'linkbtn', onclick: onUnfilter }, [fill(s.show_all_tasks, { n: c.allCount })]);
-      body.push(el('div', { class: 'pc-narrow small muted' }, [cnt(lang, 'r_tasks', c.items.length) + ' · ', un]));
-    } else {
-      var ov = overview(c.what, c.where, c.diagram, w.goal, c.whereDate);
-      if (ov) body.push(ov);
-    }
+    if (news.length) facts.push(el('span', { class: 'chip news', title: news.map(function (r) { return r.title || r.slug; }).join('\n') }, [el('span', { class: 'dot' }), cnt(lang, 'x_news', news.length)]));
+
+    var body = [];
     function groupBlock(g, st) {
       var id = g ? g.objective : st.id, pr = c.objP[id] || null;
       var doneL = !c.narrowed && pr ? pr.doneTasks : [];
       var title = [];
       if (id) title.push(id + ' · ');
       title = title.concat(md(g ? g.name : st.name));
-      var head = [el('span', { class: 'otitle' }, title)];
-      if (!c.narrowed && pr && pr.total) head.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: pr.done, o: pr.open })]));
-      if (!c.narrowed && pr && pr.total && pr.open === 0) head.push(chip('good', 'okcircle', s.x_finished));
-      var kids = [el('div', { class: 'ohead' }, head)];
+      var ohead = [el('span', { class: 'otitle' }, title)];
+      if (!c.narrowed && pr && pr.total) ohead.push(el('span', { class: 'chip neutral' }, [fill(s.x_obj_counts, { d: pr.done, o: pr.open })]));
+      if (!c.narrowed && pr && pr.total && pr.open === 0) ohead.push(chip('good', 'okcircle', s.x_finished));
+      var kids = [el('div', { class: 'ohead' }, ohead)];
       if (g) kids.push(el('div', null, g.items.map(projTaskRow)));
       if (doneL.length) kids.push(doneFold(doneL));
       return el('div', { class: g ? 'ogroup' : 'ostage' }, kids);
+    }
+    if (c.narrowed) {
+      var un = el('button', { type: 'button', class: 'linkbtn', onclick: on.showAll }, [fill(s.show_all_tasks, { n: c.allCount })]);
+      body.push(el('div', { class: 'pc-narrow small muted' }, [cnt(lang, 'r_tasks', c.items.length) + ' · ', un]));
     }
     if (!c.narrowed && c.stages.length) {
       var used = {};
@@ -1669,22 +1807,38 @@ var Board = (function () {
         body.push(el('div', { class: 'pc-steps' }, [el('div', { class: 'ohead' }, [s.next_steps]), el('ul', null, c.nextSteps.map(function (x) { return el('li', null, md(x)); }))]));
       }
     }
-    var d = el('details', { class: 'card pcard' + (c.doing ? ' doing' : ''), open: open }, [
-      sum,
-      el('div', { class: 'pc-body' }, body),
-      el('div', { class: 'pc-foot' }, [el('a', { class: 'btn', href: workHref(w) }, [s.open_work])].concat(workButtons(w)))
-    ]);
-    d.addEventListener('toggle', function () {
-      measureClamps();
-      if (d.open && news.length) { markSeen(w); hold(news.map(function (r) { return r.file; })); }
-      else if (!d.open && (store('board.news') || {})[c.path]) { hold(null); news = []; if (newsEl && newsEl.parentNode) newsEl.parentNode.removeChild(newsEl); }
-      if (c.forceOpen) return;
-      var st = store('board.proj') || {};
-      if (!(c.path in st) && d.open === false) return;
-      if (st[c.path] === d.open) return;
-      st[c.path] = d.open; store('board.proj', st);
-    });
-    return d;
+
+    var side = [], prs = prsByLink(prItems(w, today, lang));
+    if (prs.length) side.push(el('div', { class: 'pprs' }, [el('h4', null, [s.s_prs + ' (' + prs.length + ')'])].concat(prs.map(function (x) {
+      return el('div', { class: 'ppr' }, [el('a', { href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(s.pr_of, { r: x.pr.repo, n: x.pr.number }) }, [svg('open', 'sm'), String(x.pr.repo).split('/').pop() + ' #' + x.pr.number])]
+        .concat(x.tasks.map(function (y) { return el('div', { class: 'li-sub' }, [y.task.id + ' '].concat(md(y.task.name))); })));
+    }))));
+    var ov = c.narrowed ? null : overview(c.what, c.where, c.diagram, w.goal, c.whereDate);
+    if (ov) side.push(ov);
+
+    var scroll = el('div', { class: 'pscroll' }, []);
+    var meta = el('div', { class: 'pc-meta' }, [el('div', { class: 'pc-facts' }, facts), stageLine(c), c.next ? nextLine(c, scroll) : null]);
+    scroll.appendChild(meta);
+    scroll.appendChild(el('div', { class: 'pgrid' + (side.length ? ' side' : '') }, [el('div', { class: 'pmain' }, body), side.length ? el('aside', { class: 'paside' }, side) : null]));
+    return [head, scroll, el('div', { class: 'pc-foot' }, [el('a', { class: 'btn', href: workHref(w) }, [s.open_work])].concat(workButtons(w)))];
+  }
+  // closing the window (button, Esc or a click outside) forgets the project and gives the toast back to the page
+  function windowClosed() {
+    var path = winPath, dlg = document.getElementById('pdlg'), t = document.getElementById('toast');
+    if (!path || (dlg && dlg.open)) return;
+    winPath = null; openMenu = null; store('board.win', null); holdNews(path, null);
+    if (t) document.body.appendChild(t);
+    Array.prototype.forEach.call(document.getElementById('main').querySelectorAll('.kcard'), function (k) { if (k.getAttribute('data-path') === path) k.focus(); });
+  }
+  function closeWindow() {
+    var dlg = document.getElementById('pdlg');
+    if (!dlg || !winPath) return;
+    if (dlg.close) dlg.close(); else dlg.open = false;
+    windowClosed();
+  }
+  function windowScroll() {
+    var box = document.getElementById('pwin');
+    return box ? box.querySelectorAll('.pscroll')[0] || null : null;
   }
 
   function sideFechas(vm) {
@@ -1794,19 +1948,45 @@ var Board = (function () {
     return rl ? el('div', null, [list, rl]) : list;
   }
 
-  // the project cards in three groups: what needs you, what waits for others, what runs without you
-  function appendBySituation(box, list, build) {
-    var s = T(lang);
-    [['need', s.x_g_need], ['wait', s.x_g_wait], ['run', s.x_g_run]].forEach(function (g) {
-      var cs = list.filter(function (c) { return c.group === g[0]; });
-      if (!cs.length) return;
-      box.appendChild(el('h3', { class: 'sit' }, [g[1], el('span', { class: 'count' }, [String(cs.length)])]));
-      cs.forEach(function (c) { box.appendChild(build(c)); });
-    });
+  // one card of a column: the title, the next step where there is work to do, the context, the last activity and how far it is
+  function boardCard(x, column, open) {
+    var s = T(lang), w = x.work, c = x.card, kids = [el('span', { class: 'ktitle' }, hl(shortTitle(x.name)))];
+    if (c && c.next && (column === 'sprint' || column === 'development')) kids.push(el('span', { class: 'knext' }, [s.x_next + ': '].concat(hl(c.next.text))));
+    if (c && c.narrowed) kids.push(el('span', { class: 'knext' }, [cnt(lang, 'r_tasks', c.items.length)]));
+    x.tasks.slice(0, 3).forEach(function (t) { kids.push(el('span', { class: 'khit' }, [pill(t.id, 'plain'), ' '].concat(md(t.name)))); });
+    if (x.tasks.length > 3) kids.push(el('span', { class: 'khit' }, [fill(s.k_more, { n: x.tasks.length - 3 })]));
+    var last = w.last_change ? friendly(w.last_change, today, lang, 'past').rel : '';
+    kids.push(el('span', { class: 'kfoot' }, [
+      el('span', { class: 'kctx' }, [el('span', { class: 'dot' }), w.context]),
+      last ? el('span', { title: s.last_act + ': ' + w.last_change }, [last]) : null,
+      c && c.paused ? el('span', null, [s.stat_paused]) : null,
+      !c && w.status !== 'closed' ? statusBadge(w) : null,   // a dropped work among the closed ones
+      c && c.total ? el('span', { class: 'kprog', title: ofTxt(c.done, c.total, c.planNow) }, [el('span', { class: 'kbar' }, [el('i', { style: 'width:' + c.pct + '%' })]), c.done + '/' + c.total]) : null
+    ]));
+    return el('button', {
+      type: 'button', class: 'kcard ctx-' + x.slot, 'data-path': w.path, title: x.name, draggable: isClosed(w) ? null : 'true',
+      onclick: function () { if (c) open(w.path); else location.hash = workHref(w); },
+      ondragstart: isClosed(w) ? null : function (e) { dragPath = w.path; e.dataTransfer.setData('text/plain', w.path); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('drag'); },
+      ondragend: isClosed(w) ? null : function (e) { dragPath = null; e.currentTarget.classList.remove('drag'); }
+    }, kids);
+  }
+  function boardColumn(col, open, move) {
+    var s = T(lang), name = s['col_' + col.key];
+    return el('section', {
+      class: 'kcol k-' + col.key, 'data-col': col.key, 'aria-label': name,
+      ondragover: function (e) { if (dragPath) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
+      ondragleave: function (e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
+      ondrop: function (e) {
+        e.preventDefault(); e.currentTarget.classList.remove('over');
+        var path = dragPath; dragPath = null;
+        if (path) move(path, col.key);
+      }
+    }, [el('h2', null, [name, el('span', null, [String(col.items.length)])])].concat(col.items.map(function (x) { return boardCard(x, col.key, open); })));
   }
   function renderHoy(vm) {
     var s = T(lang), k = vm.kpi, frag = [];
     loadSeen();
+    loadCols();
     var projBox = el('div', { class: 'projbox' });
     var kf = store('board.kf') === 'doing' ? 'doing' : '';   // any other stored value has no button to turn it off
     function setKf(v) { kf = kf === v ? '' : v; unfilter = {}; store('board.kf', kf); draw(); }
@@ -1841,8 +2021,8 @@ var Board = (function () {
     showList();
     frag.push(panel);
 
-    // main column: open projects, one collapsible card each
-    var ctxSel = store('board.hctx'), unfilter = {}, lastQ = Q, ctxBtns = [], quick = store('board.hquick') === true, quickBtn = null;
+    // the board: one column per stage
+    var ctxSel = store('board.hctx'), unfilter = {}, view = null, lastQ = Q, ctxBtns = [], quick = store('board.hquick') === true, quickBtn = null;
     ctxSel = (Array.isArray(ctxSel) ? ctxSel : []).filter(function (c) { return vm.projects.contexts.indexOf(c) >= 0; });
     var ctxBox = el('div', { class: 'ctxtoggles' });
     function addCtx(v, label, slot) {
@@ -1860,69 +2040,59 @@ var Board = (function () {
       quick = !quick; unfilter = {}; store('board.hquick', quick); draw();
     } }, [s.f_quick]);
     ctxBox.appendChild(quickBtn);
-    function setAll(o) {
-      Array.prototype.forEach.call(projBox.querySelectorAll('details'), function (d) { d.open = o; });
-      var st = store('board.proj') || {};
-      Array.prototype.forEach.call(projBox.querySelectorAll('details.pcard'), function (d) { if (d.dataset.path) st[d.dataset.path] = o; });
-      store('board.proj', st);
+    function move(path, col) { saveCol(path, col); draw(); }
+    // the window of a project; also redraws it when it is already open (another column, all the tasks)
+    function openWin(path, focusCol) {
+      var dlg = document.getElementById('pdlg'), box = document.getElementById('pwin');
+      if (!dlg || !box) return;
+      function find(v) { return v.active.concat(v.paused).filter(function (x) { return x.path === path; })[0]; }
+      var c = (view && find(view)) || find(viewProjects(data, today, {}));
+      if (!c) { closeWindow(); return; }
+      var old = winPath === path ? windowScroll() : null, y = old ? old.scrollTop : 0;
+      openMenu = null; winPath = path; store('board.win', path);
+      hlTerms = view ? view.terms : [];
+      box.textContent = '';
+      projWindow(c, columnOf(c.work, place, today), {
+        move: function (col) { move(path, col); openWin(path, col); },
+        showAll: function () { unfilter[path] = true; draw(); openWin(path); },
+        close: closeWindow
+      }).forEach(function (k) { box.appendChild(k); });
+      hlTerms = [];
+      dlg.setAttribute('aria-label', shortTitle(c.name));
+      var t = document.getElementById('toast'); if (t) dlg.appendChild(t);   // a modal window covers what is outside it
+      if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.open = true; }
+      var target = null;
+      Array.prototype.forEach.call(box.querySelectorAll('.tog'), function (b) { if (b.getAttribute('data-col') === focusCol) target = b; });
+      if (!focusCol) target = box.querySelectorAll('.phead')[0] ? box.querySelectorAll('.phead')[0].children[0] : null;
+      if (target && target.focus) target.focus();
+      measureClamps();
+      var now = windowScroll(); if (now) now.scrollTop = y;
     }
-    var tools = el('div', { class: 'tools' }, [
-      el('button', { type: 'button', class: 'btn sm', onclick: function () { setAll(true); } }, [s.f_expand]),
-      el('button', { type: 'button', class: 'btn sm', onclick: function () { setAll(false); } }, [s.f_collapse])
-    ]);
+    winOpen = openWin;
     function draw() {
       if (Q !== lastQ) { lastQ = Q; unfilter = {}; }
       ctxBtns.forEach(function (b) { b.el.setAttribute('aria-pressed', (b.v ? ctxSel.indexOf(b.v) >= 0 : !ctxSel.length) ? 'true' : 'false'); });
       quickBtn.setAttribute('aria-pressed', quick ? 'true' : 'false');
       doingBtn.setAttribute('aria-pressed', kf ? 'true' : 'false');
-      var pv = viewProjects(data, today, { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick, kf: kf }), c = pv.counts, searching = pv.terms.length > 0 || quick || !!kf;
+      var f = { q: Q, ctx: ctxSel, showAll: unfilter, quick: quick, kf: kf };
+      var pv = view = viewProjects(data, today, f), c = pv.counts, searching = pv.terms.length > 0 || quick || !!kf;
       clamps = []; hlTerms = pv.terms; openMenu = null;
       projBox.textContent = '';
-      function card(x) {
-        var d = projCard(x, function () { unfilter[x.path] = true; draw(); });
-        d.dataset.path = x.path;
-        return d;
-      }
       if (searching) projBox.appendChild(el('p', { class: 'muted small', role: 'status', style: 'margin-bottom:10px' }, [
         cnt(lang, 'r_projects', c.projects) + ' · ' + cnt(lang, 'r_tasks', c.tasks) + (c.closed ? ' · ' + fill(s.r_closed, { n: c.closed }) : '')
       ]));
-      appendBySituation(projBox, pv.active, card);
-      if (!c.projects && !c.closed) {
+      var cols = boardColumns(data, pv, place, today, f);
+      if (!cols.some(function (col) { return col.items.length; })) {
         projBox.appendChild(el('div', { class: 'card pad' }, [emptyMsg(pv.terms.length ? fill(s.r_none, { q: Q.trim() }) : (kf ? s.x_filter_none : ctxSel.length || quick ? s.none : s.e_proyectos), true)]));
-      }
-      if (pv.paused.length) {
-        var saved = store('board.proj') || {}, pOpen = searching ? true : !!saved._paused;
-        var pd = el('details', { class: 'card psec', open: pOpen }, [
-          el('summary', null, [svg('chevron', 'caret'), el('span', null, [fill(s.s_pausa, { n: pv.paused.length })])]),
-          el('div', { class: 'pbody' }, pv.paused.map(card))
-        ]);
-        pd.addEventListener('toggle', function () {
-          measureClamps();
-          if (searching) return;
-          var st = store('board.proj') || {};
-          if (!!st._paused === pd.open) return;
-          st._paused = pd.open; store('board.proj', st);
-        });
-        projBox.appendChild(pd);
-      }
-      if (pv.closed.length) {
-        projBox.appendChild(el('section', { class: 'card pad closedbox', 'aria-label': s.closed_title }, [
-          el('div', { class: 'sec-head' }, [el('h2', null, [s.closed_title]), el('span', { class: 'count' }, [String(pv.closed.length)])]),
-          el('ul', { class: 'list' }, pv.closed.map(function (x) {
-            var shown = x.tasks.slice(0, 3);
-            return el('li', null, [el('div', { class: 'li-main' }, [
-              el('div', { class: 'li-title' }, [ctxChip(x.slot, x.work.context), ' ', el('a', { href: workHref(x.work) }, hl(x.name)), ' ', statusBadge(x.work)])
-            ].concat(shown.map(function (t) { return el('div', { class: 'li-sub' }, [pill(t.id, 'plain'), ' '].concat(md(t.name))); }),
-              x.tasks.length > 3 ? [el('div', { class: 'li-sub' }, [fill(s.k_more, { n: x.tasks.length - 3 })])] : []))]);
-          }))
-        ]));
+      } else {
+        projBox.appendChild(el('div', { class: 'kboard' }, cols.map(function (col) { return boardColumn(col, openWin, move); })));
       }
       hlTerms = [];
       measureClamps();
     }
     drawNow = draw;
     var main = el('section', { class: 'stack', id: 'sec-proyectos' }, [
-      el('div', { class: 'hfilters' }, [ctxBox, tools]),
+      el('div', { class: 'hfilters' }, [ctxBox]),
       projBox
     ]);
 
@@ -2188,6 +2358,7 @@ var Board = (function () {
     if (drawNow) drawNow();
     else if (Q.trim()) location.hash = '#hoy';   // Ficha and Semana: the search happens on Hoy
   }
+  function setTheme(dark) { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }
   function renderHeader(r) {
     var s = T(lang), hd = document.getElementById('top');
     var had = document.activeElement === searchEl, a = had ? searchEl.selectionStart : 0, b = had ? searchEl.selectionEnd : 0;
@@ -2204,6 +2375,11 @@ var Board = (function () {
     var age = diff(String(g).slice(0, 10), today);
     if (age !== null && age >= 1) right.appendChild(chip('warn', 'alert', s.stale));
     right.appendChild(el('span', null, [meta.join(' · ')]));
+    var isDark = lstore('board.theme') === 'dark';
+    var themeBtn = el('button', { type: 'button', class: 'btn icon theme', title: s.theme_dark, 'aria-label': s.theme_dark, 'aria-pressed': isDark ? 'true' : 'false', onclick: function () {
+      isDark = !isDark; themeBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false'); setTheme(isDark); lstore('board.theme', isDark ? 'dark' : 'light');
+    } }, [svg('moon')]);
+    right.appendChild(themeBtn);
     // a static page cannot run git: the button copies the pull command; without one (no upstream) it just reloads
     var pull = data.repo.pull || null, tip = pull ? s.pull + ': ' + pull : s.reload;
     right.appendChild(el('button', { type: 'button', class: 'btn icon', title: tip, 'aria-label': tip, onclick: function () { if (pull) copyText(pull, null, s.pull_ok); else doReload(); } }, [svg('reload')]));
@@ -2212,6 +2388,9 @@ var Board = (function () {
   }
   function render(keepScroll) {
     var r = route(), main = document.getElementById('main');
+    if (!keepScroll) closeWindow();   // another screen was asked for
+    winOpen = null;
+    document.body.classList.toggle('wide', r.name === 'hoy');
     document.title = T(lang).title + ' · ' + (data.repo.name || '');
     renderHeader(r);
     main.textContent = '';
@@ -2228,14 +2407,25 @@ var Board = (function () {
     measureClamps();
     var sc = store('board.scroll');
     if (keepScroll && sc && sc.hash === (location.hash || '#hoy')) window.scrollTo(0, sc.y); else window.scrollTo(0, 0);
+    var path = store('board.win'), at = store('board.winScroll');
+    if (!keepScroll || !path || !winOpen) return;
+    winOpen(path);   // the window that was open before the reload, where it was
+    var box = windowScroll();
+    if (box && at && at.path === path) box.scrollTop = at.y;
   }
-  function doReload() { store('board.scroll', { hash: location.hash || '#hoy', y: window.scrollY }); location.reload(); }
+  function doReload() {
+    store('board.scroll', { hash: location.hash || '#hoy', y: window.scrollY });
+    var box = winPath ? windowScroll() : null;
+    if (box) store('board.winScroll', { path: winPath, y: box.scrollTop });
+    location.reload();
+  }
   function typing() { var a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); }
   function boot() {
     try { data = JSON.parse(document.getElementById('board-data').textContent); } catch (e) { data = null; }
     if (!data) { document.getElementById('main').textContent = T('en').data_error; return; }
     lang = I18N[data.language] ? data.language : 'en';
     document.documentElement.lang = lang;
+    setTheme(lstore('board.theme') === 'dark');
     today = data.today || String(data.generated_at || '').slice(0, 10);
     document.getElementById('foot').textContent = T(lang).title + ' · ' + (data.repo.name || '') + ' · ' + (data.generated_at || '');
     var dlg = document.getElementById('dlg'), dx = document.getElementById('dlgx');
@@ -2244,6 +2434,13 @@ var Board = (function () {
       dx.onclick = function () { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };
       dlg.addEventListener('click', function (e) { if (e.target === dlg) dx.onclick(); });
     }
+    var pdlg = document.getElementById('pdlg');
+    if (pdlg) {
+      var downOut = false;
+      pdlg.addEventListener('close', windowClosed);
+      pdlg.addEventListener('mousedown', function (e) { downOut = e.target === pdlg; });
+      pdlg.addEventListener('click', function (e) { if (downOut && e.target === pdlg) closeWindow(); });
+    }
     var q0 = store('board.q'); Q = typeof q0 === 'string' ? q0 : '';
     makeSearch();
     takeHashQuery();
@@ -2251,13 +2448,14 @@ var Board = (function () {
     window.addEventListener('hashchange', function () { takeHashQuery(); render(false); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && openMenu) { e.preventDefault(); closeMenu(true); return; }
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing()) { e.preventDefault(); searchEl.focus(); searchEl.select(); }
+      if (e.key === '/' && !winPath && !e.ctrlKey && !e.metaKey && !e.altKey && !typing()) { e.preventDefault(); searchEl.focus(); searchEl.select(); }
     });
     document.addEventListener('click', function (e) { if (openMenu && !openMenu.box.contains(e.target)) closeMenu(false); });
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(measureClamps, 150); });
     // reload only while the tab is visible and nobody is typing; keeps the screen (hash), the scroll, the query and the open cards
-    setInterval(function () { if (document.visibilityState === 'visible' && !typing() && !openMenu) doReload(); }, RELOAD_MS);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !openMenu && Date.now() - loadedAt > RELOAD_MS) doReload(); });
+    function idle() { return document.visibilityState === 'visible' && !openMenu && !dragPath; }
+    setInterval(function () { if (idle() && !typing()) doReload(); }, RELOAD_MS);
+    document.addEventListener('visibilitychange', function () { if (idle() && Date.now() - loadedAt > RELOAD_MS) doReload(); });
   }
   logic.objProgress = objProgress; logic.classify = classify; logic.boot = boot; logic.docNodes = docNodes; logic.taskDetail = taskDetail;
   return logic;
