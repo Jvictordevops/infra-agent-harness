@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/hero.svg" width="100%" alt="infra-agent-harness: let an AI agent work on your real infrastructure, with a safety net under every command">
+  <img src="docs/img/hero.svg" width="100%" alt="infra-agent-harness: let an AI agent work on your real infrastructure, with a safety net">
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <a href="#documentation"><b>Docs</b></a>
 </p>
 
-You ask Claude Code or Copilot CLI to look at a problem in AWS or Kubernetes. It often runs with your own role, and one wrong command is enough. This plugin puts guards in front of it: the agent can look around, the commands that destroy are blocked, and what it finds stays written down.
+You ask Claude Code or Copilot CLI to look at a problem in AWS or Kubernetes. The agent often runs with your own role, and one wrong command is enough. This plugin puts guards in front of it: it can look around, the usual commands that destroy are blocked, and what it finds stays written down.
 
 > Early version (before 1.0). It stops **mistakes**, not an attacker: read [the limits](#what-it-protects-and-what-it-doesnt) before you rely on it.
 

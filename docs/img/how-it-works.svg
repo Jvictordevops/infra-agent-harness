@@ -33,7 +33,7 @@
   <text x="613" y="220" font-size="24" font-weight="750" text-anchor="middle" style="fill:var(--ink)">The guards</text>
   <text x="613" y="254" font-size="17.5" font-weight="400" text-anchor="middle" style="fill:var(--text)">check every command</text>
   <text x="613" y="278" font-size="17.5" font-weight="400" text-anchor="middle" style="fill:var(--text)">before it runs</text>
-  <text x="613" y="318" font-size="17" font-weight="600" text-anchor="middle" style="fill:var(--teal)">if they fail, they block</text>
+  <text x="613" y="318" font-size="17" font-weight="600" text-anchor="middle" style="fill:var(--teal)">a broken guard blocks</text>
   <path class="arr" d="M720 190C752 190 736 89 766 89H785" marker-end="url(#ateal)" style="stroke:var(--teal)"/>
   <rect x="794" y="28" width="382" height="122" rx="16" style="fill:var(--tealbg);stroke:var(--teal);stroke-width:1.5"/>
   <path transform="translate(812 46) scale(1.1)" d="M4 13l5 5L20 6" style="fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
@@ -45,7 +45,7 @@
   <path transform="translate(812 192) scale(1.1)" d="M6 6l12 12M18 6L6 18" style="fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
   <text x="850" y="212" font-size="21" font-weight="700" text-anchor="start" style="fill:var(--ink)">It destroys or deletes</text>
   <text x="850" y="242" font-size="18" font-weight="400" text-anchor="start" class="m" style="fill:var(--text)">terraform destroy</text>
-  <text x="850" y="273" font-size="18" font-weight="600" text-anchor="start" style="fill:var(--red)">Blocked. Only you can run it</text>
+  <text x="850" y="273" font-size="18" font-weight="600" text-anchor="start" style="fill:var(--red)">Blocked. You run it, if needed</text>
   <path class="arr" d="M720 280C752 280 736 381 766 381H785" marker-end="url(#aamber)" style="stroke:var(--amber)"/>
   <rect x="794" y="320" width="382" height="122" rx="16" style="fill:var(--amberbg);stroke:var(--amber);stroke-width:1.5"/>
   <path transform="translate(812 338) scale(1.1)" d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" style="fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
