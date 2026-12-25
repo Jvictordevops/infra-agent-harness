@@ -174,7 +174,7 @@ Used daily on WSL2 and macOS with Claude Code. Less tested: the two optional mod
 Planned, not implemented (do not rely on any of these):
 
 - Read-only mode per work repo instead of per machine.
-- Environments (corporate and personal) and an IT managed policy.
+- An IT managed policy.
 - Packs for other clouds (GCP, Azure, on-prem).
 - Container isolation (the `isolated` profile).
 
