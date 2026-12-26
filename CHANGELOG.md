@@ -19,6 +19,10 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 - `doctor --security` no longer shows `environment: not defined`: corporate and personal environments are not planned any more. The proxy and certificate settings of a company laptop are in `docs/adapt-to-your-company.md`.
 - Board, Today in columns: the open projects are cards in Backlog, Sprint, Development and Done, which you move by dragging a card or with the buttons of its window; the place is kept in the browser and moves nothing in the works repo. A project opens in a window with one line per task and, apart, the pull requests of its tasks, once each (the merged ones, marked as such). The three groups, "Expand all"/"Collapse all" and the separate list of closed works are gone; a soft light palette, also when the browser prefers dark; a button in the header turns the dark one on.
 
+### Fixed
+
+- `credential-guard` no longer blocks `sed "s|$HOME|~|"`, the usual way to shorten a path on the screen: a `sed` program that is one substitution and nothing else is text, not a path. Its files are still checked, and any other `sed` program (`r`, `R`, `e`, `w`, several commands in one) is checked as before.
+
 ### Security
 
 - The decision log no longer keeps the secret values of a blocked command (`--value`, `--password`, `TOKEN=`, headers, tokens): it writes `***`. Before, a blocked `aws ssm put-parameter --value …` left its value readable in `~/.local/state/infra-agent-harness/hook-decisions.jsonl`, a file only your user can read. The first block after updating cleans the old log by itself. If a secret of yours went through a blocked command, change it: an agent that read the log has seen it.
