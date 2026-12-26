@@ -56,7 +56,7 @@ Then follow [the guide](docs/guide.md), about 30 minutes, step by step: it adds 
 
 - **Guards:** nothing to do. The rules of <!-- generated:pack-names -->`aws`, `helm`, `kubernetes`, `terraform`<!-- /generated --> are included, and you can [add your own tools](docs/add-a-pack.md).
 - **Read-only mode:** run `ro mode on` once, in a terminal. In AWS you can also give the agent [a session that only reads](docs/guide.md#a-read-only-aws-session-for-the-agent), cut out of yours.
-- **The fence:** for code work you leave alone, in Claude Code. The agent opens it, and reviews the result before giving it to you. It can also read AWS, for the profiles you list. You [install one program](docs/tools.md) once. New since 0.7.0.
+- **The fence:** for code work you leave alone, in Claude Code. The agent opens it, and reviews the result before giving it to you. You [install one program](docs/tools.md) once. New since 0.7.0.
 
 ## The work remembers itself
 
@@ -100,6 +100,6 @@ The last row is the strongest, and you set it up: if you can, give the agent a r
 Used every day on WSL2 and macOS with Claude Code. Every change passes the tests and a scan for secrets; releases are also tested on macOS. What changed: [CHANGELOG](CHANGELOG.md).
 
 - **Less tested:** the optional modules, and the `strict` profile on macOS. Not tested on macOS: the fence.
-- **Planned, not there yet:** read-only mode per repository, a policy for IT teams, packs for GCP and Azure.
+- **Planned, not there yet:** read-only mode per repository, packs for GCP and Azure.
 
 [Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md) · [Apache-2.0](LICENSE)
