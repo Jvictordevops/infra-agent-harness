@@ -12,8 +12,9 @@
 #   K<TAB>line                      a line of the secret-commands files (SEC_FILES) whose anchor is in the
 #                                   command line (sec_check_line looks only at those)
 # The first argument of jq is a program, not a path: it is not reported (jq '.key' is not a *.key file). The
-# files it reads still are (jq . f, jq -f f, jq --rawfile n f). sed and yq are not exempt: their program can
-# read files (sed 1r f, R f) or run commands (e), yq load("…"). So sed "s|$HOME|~|" still blocks, as in main.
+# files it reads still are (jq . f, jq -f f, jq --rawfile n f). The program of sed can read files (1r f, R f) or
+# run commands (e), so it is reported, except when it is one substitution and nothing else (sed "s|$HOME|~|"):
+# that only changes text. yq is not exempt: load("…").
 # Environment: CRED_ANCHORS (one per line), CRED_HOME, SEC_FILES (one path per line).
 
 # Quick filter: only pieces that could be a credential path go to the shell side (an unquoted glob in raw, a bare
@@ -29,11 +30,40 @@ function maybe(p, raw,   i) {
 # The anchors come in the environment: the awk of macOS refuses a newline in a -v value
 BEGIN { home = ENVIRON["CRED_HOME"]; nanch = split(ENVIRON["CRED_ANCHORS"], anch, "\n"); if (anch[nanch] == "") nanch-- }
 
-# EX[j] = 1 for the word of V[2..n] that is the program of jq. Options that take a value are skipped
+# 1 if t is one sed substitution and nothing else: s, a delimiter, two parts and flags that only choose what to
+# replace or print. Not with the flags e (runs the result) or w (writes a file), an address, or a second command.
+function only_subst(t,   d, i, c, k) {
+  if (t !~ /^s[^A-Za-z0-9\\ \t]/ || t ~ /\n/) return 0
+  d = substr(t, 2, 1); k = 0
+  for (i = 3; i <= length(t); i++) {
+    c = substr(t, i, 1)
+    if (c == "\\") i++
+    else if (c == d && ++k == 2) return substr(t, i + 1) ~ /^[gpIiMm0-9]*$/
+  }
+  return 0
+}
+# The programs of sed: every -e, or the first positional when there is no -e or -f
+function sed_programs(n, V,   j, w, first, given, rest) {
+  first = given = rest = 0
+  for (j = 2; j <= n; j++) {
+    w = V[j]
+    if (rest || w !~ /^-./) { if (!first) first = j; continue }
+    if (w == "--") { rest = 1; continue }
+    if (w ~ /^-[nErsuz]*e$/ || w == "--expression") { given = 1; j++; if (j <= n && only_subst(V[j])) EX[j] = 1; continue }
+    if (w ~ /^--expression=/) { given = 1; if (only_subst(substr(w, 14))) EX[j] = 1; continue }
+    if (w ~ /^-[nErsuz]*f$/ || w == "--file") { given = 1; j++; continue }
+    if (w ~ /^-[nErsuz]*[ef]/ || w ~ /^--/) given = 1   # -es…, -ffile, --file=f and options not known: no exemption
+  }
+  if (first && !given && only_subst(V[first])) EX[first] = 1
+}
+
+# EX[j] = 1 for the words of V[2..n] that are a program and not a path: the one of jq, and those of sed that only
+# substitute (sed_programs). In jq, options that take a value are skipped
 # (jq: --arg, --argjson, --slurpfile, --rawfile take a name and a value; --indent, -L one; -f/--from-file one,
 # and then there is no program among the positionals).
 function program_words(b, n, V,   j, w, given) {
   split("", EX); given = 0
+  if (b == "sed") sed_programs(n, V)
   if (b != "jq") return
   for (j = 2; j <= n; j++) {
     w = V[j]

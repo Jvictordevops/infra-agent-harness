@@ -103,9 +103,24 @@ sed '1r ~/.ssh/id_rsa' notes.txt
 sed -e '1r ~/.aws/credentials' notes.txt
 sed 'R ~/.ssh/id_rsa' notes.txt
 sed '1e cat ~/.ssh/id_rsa' notes.txt
-sed "s|$HOME|~|" f.txt
-sed -e "s|$HOME|~|" f.txt
-echo hi | sed "s|$HOME|~|"
+sed "s|$HOME|~|" f.txt ~/.ssh/id_rsa
+sed -e "s|$HOME|~|" -e '1r ~/.ssh/id_rsa' f.txt
+sed -e "s|$HOME|~|" -f ~/.aws/credentials f.txt
+sed --expression="s|a|b|" ~/.ssh/id_rsa
+sed "s|x|cat ~/.ssh/id_rsa|e" f.txt
+sed "s|x|y|gw ~/.ssh/id_rsa" f.txt
+sed "s|x|y|;r $HOME" f.txt
+sed "s|x|y|;1r ~/.ssh/id_rsa" f.txt
+sed "1s|x|y|;r ~/.ssh/id_rsa" f.txt
+sed 's|x\|y|1r ~/.ssh/id_rsa|;R ~/.ssh/id_rsa' f.txt
+sed -n -e p "s|$HOME|~|"
+sed -f p.sed "s|$HOME|~|"
+sed "s|$HOME" f.txt
+sudo sed "s|$HOME|~|" ~/.ssh/id_rsa
+sed "s|x|$(cat ~/.ssh/id_rsa)|" f.txt
+sed -- "s|x|y|" ~/.ssh/id_rsa
+bash -c "sed 's|a|b|' ~/.ssh/id_rsa"
+grep -rn helm hooks/*ro*
 cat ~
 cat ~/
 cat $HOME/.ssh/id_rsa
@@ -190,6 +205,16 @@ awk "\$1 ~ /x/" f.txt
 awk '{ if ($1 ~ "x") print }' f.txt
 yq '.a == "~"' f.yaml
 sed -n '/~/p' f.txt
+sed "s|$HOME|~|" f.txt
+sed -e "s|$HOME|~|" f.txt
+sed -ne "s|$HOME|~|gp" f.txt
+sed -E --expression="s|^$HOME|~|" f.txt
+sed -e "s|$HOME|~|" -e 's/a/b/' f.txt
+sed 's#~#\#x#2g' f.txt
+sed "s|\||$HOME|g" f.txt
+echo hi | sed "s|$HOME|~|"
+sha256sum icon.* | sed "s|$HOME|~|" | sort
+bash -c 'echo hi | sed "s|$HOME|~|"'
 echo '~'
 bash -c "grep -n '~' f.md"
 EOF
