@@ -6,9 +6,11 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
 
-- `claude-fenced`: opens Claude Code inside the Sandbox Runtime of Anthropic, for a session nobody watches. It writes only in the project, the rest of your home is hidden and only the listed domains answer. It does not open if a guard does not block inside. You install the Sandbox Runtime; see `docs/tools.md`.
+- `claude-fenced`: opens Claude Code inside the Sandbox Runtime of Anthropic, for a session nobody watches. It writes only in the project, the rest of your home is hidden and only the listed domains answer. It does not open if a guard does not block inside. You install the Sandbox Runtime; see `docs/tools.md`. For Linux and WSL2: on macOS the session inside was not signed in.
 - Skill `fenced-task`: Claude opens that fence for you. A piece that only writes or tests code in one project, needs no cloud and no answer half way goes inside; Claude reviews the result before giving it to you, and commits and pushes outside. If the fence does not open, it says so and stops.
 - Board: a pull request that is merged while its task goes on no longer counts as open. Write `(merged)` right after its link in the ROADMAP (`(mezclada)` in a Spanish repository); `load-project`, `close-task` and `role` do it for you. The board still asks nobody: without the mark, the link counts as open.
 
