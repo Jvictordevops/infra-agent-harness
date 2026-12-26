@@ -379,15 +379,26 @@ cat > "$W4/ROADMAP/2030-01-05.md" <<'RM'
 - **1.5** No URL: PR #12 and PR-A of acme/web
 - **1.6** A code span and a link. `https://github.com/acme/web/pull/20` then https://github.com/acme/web/pull/21. · needs: merge it (minutes)
 - **1.7** Not a PR. https://github.com/acme/web/issues/5 and https://github.com/acme/web/pull/x and https://example.com/acme/web/pull/6
+- **1.8** Marked. https://github.com/acme/web/pull/30 (merged) and [PR](https://github.com/acme/web/pull/31) (Merged) and https://github.com/acme/web/pull/32 (mezclada) ⇢ bob · needs: the next one (minutes)
+- **1.9** Not marked. https://github.com/acme/web/pull/33 (not merged) and https://github.com/acme/web/pull/34 merged and https://github.com/acme/web/pull/35 `(merged)`
+- **1.10** Marked in another task. https://github.com/acme/web/pull/30 and https://github.com/acme/web/pull/36
 RM
 P4() { (cd "$R4" && "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
-check "prs: one link gives url, repo and number" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.prs|tojson")" = "[{\"url\":\"https://github.com/acme/web/pull/12\",\"repo\":\"acme/web\",\"number\":12}]" ]'
+check "prs: one link gives url, repo and number" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.prs|tojson")" = "[{\"url\":\"https://github.com/acme/web/pull/12\",\"repo\":\"acme/web\",\"number\":12,\"merged\":false}]" ]'
 check "prs: a link in a code span is text" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.2\")|.prs|length")" = 0 ]'
 check "prs: two PR in a task, in order, without repeats" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.3\")|.prs|map(.repo+\"#\"+(.number|tostring))|join(\",\")")" = "acme/api#7,acme/web#8" ]'
 check "prs: a struck task still carries its link (the page ignores it)" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.4\")|[.state,(.prs|length)]|join(\",\")")" = "done,1" ]'
 check "prs: PR #12 and PR-A without a URL do not count" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.5\")|.prs|length")" = 0 ]'
 check "prs: the code span is skipped and the next link counts" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.6\")|.prs|map(.number)|tojson")" = "[21]" ]'
 check "prs: issues, non-numeric and other hosts do not count" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.7\")|.prs|length")" = 0 ]'
+M4() { P4 ".works[0].roadmap.tasks[]|select(.id==\"$1\")|.prs|map((.number|tostring)+\":\"+(.merged|tostring))|join(\",\")"; }
+check "prs: (merged) right after the link marks it, also after a Markdown link and in any case" '[ "$(M4 1.8)" = "30:true,31:true,32:false" ]'
+check "prs: only the exact mark counts, outside code spans" '[ "$(M4 1.9)" = "33:false,34:false,35:false" ]'
+check "prs: a mark in one task counts for the same link in the others" '[ "$(M4 1.10)" = "30:true,36:false" ]'
+check "prs: the mark does not get in the way of the waiting marker and the needs field" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.8\")|[.name,.waiting.who,.needs.text]|join(\",\")")" = "Marked,bob,the next one" ]'
+printf 'owner=alice\nlanguage=es\n' > "$R4/.harness.conf"
+check "prs: the mark is the word of the repository language, and merged always counts" '[ "$(M4 1.8)" = "30:true,31:true,32:true" ]'
+printf 'owner=alice\n' > "$R4/.harness.conf"
 check "prs: every task has the field" '[ "$(P4 "[.works[0].roadmap.tasks[]|has(\"prs\")]|all")" = true ]'
 check "prs: the waiting marker and the needs field are read as before" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.waiting.who")" = bob ] && [ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.6\")|.needs.text")" = "merge it" ]'
 

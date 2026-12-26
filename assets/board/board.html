@@ -161,6 +161,7 @@ dialog#pdlg::backdrop { background: rgba(11,13,18,.45); }
 .ppr { padding: 3px 0; }
 .ppr a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; text-decoration: none; overflow-wrap: anywhere; }
 .ppr a:hover { text-decoration: underline; }
+.ppr .chip { margin-left: 8px; }
 .ppr .li-sub { padding-left: 20px; }
 @media (max-width: 900px) { .pgrid.side { grid-template-columns: minmax(0, 1fr); } .paside { border-left: 0; border-top: 1px solid var(--hair); } }
 .pc-who { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
@@ -491,7 +492,7 @@ var Board = (function () {
       copy_path: 'Copy path', copy_resume: 'Copy phrase to resume', copy_claude: 'Copy phrase for Claude', open_work: 'Open work',
       head_today: 'Today, {d}', today_word: 'today',
       s_curso: 'Tasks in progress', s_avisos: 'Alerts',
-      s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates', s_prs: 'Pull requests of its tasks', pr_of: 'Pull request {r}#{n}',
+      s_esperando: 'Waiting for others', s_fechas: 'Upcoming dates', s_prs: 'Pull requests of its tasks', s_prs_open: 'Open pull requests', pr_of: 'Pull request {r}#{n}', pr_merged: 'merged',
       e_proyectos: 'No open projects.', e_esperando: 'Nobody is keeping you waiting.', e_avisos: 'No alerts.', e_fechas: 'No dated tasks.',
       k_more: '+{n} more',
       col_backlog: 'Backlog', col_sprint: 'Sprint', col_development: 'Development', col_done: 'Done', col_label: 'Column', t_todo: 'Not started', you: 'You', n_doing: '{n} in progress', n_waits: '{n} waits for others|{n} wait for others',
@@ -578,7 +579,7 @@ var Board = (function () {
       copy_path: 'Copiar ruta', copy_resume: 'Copiar frase para retomar', copy_claude: 'Copiar frase para Claude', open_work: 'Abrir ficha',
       head_today: 'Hoy, {d}', today_word: 'hoy',
       s_curso: 'Tareas en curso', s_avisos: 'Avisos',
-      s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas', s_prs: 'PR de sus tareas', pr_of: 'PR {r}#{n}',
+      s_esperando: 'Esperando a otros', s_fechas: 'Próximas fechas', s_prs: 'PR de sus tareas', s_prs_open: 'PR abiertas', pr_of: 'PR {r}#{n}', pr_merged: 'mezclada',
       e_proyectos: 'No hay proyectos abiertos.', e_esperando: 'Nadie te hace esperar.', e_avisos: 'Sin avisos.', e_fechas: 'Ninguna tarea con fecha.',
       k_more: '+{n} más',
       col_backlog: 'Backlog', col_sprint: 'Sprint', col_development: 'Development', col_done: 'Done', col_label: 'Columna', t_todo: 'Sin empezar', you: 'Tú', n_doing: '{n} en curso', n_waits: '{n} espera a otros|{n} esperan a otros',
@@ -758,6 +759,7 @@ var Board = (function () {
     var s = T(lang);
     return { days: n, since: since, warn: n >= 7, label: n === 0 ? s.age_today : n === 1 ? s.age_one : fill(s.age_n, { n: n }) };
   }
+  function prOpen(x) { return !x.pr.merged; }
   function isPr(pr) { return !!pr && /^https:\/\/github\.com\/[^\/]+\/[^\/]+\/pull\/\d+$/.test(String(pr.url)); }
   // one entry per pull request, with the tasks that name it; the first item (the longest wait, in a sorted list) gives the wait
   function prsByLink(items) {
@@ -794,7 +796,7 @@ var Board = (function () {
       if (lag !== null && lag >= README_LAG) add('readme', fill(s.h_readme, { n: lag }));
       var age = w.date ? diff(w.date, today) : null;
       if (age !== null && age >= LESSONS_AGE && recs.length >= LESSONS_RECORDS && !w.lessons) add('lessons', fill(s.h_lessons, { d: age, r: recs.length }));
-      var slow = prsByLink(prItems(w, today, lang).filter(function (x) { return x.age && x.age.warn; }));
+      var slow = prsByLink(prItems(w, today, lang).filter(function (x) { return prOpen(x) && x.age && x.age.warn; }));
       if (slow.length) add('pr', cnt(lang, 'h_pr', slow.length), slow.map(function (x) { return { text: x.label, href: x.pr.url }; }));
     });
     return out;
@@ -1191,7 +1193,7 @@ var Board = (function () {
       .concat(dormidos.map(function (x) { return Object.assign({ kind: 'dorm' }, x); }));
     var health = viewHealth(data, today);
     var prs = [];
-    active.forEach(function (c) { prItems(c.work, today, lang).forEach(function (x) { x.mine = !!(data.owner && x.who && same(x.who, data.owner)); prs.push(x); }); });
+    active.forEach(function (c) { prItems(c.work, today, lang).filter(prOpen).forEach(function (x) { x.mine = !!(data.owner && x.who && same(x.who, data.owner)); prs.push(x); }); });
     prs.sort(function (a, b) { return (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || cmpStr(a.work.slug, b.work.slug) || cmpId(a.task.id, b.task.id) || a.pr.number - b.pr.number; });
     prs = prsByLink(prs);
     var nEsp = esperando.reduce(function (n, g) { return n + g.items.length; }, 0);
@@ -1699,7 +1701,7 @@ var Board = (function () {
       n && n.size ? el('span', { class: 'chip sz sz-' + n.size, title: s.needs_lbl }, [s[SIZES[n.size]]]) : null,
       dueChip(it.due)
     ], prs.map(function (x) {
-      return el('a', { class: 'chip good', href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(s.pr_of, { r: x.pr.repo, n: x.pr.number }) }, ['PR #' + x.pr.number]);
+      return el('a', { class: 'chip ' + (x.pr.merged ? 'neutral' : 'good'), href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(s.pr_of, { r: x.pr.repo, n: x.pr.number }) }, ['PR #' + x.pr.number + (x.pr.merged ? ' ' + s.pr_merged : '')]);
     }));
     var line = el('div', { class: 'tl', onclick: function (e) { if (!(e.target.closest && e.target.closest('button, a'))) u.toggle(); } }, [
       u.btn, el('span', { class: 'tstate ' + state[0], role: 'img', 'aria-label': state[1], title: state[1] }), pill(t.id),
@@ -1809,8 +1811,9 @@ var Board = (function () {
     }
 
     var side = [], prs = prsByLink(prItems(w, today, lang));
+    prs = prs.filter(prOpen).concat(prs.filter(function (x) { return !prOpen(x); }));   // the merged ones last
     if (prs.length) side.push(el('div', { class: 'pprs' }, [el('h4', null, [s.s_prs + ' (' + prs.length + ')'])].concat(prs.map(function (x) {
-      return el('div', { class: 'ppr' }, [el('a', { href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(s.pr_of, { r: x.pr.repo, n: x.pr.number }) }, [svg('open', 'sm'), String(x.pr.repo).split('/').pop() + ' #' + x.pr.number])]
+      return el('div', { class: 'ppr' }, [el('a', { href: x.pr.url, target: '_blank', rel: 'noopener noreferrer', title: fill(s.pr_of, { r: x.pr.repo, n: x.pr.number }) }, [svg('open', 'sm'), String(x.pr.repo).split('/').pop() + ' #' + x.pr.number]), x.pr.merged ? chip('neutral', null, s.pr_merged) : null]
         .concat(x.tasks.map(function (y) { return el('div', { class: 'li-sub' }, [y.task.id + ' '].concat(md(y.task.name))); })));
     }))));
     var ov = c.narrowed ? null : overview(c.what, c.where, c.diagram, w.goal, c.whereDate);
@@ -2013,7 +2016,7 @@ var Board = (function () {
       el('div', { class: 'hlists' }, [
         doingBtn,
         listBtn('esperando', s.s_esperando, k.esperando.n, sideEsperando),
-        listBtn('prs', s.s_prs, vm.prs.length, sidePrs),
+        listBtn('prs', s.s_prs_open, vm.prs.length, sidePrs),
         listBtn('fechas', s.s_fechas, vm.fechas.length, sideFechas),
         listBtn('avisos', s.s_avisos, vm.avisos.length, sideAvisos)
       ])

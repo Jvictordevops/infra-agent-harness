@@ -57,6 +57,8 @@ VOC_EXECUTOR="executor"
 
 # Optional field at the end of an open task line: " · needs: <what is missing> (<size>)"; the three sizes
 VOC_NEEDS="needs"
+# Mark right after the link of a pull request that is merged while its task stays open: "<url> (merged)"
+VOC_PR_MERGED="merged"
 VOC_SIZE_MINUTES="minutes"
 VOC_SIZE_SESSION="one session"
 VOC_SIZE_DAYS="several days"

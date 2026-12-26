@@ -364,7 +364,10 @@ check('card title: without the [tag] it starts with', B.shortTitle('[Acme] Web')
 const twice = B.viewHoy(Object.assign({}, data, { works: [prw({}, [pt('1.1', 'bob', '2030-01-30', [prl('acme/web', 1)]), pt('1.2', 'bob', '2030-01-10', [prl('acme/web', 1), prl('acme/web', 1)]), pt('1.3', null, null, [prl('acme/web', 2)])])] }), today).prs;
 check('prs: one entry per link, with every task that names it and the longest wait', twice.map(x => x.label).join() === 'acme/web#1,acme/web#2' && twice[0].tasks.map(y => y.task.id).join() === '1.2,1.1' && twice[0].age.days === 22, twice.map(x => [x.label, x.tasks.length]));
 check('prs health: a link named by two tasks counts once', hp([pt('1.1', 'bob', '2030-01-10', [prl('acme/web', 1)]), pt('1.2', 'bob', '2030-01-10', [prl('acme/web', 1)])])[0].text === '1 pull request waiting 7 days or more');
-check('texts: the pull requests are those of the tasks, the page cannot know if they are open', B.I18N.en.s_prs === 'Pull requests of its tasks' && B.I18N.es.s_prs === 'PR de sus tareas');
+const mg = (repo, n) => Object.assign(prl(repo, n), { merged: true });
+check('prs: a merged one is not in the list of open ones, also when its task is open', prHoy([pt('1.1', 'bob', '2030-01-10', [mg('acme/web', 1), prl('acme/web', 2)])]).map(x => x.label).join() === 'acme/web#2');
+check('prs health: a merged one does not wait', hp([pt('1.1', 'bob', '2030-01-10', [mg('acme/web', 1)])]).length === 0 && hp([pt('1.1', 'bob', '2030-01-10', [mg('acme/web', 1), prl('acme/web', 2)])])[0].text === '1 pull request waiting 7 days or more');
+check('texts: the list of Today has the open ones, the window all those of its tasks', B.I18N.en.s_prs_open === 'Open pull requests' && B.I18N.es.s_prs_open === 'PR abiertas' && B.I18N.en.s_prs === 'Pull requests of its tasks' && B.I18N.es.s_prs === 'PR de sus tareas');
 process.exit(fail);
 JS
 
@@ -477,7 +480,7 @@ openList(pp, 'avisos');
 const prHealth = cls(pp.main, 'health')[0];
 check('page: a pull request waiting 7 days or more shows in the health block, linked', !!prHealth && prHealth.textContent.includes('1 pull request waiting 7 days or more') && tag(prHealth, 'a').filter(isPr).map(a => a.getAttribute('href')).join() === 'https://github.com/acme/web/pull/12', prHealth && prHealth.textContent);
 const nopr = page(d, '#hoy');
-check('page: no pull requests is a zero and an empty list', htext(nopr, 2) === 'Pull requests of its tasks 0' && tag(openList(nopr, 'prs'), 'li').length === 0, hbtn(nopr).map(b => b.textContent));
+check('page: no pull requests is a zero and an empty list', htext(nopr, 2) === 'Open pull requests 0' && tag(openList(nopr, 'prs'), 'li').length === 0, hbtn(nopr).map(b => b.textContent));
 const PULL = 'cd ~/works && git pull --ff-only', refresh = pg => cls(pg.top, 'right')[0].children.slice(-1)[0];
 const up = page(Object.assign({}, d, { repo: Object.assign({}, d.repo, { pull: PULL }) }), '#hoy'), local = page(d, '#hoy');
 refresh(up).onclick(); refresh(local).onclick();
@@ -610,7 +613,7 @@ const lnd = Object.assign({}, nd, { works: [
   mkw('idle', [t1('1.1', null)], { days_idle: 40 })] });
 const sess = {}, lp = page(lnd, '#hoy', sess, {});
 const nums = pg => hbtn(pg).map(b => b.textContent);
-check('lists: five entries with their number', nums(lp).join() === 'Tasks in progress 1,Waiting for others 2,Pull requests of its tasks 1,Upcoming dates 1,Alerts 1', nums(lp));
+check('lists: five entries with their number', nums(lp).join() === 'Tasks in progress 1,Waiting for others 2,Open pull requests 1,Upcoming dates 1,Alerts 1', nums(lp));
 check('lists: every number is the one of its list', Object.keys(LISTS).every(id => { const c = openList(lp, id), n = cls(c, 'count')[0]; return c.getAttribute('id') === 'sec-' + id && !!n && htext(lp, LISTS[id]).endsWith(' ' + n.textContent) && tag(cls(c, 'list')[0] || c, 'li').length >= +n.textContent; }) && cls(openList(lp, 'esperando'), 'wli').length === 2);
 const expanded = pg => hbtn(pg).map(b => b.getAttribute('aria-expanded')).slice(1).join();
 const shown = pg => cls(pg.main, 'side-card').map(c => c.getAttribute('id')).join();
@@ -632,7 +635,7 @@ check('lists: and a second press shows them all', dg.getAttribute('aria-pressed'
 const od = page(lnd, '#hoy', { 'board.kf': 'dated' }, {});
 check('hoy: a stored filter by dates is ignored, it has no button to turn it off', cls(od.main, 'kcard').length === 2 && !od.main.textContent.includes('1 task') && hbtn(od).length === 5 && hbtn(od)[0].getAttribute('aria-pressed') === 'false', cls(od.main, 'kcard').length);
 const les = page(Object.assign({}, lnd, { language: 'es' }), '#hoy', {}, {});
-check('lists: Spanish names', nums(les).join() === 'Tareas en curso 1,Esperando a otros 2,PR de sus tareas 1,Próximas fechas 1,Avisos 1', nums(les));
+check('lists: Spanish names', nums(les).join() === 'Tareas en curso 1,Esperando a otros 2,PR abiertas 1,Próximas fechas 1,Avisos 1', nums(les));
 
 // ---- news can be read in the opening that marks them as seen
 const nses = {}, nloc = { 'board.seen': { [wmine.path]: ['RECORD/2030-01-01.old.done.md'] } };
@@ -708,6 +711,9 @@ const wpr = openCard(page(Object.assign({}, nd, { works: [two] }), '#hoy', {}, {
 const side2 = cls(wpr, 'pprs')[0] || new Node('none');
 check('window: each pull request of its tasks once, with the tasks that name it', tag(side2, 'h4')[0].textContent === 'Pull requests of its tasks (2)' && tag(side2, 'a').map(a => a.textContent).join() === 'web #5,api #6' && cls(side2, 'ppr')[0].textContent.includes('1.1 Task 1.1') && cls(side2, 'ppr')[0].textContent.includes('1.2 Task 1.2') && tag(side2, 'a').every(a => a.getAttribute('rel') === 'noopener noreferrer'), side2.textContent);
 check('window: and on the line of each task, linked', cls(wpr, 'prow').map(r => tag(r, 'a').map(a => a.textContent).join('+')).join() === 'PR #5,PR #5+PR #6');
+const done5 = Object.assign(prl('acme/web', 5), { merged: true });
+const wmg = openCard(page(Object.assign({}, nd, { works: [mkw('two', [t1('1.1', null, { prs: [done5, prl('acme/api', 6)] })])] }), '#hoy', {}, {}), 'two');
+check('window: a merged pull request stays, after the open ones and marked', cls(wmg, 'ppr').map(x => tag(x, 'a')[0].textContent + ':' + x.textContent.includes('merged')).join() === 'api #6:false,web #5:true' && tag(cls(wmg, 'prow')[0], 'a').map(a => a.textContent).join('+') === 'PR #5 merged+PR #6', cls(wmg, 'pprs').map(x => x.textContent));
 }
 process.exit(fail);
 JS

@@ -22,7 +22,7 @@
 #     status_text, in_progress[], next_steps[], objectives[{id,name,criterion}],
 #     roadmap{file, tasks[{id,name,text,state(open|doing|done|dropped),section,objective,waiting{who,date,since}|null,
 #       needs{text,size(minutes|session|days|null)}|null,
-#       prs[{url,repo,number}]}]}|null,
+#       prs[{url,repo,number,merged}]}]}|null,
 #     records[{file,date,slug,state,title,task}], lessons, last_change, days_idle, readme_last_change,
 #     roadmap_last_change (author date of the last commit of the README / of the current ROADMAP, or null)
 #   commits[]: hash, date, subject, tasks[]   (last 30 days, newest first; tasks = Task:/Tarea: trailer values)
@@ -73,6 +73,8 @@
 # and a new ROADMAP revision that keeps the marker. null when git has no such date (no git, not committed yet).
 # prs: the pull request links of the task line, https://github.com/<org>/<repo>/pull/<N> (repo is "<org>/<repo>"),
 # in order, without repeats; a link inside a `code span` is text, and so is "PR #12" with no URL. No network, no gh.
+# prs[].merged is true when a task of the same work has `(<merged word>)` right after that link (the word of the
+# repository language or "merged", case ignored; the `)` of a Markdown link may be in between).
 # Unknown values are null or empty; nothing here fails because a work is incomplete.
 # shellcheck disable=SC2016
 set -uo pipefail
@@ -235,15 +237,25 @@ read -r -d '' FILES_AWK <<'AWK_EOF'
 function emit(kind, a, b, c, d, e, f, g, h, i, j, k) {
   print kind "\t" clean(a) "\t" clean(b) "\t" clean(c) "\t" clean(d) "\t" clean(e) "\t" clean(f) "\t" clean(g) "\t" clean(h) (kind == "TSK" ? "\t" clean(i) "\t" clean(j) "\t" clean(k) : "")
 }
-# the pull request links of a masked text (code spans already blanked), joined by \037, without repeats
-function prlinks(m,   out, u, seen) {
-  out = ""
+# the pull request links of a masked text (code spans already blanked), joined by \037, without repeats; " merged" follows
+# the ones that carry the mark
+function prlinks(m,   out, u, seen, n, i, order) {
+  out = ""; n = 0
   while (match(m, /https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[0-9]+/)) {
     u = substr(m, RSTART, RLENGTH); m = substr(m, RSTART + RLENGTH)
     if (m ~ /^[A-Za-z0-9_]/) continue
-    if (!(u in seen)) { seen[u] = 1; out = out (out == "" ? "" : "\037") u }
+    if (!(u in seen)) { seen[u] = 0; order[++n] = u }
+    if (ismerged(m)) seen[u] = 1
   }
+  for (i = 1; i <= n; i++) out = out (i == 1 ? "" : "\037") order[i] (seen[order[i]] ? " merged" : "")
   return out
+}
+# true when what follows a link starts with "(<merged word>)"
+function ismerged(m,   p) {
+  sub(/^[)>]?[ \t]*/, "", m)
+  if (substr(m, 1, 1) != "(" || (p = index(m, ")")) == 0) return 0
+  m = tolower(trim(substr(m, 2, p - 2)))
+  return (m == "merged" || m == tolower(mergedword))
 }
 function sizekey(v) {
   v = tolower(trim(v))
@@ -657,7 +669,7 @@ AWK_EOF
 collect() {
 local rows="" waitdirs watched=""
 if [ "${#FILES[@]}" -gt 0 ]; then
-  rows="$(cd "$ROOT" && BOARD_OLDREV="$OLDREV" awk -v twords="$TWORDS" -v renumwords="${VOC_IDS_RENUMBERED_IN:-Ids renumbered in}|Ids renumbered in|Ids renumerados en" -v whywords="${VOC_TASK_WHY:-Why}|Why|Para qué" -v stepswords="${VOC_TASK_STEPS:-Steps}|Steps|Pasos" -v donewords="${VOC_TASK_DONE:-Done when}|Done when|Hecha cuando" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
+  rows="$(cd "$ROOT" && BOARD_OLDREV="$OLDREV" awk -v twords="$TWORDS" -v mergedword="${VOC_PR_MERGED:-merged}" -v renumwords="${VOC_IDS_RENUMBERED_IN:-Ids renumbered in}|Ids renumbered in|Ids renumerados en" -v whywords="${VOC_TASK_WHY:-Why}|Why|Para qué" -v stepswords="${VOC_TASK_STEPS:-Steps}|Steps|Pasos" -v donewords="${VOC_TASK_DONE:-Done when}|Done when|Hecha cuando" -v needsword="${VOC_NEEDS:-needs}" -v sz_min="${VOC_SIZE_MINUTES:-minutes}" -v sz_ses="${VOC_SIZE_SESSION:-one session}" -v sz_day="${VOC_SIZE_DAYS:-several days}" "$TASK_AWK
 $FILES_AWK" "${FILES[@]}" 2>/dev/null)"
 fi
 local sel=() f
@@ -737,8 +749,10 @@ $SINCE_AWK"
                       | {who: $who, date: (.[8] | nn),
                          since: (if $s != null and ($s.who | ascii_downcase) == ($who | ascii_downcase) then $s.since else null end)} end),
                     needs: (if (.[9] // "") == "" then null else {text: .[9], size: ((.[10] // "") | nn)} end),
-                    prs: ((.[11] // "") | if . == "" then [] else split("\u001f") | map(. as $u | capture("^https://github\\.com/(?<repo>[^/]+/[^/]+)/pull/(?<number>[0-9]+)$") | {url: $u, repo: .repo, number: (.number | tonumber)}) end)
-                  }]) as $t0
+                    prs: ((.[11] // "") | if . == "" then [] else split("\u001f") | map(split(" ") as $u | $u[0] | capture("^https://github\\.com/(?<repo>[^/]+/[^/]+)/pull/(?<number>[0-9]+)$") | {url: $u[0], repo: .repo, number: (.number | tonumber), merged: ($u[1] == "merged")}) end)
+                  }]) as $t00
+        | ([$t00[].prs[] | select(.merged) | {key: .url, value: true}] | from_entries) as $merged
+        | ($t00 | map(.prs |= map(.merged = ($merged[.url] == true)))) as $t0
         | ([$t0[] | select(.state == "open" or .state == "doing") | .id]) as $oids
         | ([$oids[] | {key: ., value: true}] | from_entries) as $oset
         | (if $live then ([$recs[] | select(.task != null and $oset[.task] == true)] | group_by(.task) | map({key: .[0].task, value: {brief: (map(select(.slug | startswith("brief") and (. == "brief" or startswith("brief-")))) | newest), result: (map(select(.slug | (. == "brief" or startswith("brief-")) | not)) | newest)}}) | from_entries) else {} end) as $pair

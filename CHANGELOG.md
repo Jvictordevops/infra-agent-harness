@@ -10,13 +10,14 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 - `claude-fenced`: opens Claude Code inside the Sandbox Runtime of Anthropic, for a session nobody watches. It writes only in the project, the rest of your home is hidden and only the listed domains answer. It does not open if a guard does not block inside. You install the Sandbox Runtime; see `docs/tools.md`.
 - Skill `fenced-task`: Claude opens that fence for you. A piece that only writes or tests code in one project, needs no cloud and no answer half way goes inside; Claude reviews the result before giving it to you, and commits and pushes outside. If the fence does not open, it says so and stops.
+- Board: a pull request that is merged while its task goes on no longer counts as open. Write `(merged)` right after its link in the ROADMAP (`(mezclada)` in a Spanish repository); `load-project`, `close-task` and `role` do it for you. The board still asks nobody: without the mark, the link counts as open.
 - `claude-fenced --aws <profile>`: the session in the fence can also read AWS, with a read-only session cut from yours that expires by itself. Ten services answer, in the region of the profile, and GitHub is closed. It only opens the profiles you list with `security-profile set <profile> --fence-aws <profiles>`; the list is empty by default and agents cannot change it. Not for Kubernetes. Needs an AWS CLI with `sts get-scoped-credentials` (2.43.5 has it).
 
 ### Changed
 
 - The `isolated` profile is not planned any more: `claude-fenced` takes its place.
 - `doctor --security` no longer shows `environment: not defined`: corporate and personal environments are not planned any more. The proxy and certificate settings of a company laptop are in `docs/adapt-to-your-company.md`.
-- Board, Today in columns: the open projects are cards in Backlog, Sprint, Development and Done, which you move by dragging a card or with the buttons of its window; the place is kept in the browser and moves nothing in the works repo. A project opens in a window with one line per task and, apart, the pull requests of its tasks, once each (the list that was "Open pull requests" is now "Pull requests of its tasks"). The three groups, "Expand all"/"Collapse all" and the separate list of closed works are gone; a soft light palette, also when the browser prefers dark; a button in the header turns the dark one on.
+- Board, Today in columns: the open projects are cards in Backlog, Sprint, Development and Done, which you move by dragging a card or with the buttons of its window; the place is kept in the browser and moves nothing in the works repo. A project opens in a window with one line per task and, apart, the pull requests of its tasks, once each (the merged ones, marked as such). The three groups, "Expand all"/"Collapse all" and the separate list of closed works are gone; a soft light palette, also when the browser prefers dark; a button in the header turns the dark one on.
 
 ### Security
 
