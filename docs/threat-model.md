@@ -67,7 +67,7 @@ From the strongest to the weakest. "Where" says what to read or run.
   - **leaving something in the project** that runs later, when you build, test or commit. Settings, hooks, skills and MCP servers of the project are read only; a `Makefile` or a script is not. Read the diff first;
   - a `.env` or `*.key` created in the project after the session starts;
   - a flaw in the Sandbox Runtime, a young tool that has had some: update it.
-- **Where:** [tools.md](tools.md), "A session nobody watches". Tested with Claude Code 2.1.358 and Sandbox Runtime 0.0.84 on Linux (`tests/real/claude-fenced.sh`); not on macOS.
+- **Where:** [tools.md](tools.md), "A session nobody watches". Tested with Claude Code 2.1.358 and Sandbox Runtime 0.0.84 on Linux (`tests/real/claude-fenced.sh`). On macOS the rehearsal passes, but in the only try the session said `Not logged in`: not ready there.
 
 ### 3. Permission rules of Claude Code (`deny`, `ask`, `Read(…)`)
 
