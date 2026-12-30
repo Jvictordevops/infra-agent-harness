@@ -55,7 +55,7 @@ out="$(T on)"; rc=$?
 check "on: exit 0, default 5 min" '[ "$rc" = 0 ] && grep -q "^OnUnitActiveSec=5min$" "$M"'
 check "on: no note with board=auto" '! printf %s "$out" | grep -q note'
 check "on: oneshot, nice 10, detached build survives" 'grep -q "^Type=oneshot$" "$S" && grep -q "^Nice=10$" "$S" && grep -q "^KillMode=process$" "$S"'
-check "on: github first (failure ignored), then the page; quoted paths" 'grep -qxF "ExecStart=-\"$ROOT/bin/board-github\" --quiet" "$S" && grep -qxF "ExecStart=\"$ROOT/bin/board-auto\"" "$S" && [ "$(grep -n board-github "$S" | cut -d: -f1)" -lt "$(grep -n board-auto\" "$S" | cut -d: -f1)" ]'
+check "on: github first (failure ignored), then the page; quoted paths" 'grep -qxF "ExecStart=-\"$ROOT/bin/board-github\" --quiet" "$S" && grep -qxF "ExecStart=\"$ROOT/bin/board-auto\" --light" "$S" && [ "$(grep -n board-github "$S" | cut -d: -f1)" -lt "$(grep -n board-auto\" "$S" | cut -d: -f1)" ]'
 check "on: repository with spaces, % doubled" 'grep -qxF "Environment=\"IAH_REPO=$TMP/works repo 100%%\"" "$S"'
 check "on: no ssh agent, no variable" '! grep -q SSH_AUTH_SOCK "$S"'
 SSH_AUTH_SOCK=/tmp/ssh-x/agent.1 T on >/dev/null; check "on: the ssh agent of one session is left out" '! grep -q SSH_AUTH_SOCK "$S"'
@@ -88,6 +88,7 @@ P="$HOME/Library/LaunchAgents/dev.infra-agent-harness.board.plist"
 export FAKE_UNAME=Darwin
 T on 7 >/dev/null; rc=$?
 check "mac on: plist, interval in seconds" '[ "$rc" = 0 ] && grep -q "<key>StartInterval</key><integer>420</integer>" "$P"'
+check "mac on: the page only, no check-work" 'grep -qF "exec \"\$2\" --light" "$P" || grep -qF "exec &quot;\$2&quot; --light" "$P"'
 check "mac on: paths as arguments, repository escaped, group kept" 'grep -qF "<string>$ROOT/bin/board-github</string>" "$P" && grep -qF "<key>IAH_REPO</key><string>$TMP/works repo 100%</string>" "$P" && grep -q AbandonProcessGroup "$P"'
 check "mac on: loaded" 'grep -q "^bootstrap gui/" "$FAKE/launchctl.log"'
 check "mac status" 'has "^board-timer: on, every 7 min$"'

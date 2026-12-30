@@ -10,7 +10,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 - Board: a project opens by **stages**, in the order they are done. Write a `## Stages` section in its ROADMAP (`1. **Name** — goal: 2.1, 2.3`) and, if the name of a task is technical, a line `  - Short: <name in plain words>` under it. Without stages, the objectives make the path. `check-work` warns when a stage names an unknown task or leaves an open one out.
 - Board: **open pull requests and branches without one, as GitHub has them**. `board-github` reads them (read-only, with the `gh` session you already have, here or on another machine by ssh) for the accounts in `board_github=` of `.harness.conf`, and stores them for the page, which still uses no network. Each one is tied to the task whose plan or record names it; the rest are shown apart, so that nothing is forgotten. If GitHub does not answer, the board keeps the last answer and says from when it is.
-- `board-timer on|off|status`: refreshes the board and what GitHub says every few minutes (systemd on Linux, launchd on macOS). Off until you turn it on.
+- `board-timer on|off|status`: refreshes the board and what GitHub says every few minutes (systemd on Linux, launchd on macOS). Off until you turn it on. It does not run `check-work` nor share the posture: the commits do that.
 - Board: **Work and Personal** apart, with a switch. `board_personal=` lists the works or contexts that are personal.
 - `plan-notice`: after a commit that touches a work and not its README or ROADMAP, one line says so. It never blocks. On with `board=auto`; `plan_notice=off` turns it off. The board also says when a plan is three days behind its project.
 

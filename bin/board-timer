@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # board-timer: refresh the dashboard every few minutes, also when nobody commits.
-# Each run is `board-github --quiet` and then `board-auto` (which builds the page when the works repository
-# has board=auto). Linux with a systemd user session: two units in ~/.config/systemd/user (XDG_CONFIG_HOME).
+# Each run is `board-github --quiet` and then `board-auto --light` (which builds the page when the works repository
+# has board=auto; no check-work and no posture: the commits do that). Linux with a systemd user session: two units in ~/.config/systemd/user (XDG_CONFIG_HOME).
 # macOS: a LaunchAgent. It writes and removes only its own files.
 # Usage: board-timer on [minutes]   (1-60, default 5; works repository: $IAH_REPO or the current git repository)
 #        board-timer off | status | -h
@@ -75,7 +75,7 @@ on_systemd() {
     printf 'KillMode=process\n'
     while IFS= read -r line; do printf 'Environment=%s\n' "$(unit_quote "$line")"; done < <(job_env)
     printf 'ExecStart=-%s --quiet\n' "$(exec_quote "$bin/board-github")"
-    printf 'ExecStart=%s\n' "$(exec_quote "$bin/board-auto")"
+    printf 'ExecStart=%s --light\n' "$(exec_quote "$bin/board-auto")"
   } > "$UNITS/$NAME.service" || die "cannot write $UNITS/$NAME.service"
   {
     printf '# Written by board-timer. "board-timer off" removes it.\n'
@@ -98,7 +98,7 @@ on_mac() {
     printf '  <key>ProgramArguments</key>\n  <array>\n'
     # the two paths are arguments of the shell, never part of its script
     # shellcheck disable=SC2016
-    for line in /bin/bash -c '"$1" --quiet; exec "$2"' board-timer "$bin/board-github" "$bin/board-auto"; do
+    for line in /bin/bash -c '"$1" --quiet; exec "$2" --light' board-timer "$bin/board-github" "$bin/board-auto"; do
       printf '    <string>%s</string>\n' "$(xml "$line")"
     done
     printf '  </array>\n  <key>EnvironmentVariables</key>\n  <dict>\n'
