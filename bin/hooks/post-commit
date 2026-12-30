@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
-# After a commit: rebuild the dashboard in the background when the repo has board=auto. Never blocks.
+# After a commit: remind of a work whose plan was not touched (bin/plan-notice), then rebuild the dashboard in the background when the repo has board=auto. Never blocks.
 HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
+"$HERE/../plan-notice" || true
 "$HERE/../board-auto" || true
