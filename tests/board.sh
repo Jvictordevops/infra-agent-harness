@@ -384,7 +384,7 @@ cat > "$W4/ROADMAP/2030-01-05.md" <<'RM'
 - **1.10** Marked in another task. https://github.com/acme/web/pull/30 and https://github.com/acme/web/pull/36
 RM
 P4() { (cd "$R4" && "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
-check "prs: one link gives url, repo and number" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.prs|tojson")" = "[{\"url\":\"https://github.com/acme/web/pull/12\",\"repo\":\"acme/web\",\"number\":12,\"merged\":false}]" ]'
+check "prs: one link gives url, repo and number" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.1\")|.prs|tojson")" = "[{\"url\":\"https://github.com/acme/web/pull/12\",\"repo\":\"acme/web\",\"number\":12,\"merged\":false,\"state\":null}]" ]'
 check "prs: a link in a code span is text" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.2\")|.prs|length")" = 0 ]'
 check "prs: two PR in a task, in order, without repeats" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.3\")|.prs|map(.repo+\"#\"+(.number|tostring))|join(\",\")")" = "acme/api#7,acme/web#8" ]'
 check "prs: a struck task still carries its link (the page ignores it)" '[ "$(P4 ".works[0].roadmap.tasks[]|select(.id==\"1.4\")|[.state,(.prs|length)]|join(\",\")")" = "done,1" ]'
@@ -602,6 +602,7 @@ mkw() {   # slug, Status text, Next steps text, roadmap text
 mkw dated '- Session 2030-01-05: first thing done. More text.\n- Session 2030-01-09: later thing done.\n- Session 2030-01-09: same day, later in the list.' '- Nothing' '## Carried\n\n- **1.1** A'
 mkw plainfirst 'Plain first block. Then more.\n\nSession 2030-02-01: newer.' '- Nothing' '## Carried\n\n- **1.1** A'
 mkw datedfirst '2030-01-05: **old** thing.\n\n- Later 2030-01-02 thing.' '- Nothing' '## Carried\n\n- **1.1** A'
+mkw boldlabel '**2030-01-05: half of it is ready.** On return, the rest.' '- Nothing' '## Carried\n\n- **1.1** A'
 mkw nxa 'ok.' '- **1.2** Two\n- **1.1** One' '## Carried\n\n- **1.1** One ⇢ alice\n- **1.2** Two ⇢ bob'
 mkw nxb 'ok.' '- Some free text' '## Carried\n\n- **1.1** One ⇢ alice · needs: wait for 1.3 (one session)\n- **1.2** Two ⇢ alice\n- **1.3** Three ⇢ bob'
 mkw nxc 'ok.' '- Some free text' '## Carried\n\n- **1.1** One ⇢ bob\n- **1.2** [~] Two ⇢ bob'
@@ -617,6 +618,7 @@ check "objectives: a done task that left the current revision still counts and i
 check "where: the latest dated block, the first on a tie, without bullet and dated label" '[ "$(RV dated ".summary|[.where,.where_date]|join(\"|\")")" = "later thing done.|2030-01-09" ]'
 check "where: a first block without date stays, even when a later one has a date" '[ "$(RV plainfirst ".summary|[.where,(.where_date|tostring)]|join(\"|\")")" = "Plain first block.|null" ]'
 check "where: a dated first block only gives way to a later date" '[ "$(RV datedfirst ".summary|[.where,.where_date]|join(\"|\")")" = "**old** thing.|2030-01-05" ]'
+check "where: a dated label inside a bold text leaves the bold closed" '[ "$(RV boldlabel ".summary|[.where,.where_date]|join(\"|\")")" = "**half of it is ready.** On return, the rest.|2030-01-05" ]'
 check "where: the field that was there (status_text) does not change" '[ "$(RV dated ".status_text|startswith(\"- Session 2030-01-05\")")" = true ] && [ "$(RV plainfirst ".status_text")" = "Session 2030-02-01: newer." ]'
 check "next: the task the first Next steps item starts with" '[ "$(NX nxa)" = "1.2:Two" ]'
 check "next: free text -> the first of the owner, not after another one" '[ "$(NX nxb)" = "1.2:Two" ]'
@@ -626,5 +628,161 @@ check "next: nothing to point at -> null" '[ "$(NX nxe)" = none ]'
 check "next: the owner in progress comes before the first of theirs" '[ "$(NX nxf)" = "1.2:Two" ]'
 check "next: a Blocked task of the owner is skipped" '[ "$(NX nxg)" = "1.2:Two" ]'
 check "next: an id that is not open does not count" '[ "$(NX nxh)" = "1.2:Two" ]'
+
+# ================= stages, short names, areas, unsaved, plan_behind, GitHub state =====================================
+R8="$TMP/stages"; git init -q "$R8"; mkdir -p "$R8/contexts/acme" "$R8/contexts/home"
+(cd "$R8" && "$ROOT/bin/new-work" acme prj gate --date 2030-01-01 >/dev/null 2>&1 && "$ROOT/bin/new-work" home prj garden --date 2030-01-02 >/dev/null 2>&1)
+G="$R8/work/acme/2030-01-01.gate"; H="$R8/work/home/2030-01-02.garden"
+printf -- '---\nstatus: active\n---\n# Gate\n' > "$G/README.md"; rm -f "$G/RECORD/"* "$G/ROADMAP/"*
+printf -- '---\nstatus: active\n---\n# Garden\n' > "$H/README.md"; rm -f "$H/RECORD/"* "$H/ROADMAP/"*
+printf '# Roadmap\n\n## Carried\n\n- **1.1** Water\n' > "$H/ROADMAP/2030-01-02.md"
+cat > "$G/ROADMAP/2030-01-01.md" <<'RM'
+# Roadmap
+
+## Stages
+
+1. **Prepare the gateway** — What must exist: before deploying: 1.2, 1.1 (first), 9.9,
+   1.3.
+   - note: not an id: 1.4
+2. **Deploy and try** - The gateway answers in dev: 1.4, 1.2, 1.4
+3. **Finished** – Nothing left: 1.1, 1.5
+- **Training** — No date: 2.1
+- **Bare**
+
+## Carried
+
+- ~~**1.1** One~~
+- **1.2** [~] Two
+  - Why: because.
+  - Steps: do it.
+  - Short: Create the database
+    and the cache
+  - Done when: done.
+- **1.3** Three
+  - En corto: Probar en dev
+- **1.4** Four
+- ~~**1.5** Five~~
+
+## New
+
+- **2.1** Lesson
+RM
+SB() { (cd "$R8" && IAH_TODAY=2030-02-01 "$ROOT/bin/board" --json --no-check 2>/dev/null) | jq -r "$1"; }
+GW() { SB ".works[]|select(.slug==\"gate\")|$1"; }
+GT() { GW ".roadmap.tasks[]|select(.id==\"$1\")|$2"; }
+check "stages: names, in order, numbered are the path and bulleted are groups" '[ "$(GW ".stages|map(.name+\":\"+(.ordered|tostring))|join(\";\")")" = "Prepare the gateway:true;Deploy and try:true;Finished:true;Training:false;Bare:false" ]'
+check "stages: the goal, with any of the three dashes, and colons inside it" '[ "$(GW ".stages|map(.goal)|join(\";\")")" = "What must exist: before deploying;The gateway answers in dev;Nothing left;No date;" ]'
+check "stages: a continued line; unknown ids dropped; closed ids stay in ids" '[ "$(GW ".stages[0].ids|join(\",\")")" = "1.2,1.1,1.3" ] && [ "$(GW ".stages[0].open|join(\",\")")" = "1.2,1.3" ]'
+check "stages: a repeated id stays in the first stage" '[ "$(GW ".stages[1].ids|join(\",\")")" = "1.4" ]'
+check "stages: nothing open left means done" '[ "$(GW ".stages[2]|[(.ids|join(\"+\")),(.open|length)]|join(\",\")")" = "1.5,0" ]'
+check "stages: a stage item is not a task" '[ "$(GW ".roadmap.tasks|map(.id)|join(\",\")")" = "1.1,1.2,1.3,1.4,1.5,2.1" ]'
+check "stages: none -> []" '[ "$(SB ".works[]|select(.slug==\"garden\")|.stages|tostring")" = "[]" ]'
+check "short: the line under the task, continued, in both languages, else empty" '[ "$(GT 1.2 .short)" = "Create the database and the cache" ] && [ "$(GT 1.3 .short)" = "Probar en dev" ] && [ "$(GT 1.4 .short)" = "" ]'
+check "short: the explanation around it does not change" '[ "$(GT 1.2 ".explain|[.why,(.steps|join(\"+\")),.done]|join(\"|\")")" = "because.|do it.|done." ]'
+ES8="$TMP/stages-es"; git init -q "$ES8"; mkdir -p "$ES8/contexts/acme"; printf 'language=es\n' > "$ES8/.harness.conf"
+(cd "$ES8" && "$ROOT/bin/new-work" acme prj demo --date 2030-01-01 >/dev/null 2>&1)
+printf '# R\n\n## Etapas\n\n1. **Preparar** — Antes: 1.1\n\n## Carried\n\n- **1.1** T\n  - En corto: Crear la base\n' > "$ES8/work/acme/2030-01-01.demo/ROADMAP/2030-01-01.md"
+check "stages: Etapas and En corto in a Spanish repository" '[ "$(cd "$ES8" && "$ROOT/bin/board" --json --no-check | jq -r ".works[0]|[.stages[0].name,.stages[0].ids[0],.roadmap.tasks[0].short]|join(\"|\")")" = "Preparar|1.1|Crear la base" ]'
+
+# --- areas
+check "areas: without board_personal nothing is personal" '[ "$(SB "[(.areas|tostring),(.works|map(.personal|tostring)|join(\"+\"))]|join(\",\")")" = "false,false+false" ]'
+printf 'board_personal=garden\n' > "$R8/.harness.conf"
+check "areas: personal by the slug of a work" '[ "$(SB "[(.areas|tostring),(.works|map(.slug+\"=\"+(.personal|tostring))|join(\"+\"))]|join(\",\")")" = "true,gate=false+garden=true" ]'
+printf 'board_personal=nothing, home\n' > "$R8/.harness.conf"
+check "areas: personal by the name of a context" '[ "$(SB ".works|map(.slug+\"=\"+(.personal|tostring))|join(\"+\")")" = "gate=false+garden=true" ]'
+printf 'board_personal=home,acme\n' > "$R8/.harness.conf"
+check "areas: everything personal -> no areas" '[ "$(SB ".areas")" = false ]'
+printf 'board_personal=\n' > "$R8/.harness.conf"
+check "areas: empty list -> no areas" '[ "$(SB ".areas")" = false ]'
+
+# --- unsaved and plan_behind
+GC() { git -C "$R8" add -A && GIT_AUTHOR_DATE="$1T10:00:00Z" GIT_COMMITTER_DATE="$1T10:00:00Z" git -C "$R8" commit -qm "$2"; }
+PB() { SB ".works[]|select(.slug==\"$1\")|.plan_behind|if . == null then \"null\" else \"\\(.commits),\\(.days)\" end"; }
+rm -f "$R8/.harness.conf"; GC 2030-01-10 init
+check "unsaved: nothing to commit -> 0" '[ "$(SB ".works|map(.unsaved)|add")" = 0 ]'
+check "plan_behind: nothing after the plan -> null" '[ "$(PB gate),$(PB garden)" = "null,null" ]'
+echo x > "$G/RECORD/2030-01-11.a b.done.md"; echo y > "$G/RECORD/2030-01-11.c.done.md"; mkdir -p "$G/scripts/deep"; echo z > "$G/scripts/deep/s.sh"
+echo more >> "$G/README.md"; git -C "$R8" mv "work/home/2030-01-02.garden/ROADMAP/2030-01-02.md" "work/home/2030-01-02.garden/ROADMAP/2030-01-03.md"
+check "unsaved: changed, untracked (spaces, deep folders) and renamed files of each work" '[ "$(GW .unsaved)" = 4 ] && [ "$(SB ".works[]|select(.slug==\"garden\")|.unsaved")" = 1 ]'
+git -C "$R8" reset -q; git -C "$R8" checkout -q -- "$H"; rm -f "$H/ROADMAP/2030-01-03.md"; git -C "$R8" checkout -q -- "$G/README.md"
+GC 2030-01-20 "a record"; echo w > "$G/RECORD/2030-01-21.d.done.md"; GC 2030-01-25 "another record"
+check "plan_behind: commits after the last plan commit, days since that commit" '[ "$(PB gate)" = "2,22" ] && [ "$(PB garden)" = null ]'
+printf -- '\n- note\n' >> "$G/ROADMAP/2030-01-01.md"; GC 2030-01-26 "plan"
+check "plan_behind: a commit of the current ROADMAP brings it up to date" '[ "$(PB gate)" = null ]'
+echo v > "$G/RECORD/2030-01-27.e.done.md"; GC 2030-01-27 "record"
+check "plan_behind: counts again after it" '[ "$(PB gate)" = "1,6" ]'
+echo u >> "$G/README.md"; echo t > "$G/RECORD/2030-01-28.f.done.md"; GC 2030-01-28 "record and README"
+check "plan_behind: a commit with the README is a plan commit" '[ "$(PB gate)" = null ]'
+
+# --- GitHub state from the cache files
+GHD="$XDG_STATE_HOME/infra-agent-harness/board/github"; mkdir -p "$GHD"
+u=https://github.com/acme/app/pull
+pr() { jq -n -c --arg u "$u/$1" --argjson n "$1" --arg d "$2" --arg h "$3" '{url: $u, repo: "acme/app", number: $n, title: "T\($n)", date: $d, draft: false, review: "required", checks: "fail", failing: ["a", "b", "c", "d"], head: $h}'; }
+br() { jq -n -c --arg r "$1" --arg b "$2" --arg d "$3" '{repo: $r, name: $b, date: $d, subject: "s", places: ["github"], unpushed: false, pr: null}'; }
+src() { # account, prs, branches, links, [extra jq]
+  jq -n --arg a "$1" --argjson p "$2" --argjson b "$3" --argjson l "$4" "{schema: 1, account: \$a, host: null, personal: false, at: \"2030-01-31T10:00:00Z\", ok: true, tried_at: \"2030-01-31T10:00:00Z\", error: \"\", branches_at: null, prs: \$p, branches: \$b, links: \$l} ${5:-}" > "$GHD/$1.json"
+}
+GH() { SB ".github|$1"; }
+PR() { GH ".prs[]|select(.number==$1)|$2"; }
+BR() { GH ".branches[]|select(.name==\"$1\" and .repo==\"${3:-acme/app}\")|$2"; }
+LINK='.link|if . == null then "null" else "\(.path|split("/")[2])/\(.task)/\(.open)" end'
+src alice "[$(pr 1 2030-01-01 feature/one)]" "[]" "{}"
+check "github: null without board_github, even with a cache file" '[ "$(SB ".github|tostring")" = null ]'
+printf 'board_github=alice\n' > "$R8/.harness.conf"; rm -f "$GHD/alice.json"
+check "github: null when the source has no cache file" '[ "$(SB ".github|tostring")" = null ]'
+printf 'not json{' > "$GHD/alice.json"
+check "github: an invalid file is ignored" '[ "$(SB ".github|tostring")" = null ] && SB .schema | grep -qx 1'
+printf '{"schema":2,"prs":[]}' > "$GHD/alice.json"
+check "github: a file of another schema is ignored" '[ "$(SB ".github|tostring")" = null ]'
+src alice "[$(pr 1 2030-01-01 feature/one)]" "[]" "{}"; printf '%*s' 5300000 " " >> "$GHD/alice.json"
+check "github: a file over 5 MB is ignored" '[ "$(SB ".github|tostring")" = null ]'
+
+# the four link rules and the word boundaries of a branch name
+printf '# Roadmap\n\n## Stages\n\n1. **S** — see %s/8: 1.2\n\n## Carried\n\n- **1.1** One: %s/1 on `feat/in-task`\n- **1.2** [~] Two\n  - Why: the branch feat/in-lines.\n- ~~**1.3** Old~~ %s/2\n- **1.4** Four, both: feat/in-record and feat/two\n\nProse with %s/7.\n' "$u" "$u" "$u" "$u" > "$G/ROADMAP/2030-01-01.md"
+printf '# Roadmap\n\n## Carried\n\n- **1.9** Gone %s/6 feat/in-old\n' "$u" > "$G/ROADMAP/2029-12-01.md"
+printf '# A\n\n**Task:** 1.2 Two\n\n%s/3 and branch feat/in-record.\n' "$u" > "$G/RECORD/2030-01-02.older.done.md"
+printf '# B\n\n**Task:** 1.4 Four\n\n%s/3, `feat/in-record`, %s/1\n' "$u" "$u" > "$G/RECORD/2030-01-05.newer.done.md"
+printf '# C\n\nno task: %s/4 (feat/no-task)\n' "$u" > "$G/RECORD/2030-01-06.notask.done.md"
+printf '\nSee %s/5 and the branch feat/in-readme. Also feat/dot. Not xfeat/pre, feat/suf-x, feat/slash/more, .feat/lead, feat/under_, feat/ext.sh; short a/bcd and nodashes; odd feat/plus+one, but not feat/plus+two-more.\nPR %s/90 only.\n' "$u" "$u" >> "$G/README.md"
+prs="[$(pr 1 2030-01-01 h1),$(pr 2 2030-01-02 h2),$(pr 3 2030-01-03 h3),$(pr 4 2030-01-04 h4),$(pr 5 2030-01-05 h5),$(pr 6 2030-01-06 h6),$(pr 7 2030-01-07 h7),$(pr 8 2030-01-08 h8),$(pr 9 2030-01-09 feat/has-pr)]"
+i=0; brs=""
+for b in feat/in-task feat/in-lines feat/in-record feat/in-readme feat/no-task feat/in-old feat/dot feat/pre feat/suf feat/slash feat/lead feat/under feat/ext a/bcd nodashes feat/plus+one feat/plus+two feat/has-pr feat/nowhere; do
+  i=$((i + 1)); brs="$brs${brs:+,}$(br acme/app "$b" "2030-01-$(printf '%02d' "$i")")"
+done
+links="{\"$u/1\": \"merged\", \"$u/2\": \"closed\"}"
+src alice "$prs" "[$brs]" "$links"
+check "github: sources with their state" '[ "$(GH ".sources|map([.account,(.host|tostring),.at,(.ok|tostring),.error]|join(\",\"))|join(\";\")")" = "alice,null,2030-01-31T10:00:00Z,true," ]'
+check "github: pull requests newest first, at most 3 failing checks, only known fields" '[ "$(GH ".prs|map(.number|tostring)|join(\",\")")" = "9,8,7,6,5,4,3,2,1" ] && [ "$(PR 1 ".failing|length")" = 3 ] && [ "$(PR 1 "keys_unsorted|join(\",\")")" = "url,repo,number,title,date,draft,review,checks,failing,head,account,personal,link" ]'
+check "link 1: the line of a task" '[ "$(PR 1 "$LINK")" = "2030-01-01.gate/1.1/true" ] && [ "$(BR feat/in-task "$LINK")" = "2030-01-01.gate/1.1/true" ]'
+check "link 1: an indented line of a task" '[ "$(BR feat/in-lines "$LINK")" = "2030-01-01.gate/1.2/true" ]'
+check "link 1: a struck task is not open; a task line beats a newer record" '[ "$(PR 2 "$LINK")" = "2030-01-01.gate/1.3/false" ] && [ "$(BR feat/in-record "$LINK")" = "2030-01-01.gate/1.4/true" ]'
+check "link 2: the newest record with a task line" '[ "$(PR 3 "$LINK")" = "2030-01-01.gate/1.4/true" ]'
+check "link 3: README, a record without task, an older ROADMAP, other lines of the plan" '[ "$(PR 5 "$LINK")|$(PR 4 "$LINK")|$(PR 6 "$LINK")|$(PR 7 "$LINK")|$(PR 8 "$LINK")" = "$(printf "2030-01-01.gate/null/false|%.0s" 1 2 3 4 | sed "s/|\$//")|2030-01-01.gate/null/false" ] && [ "$(BR feat/in-old "$LINK")" = "2030-01-01.gate/null/false" ]'
+check "link 4: named nowhere -> null; a longer PR number is another one" '[ "$(PR 9 "$LINK")" = null ] && [ "$(BR feat/nowhere "$LINK")" = null ]'
+check "branch names: a whole word, a final dot is fine" '[ "$(BR feat/dot "$LINK")" = "2030-01-01.gate/null/false" ]'
+check "branch names: not inside a longer word" '[ "$(for b in feat/pre feat/suf feat/slash feat/lead feat/under feat/ext; do BR "$b" "$LINK"; done | sort -u)" = null ]'
+check "branch names: too short, or without / and -, never match" '[ "$(BR a/bcd "$LINK")$(BR nodashes "$LINK")" = nullnull ]'
+check "branch names: other characters are matched whole too" '[ "$(BR feat/plus+one "$LINK")" = "2030-01-01.gate/null/false" ] && [ "$(BR feat/plus+two "$LINK")" = null ]'
+check "branches: those with an open pull request are left out; newest first" '[ "$(GH ".branches|map(.name)|index(\"feat/has-pr\")|tostring")" = null ] && [ "$(GH ".branches[0].name")" = feat/nowhere ]'
+check "branches: the address only when it is in GitHub" '[ "$(GH "[.branches[]|(.url==null)==(.places|index(\"github\")==null)]|all")" = true ] && [ "$(BR feat/plus+one .url)" = "https://github.com/acme/app/tree/feat/plus%2Bone" ]'
+check "github: links, and the state on the task links" '[ "$(GH ".links[\"$u/2\"]")" = closed ] && [ "$(GT 1.3 ".prs[0]|[.state,(.merged|tostring)]|join(\",\")")" = "closed,false" ] && [ "$(GT 1.1 ".prs[0]|[.state,(.merged|tostring)]|join(\",\")")" = "merged,true" ]'
+src alice "[]" "[]" "{}"
+check "github: without state the task link says null" '[ "$(GT 1.3 ".prs[0].state|tostring")" = null ]'
+
+# two sources, one failed; same branch name in two repositories; personal
+printf 'board_github=alice, box:alice-home!,missing\nboard_personal=garden\n' > "$R8/.harness.conf"
+printf '\n- **1.2** water feat/garden-pots\n' >> "$H/ROADMAP/2030-01-02.md"
+src alice "[$(pr 1 2030-01-01 h1)]" "[$(br acme/app fix/twin 2030-01-03),$(br acme/web fix/twin 2030-01-02),$(br acme/app fix/both 2030-01-01),$(br acme/web fix/both 2030-01-01),$(br acme/app feat/garden-pots 2030-01-01)]" "{\"$u/1\": \"open\"}"
+src alice-home "[$(pr 30 2030-01-30 h30),$(pr 1 2030-01-01 h1)]" "[$(br alice/notes fix/own 2030-01-09)]" "{}" '| .ok = false | .error = "unreachable" | .tried_at = "2030-02-01T00:00:00Z"'
+printf '\nThe other one: fix/twin, and fix/both.\n' >> "$G/README.md"
+printf '# Roadmap\n\n## Carried\n\n- **1.1** web (acme/web): fix/twin\n- **1.2** Two\n' > "$G/ROADMAP/2030-01-01.md"
+check "sources: two, in order, with host and the failed one keeping its data" '[ "$(GH ".sources|map([.account,(.host|tostring),(.personal|tostring),(.ok|tostring),.error]|join(\",\"))|join(\";\")")" = "alice,null,false,true,;alice-home,box,true,false,unreachable" ] && [ "$(PR 30 .account)" = alice-home ]'
+check "sources: the same pull request seen twice is one" '[ "$(GH ".prs|map(.number|tostring)|join(\",\")")" = "30,1" ] && [ "$(PR 1 .account)" = alice ]'
+check "two repositories: the line that names one is for that one" '[ "$(BR fix/twin "$LINK" acme/web)" = "2030-01-01.gate/1.1/true" ]'
+check "two repositories: the other one keeps the lines that name neither" '[ "$(BR fix/twin "$LINK" acme/app)" = "2030-01-01.gate/null/false" ]'
+check "two repositories: no line names one -> both get the link" '[ "$(BR fix/both "$LINK" acme/app)|$(BR fix/both "$LINK" acme/web)" = "2030-01-01.gate/null/false|2030-01-01.gate/null/false" ]'
+check "personal: from a personal source" '[ "$(PR 30 .personal),$(PR 1 .personal),$(BR fix/own .personal alice/notes)" = "true,false,true" ]'
+check "personal: from the work it is linked to" '[ "$(BR feat/garden-pots .personal),$(BR fix/twin .personal)" = "true,false" ]'
+rm -f "$R8/.harness.conf"
 
 if [ "$fail" = 0 ]; then echo "board: all tests passed"; else echo "board: tests FAILED"; exit 1; fi

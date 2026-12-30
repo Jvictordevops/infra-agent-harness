@@ -67,6 +67,7 @@ VOC_SIZE_DAYS="several days"
 VOC_TASK_WHY="Why"
 VOC_TASK_STEPS="Steps"
 VOC_TASK_DONE="Done when"
+VOC_TASK_SHORT="Short"
 
 # README objectives table
 VOC_OBJECTIVE="Objective"
@@ -75,3 +76,9 @@ VOC_DONE_WHEN="Done when"
 # hooks/confidence-nudge: extra trigger words (ERE alternatives, lower case; English ones always apply)
 VOC_NUDGE_WORDS=""
 VOC_NUDGE_MESSAGE="Every conclusion ends with Confidence: high|medium|low. If low, state the uncertainty and propose the cheapest check."
+
+# ROADMAP section that groups the tasks into stages, before the task sections
+VOC_STAGES="Stages"
+
+# bin/plan-notice, after a commit ({work} = the work folder)
+VOC_PLAN_NOTICE="plan not updated in {work}: if the state of a task changed, update its ROADMAP or README."

@@ -4,6 +4,7 @@
 #
 #   . bin/lib/conf.sh
 #   conf_get "$repo_root" language     # last value of the key, or empty
+#   conf_list "$repo_root" board_github # items of a comma list, one per line
 #   conf_method "$repo_root"           # light | full  (IAH_METHOD > .harness.conf > light)
 #   conf_modules "$repo_root"          # active optional modules, one per line (IAH_MODULES > .harness.conf)
 #   conf_modules_raw "$repo_root"      # the same, names as written (no alias mapping)
@@ -14,6 +15,13 @@
 conf_get() {
   [ -n "${1:-}" ] && [ -f "$1/.harness.conf" ] || return 0
   sed -n -E "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*([^[:space:]#]*).*\$/\\1/p" "$1/.harness.conf" | tail -1
+}
+
+# conf_list <repo root> <key> -> the items of a comma list, one per line ("a, b" is allowed)
+conf_list() {
+  [ -n "${1:-}" ] && [ -f "$1/.harness.conf" ] || return 0
+  sed -n -E "s/^[[:space:]]*$2[[:space:]]*=([^#]*).*\$/\1/p" "$1/.harness.conf" | tail -1 \
+    | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -v '^$' || true
 }
 
 # conf_method [repo root] -> "light" or "full". An invalid value warns on stderr and gives "full".

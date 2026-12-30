@@ -125,6 +125,22 @@ MB="$(mw mb "method=sloppy")"
 check "method: invalid value falls back to full" 'cw "$MB" | grep_q "^ERROR.*objective .9. not declared"'
 check "method: invalid value says so on stderr" 'cw "$MB" | grep_q "invalid method .sloppy."'
 
+# --- stages and short names -------------------------------------------------------------
+SG="$(repo stages "")"; nw "$SG" acme prj s --date 2030-01-02; SW="$SG/work/acme/2030-01-02.s"
+plan() { printf '# R\n\n%b\n## Carried\n\n- **1.1** One\n  - Short: first\n- ~~**1.2** Two~~\n- **1.3** Three\n\n## Blocked\n\n- **1.4** Four\n\n## Dropped\n\n- **1.5** Five\n' "$1" > "$SW/ROADMAP/2030-01-02.md"; }
+check "new-work: the template has a Stages section and a Short line" 'grep -qx "## Stages" "$SW/ROADMAP/2030-01-02.md" && grep -q "^  - Short:" "$SW/ROADMAP/2030-01-02.md" && ! cw "$SG" | grep_q "stage"'
+check "new-work (es): Etapas and En corto" 'grep -qx "## Etapas" "$ES/work/acme/2030-01-02.demo-es/ROADMAP/2030-01-02.md" && grep -q "^  - En corto:" "$ES/work/acme/2030-01-02.demo-es/ROADMAP/2030-01-02.md"'
+plan '## Stages\n\n1. **A** — goal: 1.1, 1.2,\n   1.3\n- **B** — goal: 1.4, 1.5\n'
+check "stages: every open task listed, closed and dropped ids -> no warning, section and Short accepted" '! cw "$SG" | grep_q "stage\|unknown section"'
+plan '## Etapas\n\n1. **A** — goal: 1.1, 9.9\n'
+out="$(cw "$SG")"
+check "stages: an id that is not in the revision warns" 'grep_q "^WARN.*ROADMAP/2030-01-02.md: stage .A. names .9.9., which is not a task" <<<"$out"'
+check "stages: an open task in no stage warns, Blocked too" 'grep_q "^WARN.*task 1.3 is open and in no stage" <<<"$out" && grep_q "task 1.4 is open and in no stage" <<<"$out"'
+check "stages: closed and dropped tasks need no stage" '! grep_q "task 1.[25] is open" <<<"$out"'
+check "stages: they are warnings, never errors, in full too" 'IAH_METHOD=full cw "$SG" | grep_q "^WARN.*in no stage" && ! IAH_METHOD=full cw "$SG" | grep_q "^ERROR.*stage"'
+plan ''
+check "stages: a plan without them warns about nothing" '! cw "$SG" | grep_q "stage"'
+
 # --- confidence-nudge -----------------------------------------------------------------
 nudge() { jq -n --arg p "$1" --arg c "$2" '{prompt: $p, cwd: $c}' | "$ROOT/hooks/confidence-nudge/confidence-nudge.sh"; }
 check "nudge (en): troubleshooting prompt" 'nudge "the pod keeps crashing" "$EN" | jq -e ".hookSpecificOutput.additionalContext | test(\"Confidence: high\")" >/dev/null'

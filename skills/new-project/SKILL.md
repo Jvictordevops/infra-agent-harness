@@ -48,6 +48,8 @@ In `ROADMAP/<date>.md`: replace `- **1.1** TODO` with the first tasks as `- **1.
 
 Explain every task, indented under its line: `  - <Why>: <one sentence>`, `  - <Steps>:` (numbered list; one step may share the line) and `  - <Done when>: <one sentence>` (`VOC_TASK_WHY`, `VOC_TASK_STEPS`, `VOC_TASK_DONE`: `Why`, `Steps`, `Done when` in `en`). Plain words, no ids, commands in code spans. Keep the short name short. Do the same for any task added later.
 
+Write `## <Stages>` before the task sections (`VOC_STAGES`, `Stages` in `en`): the path as numbered items, `**name** — goal: ids`, every open task in one; `-` items for groups outside the order. Give each task a `  - <Short>:` line, its name in plain words (`VOC_TASK_SHORT`).
+
 Ids are stable (never reused or renumbered) and every id keeps its short name. Never `#1`, never letters (`A`, `T3`) or other identifier families; groupings that are not sub-objectives are plain words or `###` headings.
 
 Do not touch anything else and do not create other files in the work root.
