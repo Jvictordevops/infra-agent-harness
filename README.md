@@ -64,7 +64,7 @@ Then follow [the guide](docs/guide.md), about 30 minutes, step by step: it adds 
 
 - **Say it in your words:** "start a project on…", "let's continue with…", "save progress". A skill does the rest.
 - **Plan in one session, do the work in another**, if you want: they talk only through git ([architect and executor](modules/architect-executor/README.md)).
-- **See everything on one page:** `bin/board` draws your works by stages, what needs you and what was blocked. A local file: no server, and it sends nothing. If you ask for it, `bin/board-github` also reads your open pull requests and forgotten branches.
+- **See everything on one page:** `bin/board` draws your works by stages, what needs you and what was blocked. A local file: no server, and it sends nothing. If you ask for it, `bin/board-github` also reads your open pull requests and forgotten branches, and `bin/board-news` brings news on your topics, picked from public feeds.
 
 <p align="center">
   <img src="docs/img/board-today.png" width="720" alt="The Today screen of the board, with made-up works of the company acme: the works in four columns (Backlog, Sprint, Development, Done) with the next step of each and whose turn it is, and a line with what is in progress, what waits for others, the open pull requests and the branches without one">

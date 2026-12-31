@@ -83,6 +83,20 @@ printf 'owner=alice\n' > "$R/.harness.conf"
 check "note without board=auto" 'T on | grep -q "board=auto"'
 T off >/dev/null
 
+# --- the news, apart ---------------------------------------------------------------------------------
+NS="$U/infra-agent-harness-board-news.service"; NM="$U/infra-agent-harness-board-news.timer"; J="$HOME/.local/state/infra-agent-harness/board/news.json"
+T news on 5 >/dev/null 2>&1; check "news: no minutes, exit 2" '[ $? = 2 ] && [ ! -e "$NM" ]'
+printf 'board=auto\n' > "$R/.harness.conf"; T on >/dev/null; out="$(T news on)"
+check "news on: its own files, once a day and what was missed" 'grep -qx "OnCalendar=\*-\*-\* 09:00:00" "$NM" && grep -qx "Persistent=true" "$NM" && [ -e "$M" ]'
+check "news on: only when due (failure ignored), then the page" 'grep -qxF "ExecStart=-\"$ROOT/bin/board-news\" --due --quiet" "$NS" && grep -qxF "ExecStart=\"$ROOT/bin/board-auto\" --light" "$NS"'
+check "news on: a note without board_news" 'printf %s "$out" | grep -q "board_news="'
+check "news on: finds the tools of the user" 'grep "PATH=" "$NS" | grep -qF "$HOME/.local/bin"'
+T news status > "$TMP/ns"; check "news status: never" 'grep -q "^board-timer news: on" "$TMP/ns" && grep -q "last search: never" "$TMP/ns"'
+echo '{"at":"2030-01-02T03:04:05Z","ok":false,"error":"no source answered"}' > "$J"
+T news status > "$TMP/ns"; check "news status: the last search and its failure" 'grep -qF "last search: 2030-01-02T03:04:05Z (the last try failed: no source answered)" "$TMP/ns"'
+T news off >/dev/null; check "news off: its files only" '[ ! -e "$NM" ] && [ ! -e "$NS" ] && [ -e "$M" ]'
+T off >/dev/null; rm -f "$J"
+
 # --- macOS ----------------------------------------------------------------------------------------
 P="$HOME/Library/LaunchAgents/dev.infra-agent-harness.board.plist"
 export FAKE_UNAME=Darwin
@@ -92,6 +106,10 @@ check "mac on: the page only, no check-work" 'grep -qF "exec \"\$2\" --light" "$
 check "mac on: paths as arguments, repository escaped, group kept" 'grep -qF "<string>$ROOT/bin/board-github</string>" "$P" && grep -qF "<key>IAH_REPO</key><string>$TMP/works repo 100%</string>" "$P" && grep -q AbandonProcessGroup "$P"'
 check "mac on: loaded" 'grep -q "^bootstrap gui/" "$FAKE/launchctl.log"'
 check "mac status" 'has "^board-timer: on, every 7 min$"'
+T news on >/dev/null
+N="$HOME/Library/LaunchAgents/dev.infra-agent-harness.board.news.plist"
+check "mac news: each day at 9 and at login, only when due" 'grep -q "<key>Hour</key><integer>9</integer>" "$N" && grep -q "RunAtLoad" "$N" && grep -qF -- "--due --quiet" "$N" && grep -qF "<string>$ROOT/bin/board-news</string>" "$N" && [ -e "$P" ]'
+T news off >/dev/null; check "mac news off" '[ ! -e "$N" ] && [ -e "$P" ]'
 T off >/dev/null
 check "mac off" '[ ! -e "$P" ] && has "^board-timer: off"'
 

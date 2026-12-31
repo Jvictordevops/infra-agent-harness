@@ -1,0 +1,16 @@
+{
+  "about": "Runs Kubernetes and databases in the cloud for a small company, with infrastructure as code.",
+  "topics": [
+    { "id": "k8s", "name": "Kubernetes", "about": "scaling, networking, operations" },
+    { "id": "data", "name": "Data", "about": "PostgreSQL and caches" },
+    { "id": "agents", "name": "Agents", "about": "coding agents, their permissions and sandboxes" }
+  ],
+  "building": [
+    { "name": "Backup job", "about": "a job of our own that dumps the databases every night" }
+  ],
+  "sources": [
+    { "name": "Kubernetes", "url": "https://kubernetes.io/feed.xml" },
+    { "name": "PostgreSQL", "url": "https://www.postgresql.org/news.rss" },
+    { "name": "New repositories", "url": "https://api.github.com/search/repositories?q=topic:ai-agents+created:%3E{since}+stars:%3E300&sort=stars&per_page=20" }
+  ]
+}

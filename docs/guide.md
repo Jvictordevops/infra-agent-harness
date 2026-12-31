@@ -313,6 +313,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 | `board_personal` | `.harness.conf` | comma list of work slugs or context names the board shows as personal | none |
 | `board_github` | `.harness.conf` | comma list of `[<ssh host>:]<account>[!]` (`!` = personal): the GitHub accounts `bin/board-github` reads for the board. Refresh them with it, or every few minutes with `bin/board-timer on` | none |
 | `board_clones` | `.harness.conf` | comma list of folders where `bin/board-github` looks for git clones, to find branches that were never pushed | your home, five levels deep |
+| `board_news` | `.harness.conf` | path, inside the work repo, of the JSON with your topics and sources for the News tab ([example](../examples/board-news.json)). `bin/board-news --list` tries the sources without a model; `bin/board-news` makes a search and `bin/board-timer news on` one each week. It needs `claude` and uses tokens of your plan; the first search, of 45 days and some 600 titles, read about 55,000 and wrote about 13,000 | none |
 | `plan_notice` | `.harness.conf` | `on`, `off`: after a commit, one line per work whose files changed without its README or ROADMAP (`bin/plan-notice`); on by itself with `board=auto` | none |
 | `IAH_LANG`, `IAH_METHOD`, `IAH_MODULES`, `IAH_AI_ATTRIBUTION`, `IAH_DENYLIST`, `IAH_OWNER` | environment | same as above; they win over `.harness.conf` (`IAH_DENYLIST` is the path itself) | unset |
 | `IAH_REPO` | environment | path of the work repo | the git repo of the current directory |

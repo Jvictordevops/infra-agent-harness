@@ -3,8 +3,12 @@
 # Each run is `board-github --quiet` and then `board-auto --light` (which builds the page when the works repository
 # has board=auto; no check-work and no posture: the commits do that). Linux with a systemd user session: two units in ~/.config/systemd/user (XDG_CONFIG_HOME).
 # macOS: a LaunchAgent. It writes and removes only its own files.
+# With "news" in front, another timer with its own files: `board-news --due` every day at 9:00, and then the page. A search
+# is due once a week, from Monday: if the machine was off, or the search failed, the next day does it (and on systemd, as soon
+# as the machine is on). Each search uses tokens of your plan: that is why it is apart, and off until you turn it on.
 # Usage: board-timer on [minutes]   (1-60, default 5; works repository: $IAH_REPO or the current git repository)
 #        board-timer off | status | -h
+#        board-timer news on | off | status
 # Exit 0 ok, 1 not possible on this system, 2 bad usage.
 # "a && b || c" is used as a guard here: c is wanted when either fails.
 # shellcheck disable=SC2015
@@ -19,7 +23,11 @@ UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board"
 
-usage() { printf 'Usage: board-timer on [minutes] | off | status\n'; }
+FIRST=board-github   # what runs before the page
+
+usage() { printf 'Usage: board-timer on [minutes] | off | status\n       board-timer news on | off | status\n'; }
+NEWS=0
+if [ "${1:-}" = news ]; then NEWS=1; NAME="$NAME-news"; LABEL="$LABEL.news"; PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"; FIRST=board-news; shift; fi
 die() { printf 'board-timer: %s\n' "$*" >&2; exit 1; }
 
 system() {
@@ -33,14 +41,14 @@ system() {
 # bin/ of the harness: through the stable link when it has these commands, so an update keeps the timer alive
 bin_dir() {
   local l; l="$(stable_link)"
-  if [ -x "$l/bin/board-github" ] && [ -x "$l/bin/board-auto" ]; then printf '%s' "$l/bin"; else printf '%s' "$HERE"; fi
+  if [ -x "$l/bin/$FIRST" ] && [ -x "$l/bin/board-auto" ]; then printf '%s' "$l/bin"; else printf '%s' "$HERE"; fi
 }
 
 # PATH of the job: services start with a short one, and gh or jq may live elsewhere
 job_path() {
   local out="" d IFS=:
   set -f
-  for d in $PATH "$HOME/.local/share/mise/shims" /opt/homebrew/bin /usr/local/bin /usr/bin /bin; do
+  for d in $PATH "$HOME/.local/bin" "$HOME/.local/share/mise/shims" /opt/homebrew/bin /usr/local/bin /usr/bin /bin; do
     case "$d" in /mnt/*) continue ;; /*) ;; *) continue ;; esac
     case ":$out:" in *":$d:"*) continue ;; esac
     out="${out:+$out:}$d"
@@ -65,8 +73,8 @@ exec_quote() { unit_quote "$(printf '%s' "$1" | sed 's/\$/$$/g')"; }
 xml() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
 on_systemd() {
-  local bin line
-  bin="$(bin_dir)"
+  local bin line args=--quiet
+  bin="$(bin_dir)"; [ "$NEWS" = 0 ] || args="--due --quiet"
   mkdir -p "$UNITS" || die "cannot write $UNITS"
   {
     printf '# Written by board-timer. "board-timer off" removes it.\n'
@@ -74,21 +82,30 @@ on_systemd() {
     # board-auto goes on in the background: do not kill it when the service ends
     printf 'KillMode=process\n'
     while IFS= read -r line; do printf 'Environment=%s\n' "$(unit_quote "$line")"; done < <(job_env)
-    printf 'ExecStart=-%s --quiet\n' "$(exec_quote "$bin/board-github")"
+    printf 'ExecStart=-%s %s\n' "$(exec_quote "$bin/$FIRST")" "$args"
     printf 'ExecStart=%s --light\n' "$(exec_quote "$bin/board-auto")"
   } > "$UNITS/$NAME.service" || die "cannot write $UNITS/$NAME.service"
   {
     printf '# Written by board-timer. "board-timer off" removes it.\n'
-    printf '[Unit]\nDescription=Refresh the infra-agent-harness dashboard every %s min\n\n' "$MIN"
-    printf '[Timer]\nOnActiveSec=10s\nOnUnitActiveSec=%smin\nAccuracySec=15s\n\n[Install]\nWantedBy=timers.target\n' "$MIN"
+    if [ "$NEWS" = 1 ]; then
+      # Persistent: a day missed because the machine was off runs when it is on again
+      printf '[Unit]\nDescription=Look for the news of the infra-agent-harness dashboard once a week\n\n'
+      printf '[Timer]\nOnCalendar=*-*-* 09:00:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n'
+    else
+      printf '[Unit]\nDescription=Refresh the infra-agent-harness dashboard every %s min\n\n' "$MIN"
+      printf '[Timer]\nOnActiveSec=10s\nOnUnitActiveSec=%smin\nAccuracySec=15s\n\n[Install]\nWantedBy=timers.target\n' "$MIN"
+    fi
   } > "$UNITS/$NAME.timer" || die "cannot write $UNITS/$NAME.timer"
   systemctl --user daemon-reload && systemctl --user enable "$NAME.timer" >/dev/null 2>&1 &&
     systemctl --user restart "$NAME.timer" || die "systemctl could not enable $NAME.timer"
 }
 
 on_mac() {
-  local bin line domain
+  # shellcheck disable=SC2016
+  local bin line domain script='"$1" --quiet; exec "$2" --light'
   bin="$(bin_dir)"; domain="gui/$(id -u)"
+  # shellcheck disable=SC2016
+  [ "$NEWS" = 0 ] || script='"$1" --due --quiet; exec "$2" --light'
   mkdir -p "${PLIST%/*}" || die "cannot write ${PLIST%/*}"
   {
     printf '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -97,15 +114,15 @@ on_mac() {
     printf '  <key>Label</key><string>%s</string>\n' "$LABEL"
     printf '  <key>ProgramArguments</key>\n  <array>\n'
     # the two paths are arguments of the shell, never part of its script
-    # shellcheck disable=SC2016
-    for line in /bin/bash -c '"$1" --quiet; exec "$2" --light' board-timer "$bin/board-github" "$bin/board-auto"; do
+    for line in /bin/bash -c "$script" board-timer "$bin/$FIRST" "$bin/board-auto"; do
       printf '    <string>%s</string>\n' "$(xml "$line")"
     done
     printf '  </array>\n  <key>EnvironmentVariables</key>\n  <dict>\n'
     while IFS= read -r line; do
       printf '    <key>%s</key><string>%s</string>\n' "${line%%=*}" "$(xml "${line#*=}")"
     done < <(job_env)
-    printf '  </dict>\n  <key>StartInterval</key><integer>%s</integer>\n' "$((MIN * 60))"
+    if [ "$NEWS" = 1 ]; then printf '  </dict>\n  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>\n'
+    else printf '  </dict>\n  <key>StartInterval</key><integer>%s</integer>\n' "$((MIN * 60))"; fi
     printf '  <key>RunAtLoad</key><true/>\n  <key>Nice</key><integer>10</integer>\n'
     printf '  <key>AbandonProcessGroup</key><true/>\n</dict>\n</plist>\n'
   } > "$PLIST" || die "cannot write $PLIST"
@@ -123,6 +140,17 @@ last_read() {
     [[ "$at" > "$last" ]] && last="$at"
   done
   echo "${last:-never}"
+}
+
+news_status() {
+  local on=off last
+  case "$SYS" in
+    systemd) [ -f "$UNITS/$NAME.timer" ] && systemctl --user is-active "$NAME.timer" >/dev/null 2>&1 && on=on ;;
+    mac) [ -f "$PLIST" ] && launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && on=on ;;
+  esac
+  if [ "$on" = on ]; then printf 'board-timer news: on, once a week from Monday at 9:00\n'; else printf 'board-timer news: off\n'; fi
+  last="$(jq -r '"\(.at // "never")" + (if .ok == false then " (the last try failed: \(.error))" else "" end)' "$STATE/news.json" 2>/dev/null)"
+  printf 'last search: %s\n' "${last:-never}"
 }
 
 status() {
@@ -147,7 +175,7 @@ status() {
 cmd="${1:-}"
 case "$cmd" in
   -h|--help) usage; exit 0 ;;
-  on) [ $# -le 2 ] || { usage >&2; exit 2; } ;;
+  on) [ $# -le $((2 - NEWS)) ] || { usage >&2; exit 2; } ;;
   off|status) [ $# = 1 ] || { usage >&2; exit 2; } ;;
   *) usage >&2; exit 2 ;;
 esac
@@ -167,7 +195,10 @@ case "$cmd" in
     case "$ROOT$HOME$(bin_dir)" in *$'\n'*) die "a path holds a line break" ;; esac
     umask 077
     if [ "$SYS" = mac ]; then on_mac; else on_systemd; fi
-    printf 'board-timer: on, every %s min (%s)\n' "$MIN" "$ROOT"
+    if [ "$NEWS" = 1 ]; then
+      printf 'board-timer news: on, once a week from Monday at 9:00 (%s)\n' "$ROOT"
+      [ -n "$(conf_get "$ROOT" board_news)" ] || printf 'board-timer: note: it searches nothing without "board_news=<file>" in .harness.conf\n'
+    else printf 'board-timer: on, every %s min (%s)\n' "$MIN" "$ROOT"; fi
     [ "$(conf_get "$ROOT" board)" = auto ] || printf 'board-timer: note: the page is only rebuilt with "board=auto" in .harness.conf\n' ;;
   off)
     if [ "$SYS" = mac ]; then
@@ -178,7 +209,7 @@ case "$cmd" in
       rm -f "$UNITS/$NAME.timer" "$UNITS/$NAME.service"
       systemctl --user daemon-reload >/dev/null 2>&1
     fi
-    printf 'board-timer: off\n' ;;
-  status) status ;;
+    if [ "$NEWS" = 1 ]; then printf 'board-timer news: off\n'; else printf 'board-timer: off\n'; fi ;;
+  status) if [ "$NEWS" = 1 ]; then news_status; else status; fi ;;
 esac
 exit 0
