@@ -549,7 +549,7 @@ var Board = (function () {
       p_path: 'The path', p_goals: 'Its objectives', p_prs: 'Open pull requests', p_tasks: 'Tasks, in order', p_out: 'Outside that order', p_rest: 'Without a stage', p_rest_goal: 'Tasks of the plan that no stage names.', p_now: 'Now', p_about: 'About the project',
       p_yours: '{n} yours', p_wait: '{n} waiting', p_done: 'Done ({n})', p_stage_done: 'Finished', p_all: 'All', p_f_wait: 'Waiting for others', p_f_doing: 'Started', p_filter: 'Which tasks to show',
       ask_again: 'ask again · {d}', w_moved: 'Moved, not finished', g_prmerged: 'Already merged: {n}', br_unread: 'not read', br_never: 'The branches of {a} have not been read yet: this is not the whole list.',
-      why_backlog: 'Paused', why_sprint: 'Waiting, or still for over 3 days', why_development: 'Moved in the last 3 days', why_done: 'Closed', p_plan: 'In the plan', p_copy: 'Copy for Claude', p_behind: 'The plan may be old: {c} change of this project since it was last written, {d} days ago.|The plan may be old: {c} changes of this project since it was last written, {d} days ago.', av_plan: 'Plan behind', p_no_prs: 'No open pull requests nor pending branches.',
+      why_backlog: 'Paused', why_sprint: 'Waiting, or still for over 3 days', why_development: 'Moved in the last 3 days', why_done: 'Closed', p_plan: 'In the plan', p_copy: 'Copy for Claude', p_behind: 'The plan may be old: {c} change of this project since it was last written, {d} days ago.|The plan may be old: {c} changes of this project since it was last written, {d} days ago.', av_plan: 'Plan behind', p_no_prs: 'No open pull requests nor pending branches.', p_unread: 'GitHub has not been read whole yet: there may be pull requests or branches that are not here.',
       idle: 'idle', days: 'days', day: 'day', brief_since: 'brief sent', sleep_q: 'Keep going, pause or close?',
       level_ERROR: 'Error', level_WARN: 'Warning',
       closed_doing: 'This closed work still has tasks in progress.',
@@ -651,7 +651,7 @@ var Board = (function () {
       p_path: 'El camino', p_goals: 'Sus objetivos', p_prs: 'PR abiertas', p_tasks: 'Tareas, en orden', p_out: 'Fuera de ese orden', p_rest: 'Sin etapa', p_rest_goal: 'Tareas del plan que ninguna etapa nombra.', p_now: 'Ahora', p_about: 'Sobre el proyecto',
       p_yours: '{n} tuya|{n} tuyas', p_wait: '{n} en espera', p_done: 'Ya hecho ({n})', p_stage_done: 'Terminada', p_all: 'Todas', p_f_wait: 'Esperando a otros', p_f_doing: 'Empezadas', p_filter: 'Qué tareas se ven',
       ask_again: 'volver a preguntar · {d}', w_moved: 'Con avances, sin terminar', g_prmerged: 'Ya mezcladas: {n}', br_unread: 'sin leer', br_never: 'Las ramas de {a} aún no se han leído: la lista no está completa.',
-      why_backlog: 'En pausa', why_sprint: 'Esperando a otros o más de 3 días sin moverse', why_development: 'Con movimiento en los últimos 3 días', why_done: 'Cerrados', p_plan: 'En el plan', p_copy: 'Copiar para Claude', p_behind: 'El plan puede estar viejo: {c} cambio en el proyecto desde que se escribió, hace {d} días.|El plan puede estar viejo: {c} cambios en el proyecto desde que se escribió, hace {d} días.', av_plan: 'Plan atrasado', p_no_prs: 'Sin PR abiertas ni ramas pendientes.',
+      why_backlog: 'En pausa', why_sprint: 'Esperando a otros o más de 3 días sin moverse', why_development: 'Con movimiento en los últimos 3 días', why_done: 'Cerrados', p_plan: 'En el plan', p_copy: 'Copiar para Claude', p_behind: 'El plan puede estar viejo: {c} cambio en el proyecto desde que se escribió, hace {d} días.|El plan puede estar viejo: {c} cambios en el proyecto desde que se escribió, hace {d} días.', av_plan: 'Plan atrasado', p_no_prs: 'Sin PR abiertas ni ramas pendientes.', p_unread: 'GitHub aún no se ha leído entero: puede haber PR o ramas que no salen aquí.',
       idle: 'parado', days: 'días', day: 'día', brief_since: 'encargo enviado', sleep_q: '¿Seguir, pausar o cerrar?',
       level_ERROR: 'Error', level_WARN: 'Aviso',
       closed_doing: 'Este trabajo cerrado aún tiene tareas en curso.',
@@ -869,11 +869,16 @@ var Board = (function () {
     });
     return out;
   }
-  // branches without an open pull request; left: what is only waiting to be deleted (its pull request is merged)
+  // The branches still to finish of the works that are not closed: the ones of no work, the ones whose last commit is older
+  // than the work and the ones whose pull request was closed are not work to do, and are not shown.
+  // left: what is only waiting to be deleted (its pull request is merged)
   function branchList(data, today) {
     return ((data.github && data.github.branches) || []).filter(function (b) { return b && b.name && isRepo(b.repo); }).map(function (b) {
       var l = linkOf(data, b.link), n = b.date ? diff(b.date, today) : null;
       return { branch: b, work: l.work, task: l.task, days: n, left: !!(b.pr && b.pr.state === 'merged') && !b.unpushed };
+    }).filter(function (x) {
+      var b = x.branch, w = x.work;
+      return !!w && !isClosed(w) && !(w.date && b.date && b.date < w.date) && !(b.pr && b.pr.state === 'closed' && !b.unpushed);
     });
   }
   // the accounts whose branches were never read: their absence says nothing
@@ -2038,7 +2043,7 @@ var Board = (function () {
       if (c.branches.length) rows.push(el('h4', { class: 'brh' }, [s.s_branches + ' (' + c.branches.length + ')']));
       rows = rows.concat(c.branches.map(branchLine));
       if (merged.length) rows.push(fold(fill(s.g_prmerged, { n: merged.length }), merged.map(function (x) { return prLine(x, true); })));
-      body.push(el('div', { class: 'pprs' }, rows.length ? rows : [el('p', { class: 'muted small' }, [s.p_no_prs])]));
+      body.push(el('div', { class: 'pprs' }, rows.length ? rows : [el('p', { class: 'muted small' }, [unreadBranches(partData(data, { area: data.areas ? (w.personal ? 'personal' : 'work') : '' })).length ? s.p_unread : s.p_no_prs])]));
     }
 
     // every task once, in the order of the path, with a filter that keeps the order
@@ -2188,10 +2193,8 @@ var Board = (function () {
     return el('div', null, kids.concat([ghLine()]));
   }
   function sideBranches(vm) {
-    var s = T(lang), unread = unreadBranches(partData(data, { area: areaNow() })), mine = vm.branches.filter(function (x) { return x.work; }), none = vm.branches.filter(function (x) { return !x.work; });
-    var kids = vm.branches.length ? byProject(mine, branchLine) : unread.length ? [] : [emptyMsg(s.e_branches)];
+    var s = T(lang), unread = unreadBranches(partData(data, { area: areaNow() })), kids = vm.branches.length ? byProject(vm.branches, branchLine) : unread.length ? [] : [emptyMsg(s.e_branches)];
     if (unread.length) kids.unshift(el('p', { class: 'pwarn' }, [fill(s.br_never, { a: unread.join(', ') })]));
-    if (none.length) kids.push(el('div', { class: 'lg' }, [el('h4', null, [fill(s.g_none, { n: none.length })])].concat(none.map(branchLine))));
     kids.push(fold(fill(s.g_merged, { n: vm.leftBranches.length }), vm.leftBranches.map(branchLine)));
     return el('div', null, kids.concat([ghLine()]));
   }
