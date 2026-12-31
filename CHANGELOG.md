@@ -17,6 +17,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 ### Changed
 
 - Board, Today: the column of a project comes from its state (paused, waiting, moving, closed) instead of only from where you left it. You can still drag it between Sprint and Development; the move is marked and is forgotten when the state changes. Dragging into or out of Backlog and Done gives the phrase to ask for it, because the board writes nothing.
+- Board, window of a project: what the project is, with its diagram, comes right after the path, and the open pull requests and the branches without one are two folded blocks with their number. They stay as you left them when the page reloads.
 - Board, Today: each card says whose turn it is. The counters and "What takes minutes" open their list instead of hiding cards.
 - Board: a past date on a task that waits for others is a reminder to ask again, not a delay.
 - Board: each column says why a project is there. The portfolio shows the same tasks in progress and next step as the window of the project.
