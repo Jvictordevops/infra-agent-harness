@@ -47,6 +47,9 @@ used="$(grep -ohE '\{\{VOC_[A-Z0-9_]+\}\}' "$ROOT"/templates/*.md | tr -d '{}' |
 undef="$(comm -23 <(printf '%s\n' "$used") <(keys "$ROOT/locale/en.sh"))"
 check "templates only use keys defined in en.sh: $undef" '[ -z "$undef" ]'
 
+vocab_load "$TMP/es"; check "es: stage, short and notice words" '[ "$VOC_STAGES" = Etapas ] && [ "$VOC_TASK_SHORT" = "En corto" ] && grep -q "{work}" <<<"$VOC_PLAN_NOTICE"'
+vocab_load "$TMP/en"; check "en: stage, short and notice words" '[ "$VOC_STAGES" = Stages ] && [ "$VOC_TASK_SHORT" = Short ] && grep -q "{work}" <<<"$VOC_PLAN_NOTICE"'
+
 # --- rendering ------------------------------------------------------------------
 for t in record decision README roadmap training-unit; do
   out="$("$ROOT/bin/render-template" --repo "$TMP/en" "$t" TITLE="A & B | C/D" DATE=2030-01-02)"

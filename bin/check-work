@@ -17,6 +17,8 @@
 # bad or impossible date, more than one per line, or on a struck item), and for the optional needs field at
 # the end of a task line " · <word>: <what> (<size>)" (word and sizes from the language, see locale/*.sh):
 # empty text, a size in parentheses that is not one of the three, or the field on a struck / Dropped item.
+# Same works: the "Stages" / "Etapas" section of the current ROADMAP is accepted; WARN when a stage names an id that is
+# not a task of that revision, or when there are stages and an open task is in none.
 # Method (.harness.conf 'method=light|full', IAH_METHOD overrides; default light, invalid -> full):
 # in light, numbering messages (check_numbering) and a README over 150 lines are WARN instead of
 # ERROR, except duplicate ids; everything else stays ERROR.
@@ -37,6 +39,7 @@ TASK_RE="^\*\*$(vocab_re "$VOC_TASK"):\*\*"
 OPEN_RE="^## $(vocab_re "$VOC_OPEN")"
 CONF_RE="^\**$(vocab_re "$VOC_CONFIDENCE"):"
 BANNER_RE="$(vocab_banner_re)"
+STAGES_AWK="$(cat "$HERE/lib/stages.awk")"
 BANNERS="'$VOC_CORRECTED_BY' / '$VOC_SUPERSEDED_BY' / '$VOC_IDS_RENUMBERED_IN'"
 
 ERRORS=0; WARNS=0
@@ -171,6 +174,31 @@ read -r -d '' CLOSED_AWK <<'AWK_EOF'
 }
 AWK_EOF
 
+# The Stages section of the current ROADMAP revision (lib/stages.awk). Warnings only: a stage names an id that is not
+# a task of the revision; an open task is in no stage when the revision has stages. Output: W|msg
+read -r -d '' STAGECHECK_AWK <<'AWK_EOF'
+function stage_out(o, name, goal, ids,   n, a, i) {
+  nst++; n = split(ids, a, "\037")
+  for (i = 1; i <= n; i++) if (!(a[i] in staged)) { staged[a[i]] = name; order[++ni] = a[i] }
+}
+{ sub(/\r$/, "") }
+/^## / { stage_flush(); h = stage_trim(substr($0, 4)); instages = stage_heading(h); split(h, w, " "); tasks = !(instages || w[1] == "What" || w[1] == "Risks"); next }
+instages { stage_line($0); next }
+tasks && /^- / {
+  rest = substr($0, 3); struck = 0
+  if (substr(rest, 1, 2) == "~~") { struck = 1; rest = substr(rest, 3) }
+  if (!match(rest, /^\*\*[^*]+\*\*/)) next
+  id = substr(rest, 3, RLENGTH - 4); known[id] = 1
+  if (!struck && w[1] != "Dropped") open_[++no] = id
+}
+END {
+  stage_flush()
+  if (nst == 0) exit
+  for (i = 1; i <= ni; i++) if (!(order[i] in known)) print "W|stage '" staged[order[i]] "' names '" order[i] "', which is not a task of this revision"
+  for (i = 1; i <= no; i++) if (!(open_[i] in staged)) print "W|task " open_[i] " is open and in no stage"
+}
+AWK_EOF
+
 # Current ROADMAP revision: sections, id format, depth, duplicates, reuse of closed
 # ids, and README Next steps ids. Output: R|msg (about the revision) · M|msg (README)
 # Items without a bold id are left to check_roadmap_ids (no double reporting).
@@ -186,6 +214,7 @@ BEGIN {
   h = $0; sub(/[ \t\r]+$/, "", h); name = substr(h, 4)
   if (index(name, "What landed since") == 1) sec = "landed"
   else if (name == "Carried" || name == "New" || name == "Blocked" || name == "Dropped" || name == "Risks") sec = name
+  else if (stage_heading(name)) sec = "stages"
   else {
     print "R|unknown section '## " name "' (allowed: What landed since ..., Carried, New, Blocked, Dropped, Risks)"
     # still validate the items of a variant such as "Carried (new in ...)" as their base section
@@ -414,7 +443,9 @@ check_numbering() {
       R) num_issue "$r/ROADMAP/$latest" "$msg" ;;
       M) num_issue "$r/README.md" "$msg" ;;
     esac
-  done < <(awk -v objs="$objs" -v subs="$subs" -v hist="$hist" -v nextids="$nxt" -v noobj="$noobj" -v revlabel="$revlabel" "$ROADMAP_AWK" "$rf")
+  done < <(awk -v stageword="$VOC_STAGES" -v objs="$objs" -v subs="$subs" -v hist="$hist" -v nextids="$nxt" -v noobj="$noobj" -v revlabel="$revlabel" "$STAGES_AWK
+function stage_out(o, name, goal, ids) { }
+$ROADMAP_AWK" "$rf")
 
   [ -n "$latest" ] || return 0
   local ipsec
@@ -429,6 +460,10 @@ check_numbering() {
   while IFS= read -r out; do
     warn "$r/ROADMAP/$latest" "${out#*|}"
   done < <(awk -v nextids="$nxt" -v lwhy="$VOC_TASK_WHY" -v lsteps="$VOC_TASK_STEPS" -v ldone="$VOC_TASK_DONE" "$EXPLAIN_AWK" "$rf")
+  while IFS= read -r out; do
+    warn "$r/ROADMAP/$latest" "${out#*|}"
+  done < <(awk -v stageword="$VOC_STAGES" "$STAGES_AWK
+$STAGECHECK_AWK" "$rf")
 }
 
 # True when the work is subject to numbering rules: active|paused and not 'numbering: legacy'.

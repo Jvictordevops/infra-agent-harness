@@ -7,8 +7,10 @@
 # Before each page it refreshes the posture summaries (bin/posture build; with the evidence module also `evidence posture sync`
 # to send this machine's and bring the others', at most IAH_POSTURE_TIMEOUT seconds, 90 by default): a failure there is logged
 # and never stops the page. The board itself only reads the local files.
+# --light (board-timer): only the page, with the review of the last full run: no check-work, no posture. It is a full run
+# when there is no review yet, or when a commit asks for one meanwhile.
 # Log of the last run: ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/auto.log (file 600).
-# Usage: board-auto            (from a hook or by hand, in the works repo or with IAH_REPO)
+# Usage: board-auto [--light]  (from a hook or by hand, in the works repo or with IAH_REPO)
 set -u
 HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/conf.sh
@@ -52,39 +54,51 @@ posture_step() {
 }
 
 build() {
-  local t=()
+  local t=() how=--check
+  [ "$LIGHT" = 1 ] && [ -s "$STATE/check.json" ] && how=""
   if command -v timeout >/dev/null 2>&1; then t=(timeout "$LIMIT"); elif command -v gtimeout >/dev/null 2>&1; then t=(gtimeout "$LIMIT"); fi
   {
-    printf 'board-auto: %s start (%s)\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$ROOT"
-    posture_step
-    IAH_REPO="$ROOT" ${t[@]+"${t[@]}"} "$HERE/board" --check; local rc=$?
+    printf 'board-auto: %s start (%s)%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$ROOT" "$([ -n "$how" ] || echo ' light')"
+    [ -z "$how" ] || posture_step
+    IAH_REPO="$ROOT" ${t[@]+"${t[@]}"} "$HERE/board" ${how:+"$how"}; local rc=$?
     printf 'board-auto: %s exit %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$rc"
   } > "$LOG.tmp" 2>&1
   mv -f "$LOG.tmp" "$LOG"
 }
 
+# again: 0 when one more run was asked meanwhile; a full one wins over the light ones
+again() {
+  mv -f "$AGAIN" "$AGAIN.now" 2>/dev/null || return 1
+  LIGHT=1; grep -q light "$AGAIN.now" && ! grep -q full "$AGAIN.now" || LIGHT=0
+  rm -f "$AGAIN.now"
+}
+
+LIGHT=0; [ "${1:-}" != --light ] && [ "${2:-}" != --light ] || LIGHT=1
 if [ "${1:-}" = --run ]; then   # the detached runner: owns the lock until no more runs are asked
   printf '%s\n' "$$" > "$LOCK/pid"
   while :; do
-    while :; do rm -f "$AGAIN"; build; [ -e "$AGAIN" ] || break; done
+    while :; do build; again || break; done
     rm -rf "$LOCK"
     # a call that came between the last check and the unlock: run once more if nobody else took it
-    [ -e "$AGAIN" ] && take_lock && { printf '%s\n' "$$" > "$LOCK/pid"; continue; }
+    [ -e "$AGAIN" ] && take_lock && { printf '%s\n' "$$" > "$LOCK/pid"; again; continue; }
     break
   done
   exit 0
 fi
 
+how=full; [ "$LIGHT" = 0 ] || how=light
 if take_lock; then
+  # one asked to a runner that is gone: this run does it
+  if [ -e "$AGAIN" ]; then grep -q light "$AGAIN" && ! grep -q full "$AGAIN" || how=full; rm -f "$AGAIN"; fi
   export IAH_REPO="$ROOT"
   if command -v setsid >/dev/null 2>&1; then
-    setsid "$0" --run </dev/null >/dev/null 2>&1 &
+    setsid "$0" --run "--$how" </dev/null >/dev/null 2>&1 &
   else
-    nohup "$0" --run </dev/null >/dev/null 2>&1 &
+    nohup "$0" --run "--$how" </dev/null >/dev/null 2>&1 &
   fi
   printf '%s\n' "$!" > "$LOCK/pid.tmp" 2>/dev/null && { [ -e "$LOCK/pid" ] || mv -f "$LOCK/pid.tmp" "$LOCK/pid"; }
   rm -f "$LOCK/pid.tmp"
 else
-  : > "$AGAIN"
+  printf '%s\n' "$how" >> "$AGAIN"
 fi
 exit 0

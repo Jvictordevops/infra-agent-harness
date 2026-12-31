@@ -110,8 +110,7 @@ check('context colours: alphabetical, fixed, 9th neutral', B.ctxSlot(data, 'acme
 check('task item: owner is "mine" whatever the case, others are not', dI[0].mine && dI[2].mine && !dI[7].mine && dI[7].who === 'bob', dI.map(i => i.mine));
 check('task item: phrase', dI[0].phrase === "let's continue with demo, task 1.2 Inventory", dI[0].phrase);
 // heading
-const k = hoy.kpi;
-check('heading: the lists behind its numbers', hoy.projects.active.length === 3 && hoy.projects.paused.length === 1 && k.curso.n === 2 && k.esperando.n === 3 && hoy.espFlat.length === 3 && hoy.fechas.length === 4 && hoy.avisos.length === 7 && hoy.incoherencias.length === 4 && hoy.dormidos.length === 1 && hoy.resultados.length === 1 && hoy.delegado.length === 1, k);
+check('heading: the lists behind its numbers', hoy.projects.active.length === 3 && hoy.projects.paused.length === 1 && hoy.curso.length === 2 && hoy.espFlat.length === 3 && hoy.fechas.length === 4 && hoy.avisos.length === 7 && hoy.incoherencias.length === 4 && hoy.dormidos.length === 1 && hoy.resultados.length === 1 && hoy.delegado.length === 1, hoy.curso.length);
 check('headline', B.headTitle(hoy) === 'Today, Friday 1 February', B.headTitle(hoy));
 check('upcoming dates: all dated open tasks of active works, mine and others', hoy.fechas.map(x => x.task.id).join() === '1.2,2.1,2.2,4.1', hoy.fechas.map(x => x.task.id));
 check('"Nothing" style items count as empty', ['Nothing', 'Nothing.', 'nothing yet.', 'Nada', 'Nada.', 'Nada todavía', 'NINGUNO', '—', '-', '- Nothing.', ''].every(x => B.isNothing(x) || x === '- Nothing.') && !B.isNothing('Nothing to report here') && !B.isNothing('Ninguno de los dos'));
@@ -156,7 +155,7 @@ check('counts: a task of another waits; an own free task is yours', counts(cw([c
 check('counts: the owner task after another is not yours yet', counts(cw([ct('1.1', 'alice', { after: ['1.2'] }), ct('1.2', 'bob')])) === '0/1');
 const cmw = cw([ct('1.1', 'executor'), ct('1.2', 'alice'), ct('1.3', 'bob'), ct('1.4', 'executor')], [rc('2030-01-25', 'result', '1.1'), rc('2030-01-20', 'brief', '1.4')]);
 const cmc = cardOfW(cmw), cmh = B.viewHoy(cd([cmw]), today);
-check('counters: Te tocan, esperan and the lists use the same classes', cmc.mineN === 2 && cmc.waits === 1 && cmh.kpi.esperando.n === 1 && cmh.espFlat.length === 1 && cmh.espFlat[0].task.id === '1.3' && cmh.resultados.length === 1, [cmc.mineN, cmc.waits, cmh.kpi.esperando.n]);
+check('counters: Te tocan, esperan and the lists use the same classes', cmc.mineN === 2 && cmc.waits === 1 && cmh.espFlat.length === 1 && cmh.espFlat[0].task.id === '1.3' && cmh.resultados.length === 1, [cmc.mineN, cmc.waits]);
 check('next: a result to review comes first when the chosen next is not the owner', (() => { const c = cardOfW(cw([ct('1.1', 'executor'), ct('1.2', 'bob')], [rc('2030-01-25', 'result', '1.1')])); return c.next.id === '1.1' && c.next.text === 'Review the result: Task 1.1' && c.next.mine === true; })());
 check('next: the next of the data stays when it is the owner own', (() => { const c = cardOfW(Object.assign(cw([ct('1.1', 'executor'), ct('1.2', 'alice')], [rc('2030-01-25', 'result', '1.1')]), { summary: { what: '', where: '', next: { id: '1.2', text: 'Task 1.2' } } })); return c.next.id === '1.2' && c.next.text === 'Task 1.2'; })());
 const nrw = (briefDate, more) => B.viewHoy(cd([cw([ct('1.1', 'executor', more)], [rc(briefDate, 'brief', '1.1')])]), today).delegado.length;
@@ -177,11 +176,8 @@ const nv = (n, lg) => JSON.stringify(B.needsView(n, lg));
 check('needs: words en and es, label first', nv({ text: 'x', size: 'minutes' }, 'en') === '{"label":"Needs","text":"x","size":"minutes","sizeLabel":"minutes"}' && nv({ text: 'x', size: 'session' }, 'en').includes('"sizeLabel":"one session"') && nv({ text: 'x', size: 'days' }, 'en').includes('"sizeLabel":"several days"') && nv({ text: 'x', size: 'minutes' }, 'es') === '{"label":"Falta","text":"x","size":"minutes","sizeLabel":"minutos"}' && nv({ text: 'x', size: 'session' }, 'es').includes('"sizeLabel":"una sesión"') && nv({ text: 'x', size: 'days' }, 'es').includes('"sizeLabel":"varios días"') && nv({ text: 'x', size: null }, 'es').includes('"sizeLabel":null') && B.needsView(null, 'es') === null);
 check('needs: search finds the needs text', B.viewProjects(data, today, { q: 'write the guide' }).active[0].items.map(i => i.task.id).join() === '2.3');
 check('description: a marker inside a code span is not the end of the text', B.taskDesc({ name: 'Age', text: 'Age. Days of each `⇢ <who>` without answer → [d](x.md)' }) === 'Days of each `⇢ <who>` without answer → [d](x.md)' && B.taskDesc({ name: 'Age', text: 'Age. About `⇢ x` ⇢ bob' }) === 'About `⇢ x`');
-const qk = B.viewProjects(data, today, { quick: true });
-check('quick wins: only tasks that need minutes, cards narrowed', qk.active.length === 1 && qk.active[0].narrowed && qk.active[0].items.map(i => i.task.id).join() === '2.1' && qk.active[0].groups.length === 1 && qk.counts.tasks === 1 && qk.paused.length === 0, qk.active.map(c => c.items.length));
-check('quick wins: show all tasks drops the narrowing, keeps the card', B.viewProjects(data, today, { quick: true, showAll: { 'work/acme/2030-01-02.demo': true } }).active[0].items.length === 10);
-check('quick wins: combines with search and context', B.viewProjects(data, today, { quick: true, q: 'zzz' }).counts.projects === 0 && B.viewProjects(data, today, { quick: true, q: 'confirm' }).counts.tasks === 1 && B.viewProjects(data, today, { quick: true, ctx: ['other'] }).counts.projects === 0 && B.viewProjects(data, today, { quick: false }).active.length === 3);
-check('quick wins: no closed list', B.viewProjects(data, today, { quick: true, q: 'closed' }).closed.length === 0);
+const min = B.viewHoy(data, today).minutos;
+check('quick wins: the tasks that need minutes, of the active works', min.map(i => i.task.id).join() === '2.1', min.map(i => i.task.id));
 check('quick wins: label en and es', B.I18N.en.f_quick === 'Quick wins: minutes' && B.I18N.es.f_quick === 'Lo que cuesta minutos');
 // Spanish
 const es = B.viewHoy(Object.assign({}, data, { language: 'es', executor_word: 'ejecutor' }), today);
@@ -223,6 +219,10 @@ const wk = B.viewSemana(data, today);
 const dm = wk.works.find(x => x.work.slug === 'demo'), d2 = wk.works.find(x => x.work.slug === 'demo-two');
 check('week: done from trailers, longest slug wins, old ones out', dm && dm.done.map(x => x.id).join(',') === '1.1' && d2 && d2.done.map(x => x.id).join(',') === '9.1', wk.works.map(x => x.work.slug));
 check('week: records and decisions split, window respected', dm.records.length === 1 && dm.decisions.length === 1 && dm.records.every(r => r.date >= wk.from), [dm.records.length, dm.decisions.length]);
+const wo = B.viewSemana(Object.assign({}, data, { commits: [{ hash: 'x', date: today, subject: 's', tasks: ['demo 1.2 Inventory', 'demo 1.1 First'] }] }), today).works.find(x => x.work.slug === 'demo');
+check('week: a task a commit names is done only when the plan says so', wo.done.map(x => x.id).join() === '1.1' && wo.moved.map(x => x.id).join() === '1.2', [wo.done, wo.moved]);
+const caR = ca.rows.find(r => r.work.slug === 'demo'), caC = hoy.projects.active.find(c => c.work.slug === 'demo');
+check('cartera: the same count and next step as the project', caR.inProgress.length === caC.doing && caR.next === caC.next.text, [caR.inProgress, caR.next, caC.next && caC.next.text]);
 const txt = B.exportPlain(wk);
 check('week export: no ids, no paths, no markdown', !/\b\d+\.\d+\b/.test(txt) && !txt.includes('/') && !txt.includes('**') && !txt.includes('`'), txt);
 check('week export: grouped by work title', txt.indexOf('Demo work') > 0 && txt.indexOf('Second demo') > txt.indexOf('Demo work') || txt.indexOf('Second demo') > 0);
@@ -323,7 +323,6 @@ check('next: a text without a known open task stays as text, none without data',
 const sg = B.stagesOf({ objectives: [{ id: '1', name: 'A' }, { id: '1.1', name: 'sub' }, { id: '2', name: 'B' }, { id: '3', name: 'C' }, { id: '4', name: 'D' }] }, [{ objective: '1', state: 'done' }, { objective: '1', state: 'done' }, { objective: '2', state: 'done' }, { objective: '2', state: 'open' }, { objective: '3', state: 'open' }]);
 check('stages: one per top-level objective with its share, the first unfinished is the current one', sg.map(x => x.id + ':' + x.state + ':' + x.pct).join() === '1:done:100,2:now:50,3:later:0,4:later:0', sg.map(x => x.id + x.state));
 check('progress: the real count of the data replaces the current revision only when there is one', (() => { const c = cardOf(Object.assign({}, data, { works: [mkWork('p', [tk('1.1', null)], { progress: { done: 30, open: 16, total: 46, source: 'all' } })] }), 'p'); return c.done === 30 && c.total === 46 && c.pct === 65 && cardOf(gd, 'run').total === 1; })());
-const kd = B.viewProjects(data, today, { kf: 'doing' });
 const opw = Object.assign({}, mkWork('op', [tk('1.1', 'alice'), tk('1.2', null, { state: 'doing' })], { objectives: [{ id: '1', name: 'One' }, { id: '2', name: 'Two' }, { id: '3', name: 'Three' }],
   progress: { done: 4, open: 2, total: 6, source: 'current', objectives: [{ id: '1', done: 1, open: 2, total: 3, done_tasks: [{ id: '1.7', name: 'Old done' }] }, { id: '2', done: 2, open: 0, total: 2, done_tasks: [{ id: '2.1', name: 'A' }, { id: '2.2', name: 'B' }] }] } }));
 check('stages: done and total per objective come from the data count, not from the current revision', B.stagesOf(opw, opw.roadmap.tasks).map(x => x.id + ':' + x.done + '/' + x.total + ':' + x.state).join() === '1:1/3:now,2:2/2:done,3:0/0:later', B.stagesOf(opw, opw.roadmap.tasks).map(x => x.id + x.state));
@@ -331,35 +330,31 @@ check('objectives: the done names come from the data, the finished objective has
 check('objectives: without the count of the data, the current revision', (() => { const p = B.objProgress(mkWork('x', [tk('1.1', null, { state: 'done' }), tk('1.2', null)]), [tk('1.1', null, { state: 'done' }), tk('1.2', null)]); return p['1'].done === 1 && p['1'].open === 1 && p['1'].doneTasks[0].id === '1.1'; })());
 check('next: carries the objective of the task', B.nextOf(mkWork('n', [tk('1.2', 'bob')], { summary: { next: { id: '1.2', text: 'Two' } } }), [], 'alice').obj.name === 'One' && B.nextOf(mkWork('n', [], { summary: { next: { id: '2.5', text: 'x' } } }), [], 'alice').obj.name === 'Two');
 const pw = mkWork('pz', [tk('1.1', null, { state: 'doing' })], { status: 'paused' });
-check('counter filters: paused projects are left out, like the counter', B.viewProjects(Object.assign({}, data, { works: [pw, mkWork('lv', [tk('1.1', null, { state: 'doing' })])] }), today, { kf: 'doing' }).paused.length === 0 && B.viewProjects(Object.assign({}, data, { works: [pw] }), today, { kf: 'doing' }).counts.projects === 0);
+check('counters: a paused project is in no list', B.viewHoy(Object.assign({}, data, { works: [pw, mkWork('lv', [tk('1.1', null, { state: 'doing' })])] }), today).curso.map(x => x.work.slug).join() === 'lv');
 check('ficha: a finished objective is listed with its done tasks and no open ones', (() => { const f = B.viewFicha(Object.assign({}, data, { works: [opw] }), opw.path, today); const g = f.open.filter(x => x.objective === '2')[0]; return !!g && g.items.length === 0 && g.prog.doneTasks.length === 2 && f.open.map(x => x.objective).join() === '1,2' && f.objectives.filter(o => o.id === '1')[0].total === 3 && f.planNow === true; })());
 check('ficha: the date of where we are comes apart', B.viewFicha(Object.assign({}, data, { works: [Object.assign({}, opw, { summary: { what: '', where: 'x.', where_date: '2030-01-03', next: null } })] }), opw.path, today).whereDate === '2030-01-03');
-check('counter filters: tasks in progress narrow the cards to those tasks', kd.active.length === 1 && kd.active[0].narrowed && kd.active[0].items.map(i => i.task.id).join() === '1.2,3.2' && kd.counts.tasks === 2, kd.active.map(c => c.items.length));
-const kdt = B.viewProjects(data, today, { kf: 'dated' });
-check('counter filters: there is no filter by dates any more', kdt.active.every(c => !c.narrowed) && kdt.counts.projects === B.viewProjects(data, today, {}).counts.projects, kdt.counts);
-check('counter filters: show all tasks and no filter leave the cards alone', B.viewProjects(data, today, { kf: 'doing', showAll: { 'work/acme/2030-01-02.demo': true } }).active[0].items.length === 10 && B.viewProjects(data, today, { kf: '' }).active.length === 3);
 const nw = { records: [{ file: 'a', slug: 'x' }, { file: 'b', slug: 'brief-y' }, { file: 'c', slug: 'result' }, { file: 'd', slug: 'brief' }] };
 check('news: records not seen, never a brief, none when nothing is known', B.newsOf(nw, ['a']).map(r => r.file).join() === 'c' && B.newsOf(nw, null).length === 0 && B.newsOf(nw, undefined).length === 0 && B.newsOf(nw, ['a', 'c']).length === 0);
 check('images: only base64 png, jpeg and svg', B.safeImg('data:image/png;base64,AAAA') === 'data:image/png;base64,AAAA' && B.safeImg('data:image/svg+xml;base64,PHN2Zy8+') !== null && B.safeImg('data:image/jpeg;base64,/9j/4A==') !== null && B.safeImg('data:text/html;base64,AAAA') === null && B.safeImg('javascript:alert(1)') === null && B.safeImg('data:image/png;base64,AA"AA') === null && B.safeImg('https://example.com/x.png') === null && B.safeImg(null) === null);
 check('documents: blocks of text, lists and code, html stays text', JSON.stringify(B.docBlocks('# T\n\nplain <b>x</b>\n- a\n- b\n1. one\n```\n<script>alert(1)</script>\n```\n> quote')) === JSON.stringify([{ k: 'h', t: 'T' }, { k: 'p', t: 'plain <b>x</b>' }, { k: 'li', t: 'a' }, { k: 'li', t: 'b' }, { k: 'oli', t: 'one' }, { k: 'pre', t: '<script>alert(1)</script>' }, { k: 'p', t: 'quote' }]));
-check('compact waiting list: one list, the longest wait first', hoy.espFlat.map(x => x.who).join() === hoy.esperando.flatMap(g => g.items).sort((a, b) => (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || (a.who < b.who ? -1 : a.who > b.who ? 1 : 0)).map(x => x.who).join() && hoy.espFlat.length === hoy.kpi.esperando.n);
+check('compact waiting list: one list, the longest wait first', hoy.espFlat.map(x => x.who).join() === hoy.esperando.flatMap(g => g.items).sort((a, b) => (b.age ? b.age.days : -1) - (a.age ? a.age.days : -1) || (a.who < b.who ? -1 : a.who > b.who ? 1 : 0)).map(x => x.who).join() && hoy.espFlat.length === hoy.esperando.reduce((n, g) => n + g.items.length, 0));
 check('texts: columns, explanation and filters exist in both languages', ['col_backlog', 'col_sprint', 'col_development', 'col_done', 'col_label', 't_todo', 'x_mine', 'x_news', 'x_next', 'x_why', 'x_steps', 'x_done_when', 'x_unexplained', 'x_brief', 'x_result', 'x_after', 'x_blocked', 'x_back_hoy', 'x_back_cart'].every(k => B.I18N.en[k] && B.I18N.es[k]) && B.I18N.es.x_why === 'Para qué' && B.I18N.es.x_done_when === 'Hecha cuando' && B.I18N.es.col_label === 'Columna');
 // ---- the columns of Hoy
 const wat = (status, last) => ({ path: 'p', status, last_change: last });
-check('columns: where a work starts', [wat('closed', '2030-02-01'), wat('dropped', null), wat('paused', '2030-02-01'), wat('active', '2030-02-01'), wat('active', '2030-01-31'), wat('active', '2030-01-30'), wat('active', null), wat(undefined, '2030-02-01')].map(w => B.startColumn(w, today)).join() === 'done,done,backlog,development,development,sprint,sprint,development');
-const ws = [mkWork('a', []), mkWork('b', []), mkWork('z', [], { status: 'closed' }), mkWork('n', [])];
-const pl = B.placeWorks(ws, { [ws[0].path]: 'done', [ws[3].path]: 'nowhere', 'work/gone': 'sprint' }, today);
-check('columns: a stored place stays, a new or unknown one is set, a closed work is never stored', pl.added === true && pl.place[ws[0].path] === 'done' && pl.place[ws[1].path] === 'sprint' && pl.place[ws[3].path] === 'sprint' && !(ws[2].path in pl.place) && pl.place['work/gone'] === 'sprint' && B.placeWorks(ws, pl.place, '2030-03-01').added === false, pl);
-check('columns: a place does not move with the days, and a closed work is in Done whatever was stored', B.columnOf(ws[1], pl.place, '2030-03-01') === 'sprint' && B.columnOf(ws[2], { [ws[2].path]: 'backlog' }, today) === 'done');
+check('columns: the one each work has by itself, with changes of the last three days in Development', [wat('closed', '2030-02-01'), wat('dropped', null), wat('paused', '2030-02-01'), wat('active', '2030-02-01'), wat('active', '2030-01-29'), wat('active', '2030-01-28'), wat('active', null), wat(undefined, '2030-02-01')].map(w => B.autoColumn(w, null, today)).join() === 'done,done,backlog,development,development,sprint,sprint,development');
+check('columns: a project that waits for others is in Sprint although it has changes', B.autoColumn(wat('active', '2030-02-01'), { state: { k: 'wait' } }, today) === 'sprint' && B.autoColumn(wat('active', '2030-02-01'), { state: { k: 'you' } }, today) === 'development');
+const live1 = mkWork('a', [], { last_change: '2030-01-10' }), mvd = { [live1.path]: { col: 'development', from: 'sprint' } };
+check('columns: a card moved by hand stays while the project keeps its own column, and goes back when that changes', B.columnOf(live1, null, mvd, today) === 'development' && B.columnOf(Object.assign({}, live1, { status: 'paused' }), null, mvd, today) === 'backlog' && B.columnOf(Object.assign({}, live1, { status: 'closed' }), null, mvd, today) === 'done' && B.movedTo(Object.assign({}, live1, { last_change: today }), null, mvd, today) === null);
+check('columns: only between Sprint and Development, whatever is stored', B.canMove('sprint', 'development') && B.canMove('development', 'sprint') && !B.canMove('sprint', 'done') && !B.canMove('backlog', 'sprint') && B.columnOf(live1, null, { [live1.path]: { col: 'done', from: 'sprint' } }, today) === 'sprint' && B.columnOf(live1, null, { [live1.path]: 'done' }, today) === 'sprint');
 const shut = (slug, last, extra) => mkWork(slug, [tk('1.1', null)], Object.assign({ status: 'closed', last_change: last }, extra));
 const bd = Object.assign({}, data, { works: [mkWork('open', [tk('1.1', null, { state: 'doing' })]), mkWork('moved', [])].concat([1, 2, 3, 4, 5, 6, 7].map(n => shut('c' + n, '2030-01-0' + n)), [shut('gone', '2030-01-31', { status: 'dropped' }), shut('other', '2030-01-30', { context: 'zeta' })]) });
-const colsOf = (f, place) => B.boardColumns(bd, B.viewProjects(bd, today, f), place || {}, today, f);
+const colsOf = (f, moves, order) => B.boardColumns(bd, B.viewProjects(bd, today, f), moves || {}, today, f, order);
 const names = (cols, k) => cols.filter(c => c.key === k)[0].items.map(x => x.work.slug).join();
 check('columns: the four of them, in order', colsOf({}).map(c => c.key).join() === 'backlog,sprint,development,done');
 check('columns: Done has the five latest closed works, never a dropped one', names(colsOf({}), 'done') === 'other,c7,c6,c5,c4', names(colsOf({}), 'done'));
-check('columns: an open work moved to Done comes before the closed ones and stays open', names(colsOf({}, { [bd.works[1].path]: 'done' }), 'done') === 'moved,other,c7,c6,c5,c4' && !!colsOf({}, { [bd.works[1].path]: 'done' })[3].items[0].card);
+check('columns: the order made by hand wins, and a card nobody placed goes first', (() => { const two = Object.assign({}, bd, { works: ['a', 'b', 'c'].map(n => mkWork(n, [], { last_change: '2030-01-01' })) }), pth = n => 'work/acme/2030-01-09.' + n; const v = o => names(B.boardColumns(two, B.viewProjects(two, today, {}), {}, today, {}, o), 'sprint'); return v() === 'a,b,c' && v({ sprint: two.works.map(w => w.path).reverse() }) === 'c,b,a' && v({ sprint: [two.works[2].path, two.works[0].path] }) === 'b,c,a'; })());
 check('columns: a search brings the closed works that match, however old', names(colsOf({ q: 'c1' }), 'done') === 'c1' && names(colsOf({ q: 'gone' }), 'done') === 'gone');
-check('columns: the context filter counts for closed works, task filters leave them out', names(colsOf({ ctx: ['zeta'] }), 'done') === 'other' && names(colsOf({ quick: true }), 'done') === '' && names(colsOf({ kf: 'doing' }), 'done') === '');
+check('columns: the context filter counts for closed works', names(colsOf({ ctx: ['zeta'] }), 'done') === 'other');
 check('card title: without the [tag] it starts with', B.shortTitle('[Acme] Web') === 'Web' && B.shortTitle('Web [old]') === 'Web [old]' && B.shortTitle('[Only]') === '[Only]');
 const twice = B.viewHoy(Object.assign({}, data, { works: [prw({}, [pt('1.1', 'bob', '2030-01-30', [prl('acme/web', 1)]), pt('1.2', 'bob', '2030-01-10', [prl('acme/web', 1), prl('acme/web', 1)]), pt('1.3', null, null, [prl('acme/web', 2)])])] }), today).prs;
 check('prs: one entry per link, with every task that names it and the longest wait', twice.map(x => x.label).join() === 'acme/web#1,acme/web#2' && twice[0].tasks.map(y => y.task.id).join() === '1.2,1.1' && twice[0].age.days === 22, twice.map(x => [x.label, x.tasks.length]));
@@ -367,7 +362,35 @@ check('prs health: a link named by two tasks counts once', hp([pt('1.1', 'bob', 
 const mg = (repo, n) => Object.assign(prl(repo, n), { merged: true });
 check('prs: a merged one is not in the list of open ones, also when its task is open', prHoy([pt('1.1', 'bob', '2030-01-10', [mg('acme/web', 1), prl('acme/web', 2)])]).map(x => x.label).join() === 'acme/web#2');
 check('prs health: a merged one does not wait', hp([pt('1.1', 'bob', '2030-01-10', [mg('acme/web', 1)])]).length === 0 && hp([pt('1.1', 'bob', '2030-01-10', [mg('acme/web', 1), prl('acme/web', 2)])])[0].text === '1 pull request waiting 7 days or more');
-check('texts: the list of Today has the open ones, the window all those of its tasks', B.I18N.en.s_prs_open === 'Open pull requests' && B.I18N.es.s_prs_open === 'PR abiertas' && B.I18N.en.s_prs === 'Pull requests of its tasks' && B.I18N.es.s_prs === 'PR de sus tareas');
+check('texts: open pull requests in both languages', B.I18N.en.s_prs_open === 'Open pull requests' && B.I18N.es.s_prs_open === 'PR abiertas');
+check('texts: the two languages have the same words', Object.keys(B.I18N.en).sort().join() === Object.keys(B.I18N.es).sort().join(), Object.keys(B.I18N.en).filter(x => !(x in B.I18N.es)).concat(Object.keys(B.I18N.es).filter(x => !(x in B.I18N.en))));
+// ---- whose turn it is, the path, areas and GitHub
+const stw = mkWork('st', [tk('1.1', 'alice', { short: 'Plain one' }), tk('1.2', 'bob'), tk('1.3', null, { after: ['1.1'] }), tk('2.1', null, { state: 'doing' }), tk('2.2', null)], {
+  stages: [{ name: 'First', goal: 'Base', ordered: true, ids: ['1.9'], open: [] }, { name: 'Second', goal: '', ordered: true, ids: ['2.1', '1.2', '1.1'], open: ['2.1', '1.2', '1.1'] }, { name: 'Third', goal: '', ordered: true, ids: ['1.3'], open: ['1.3'] }, { name: 'Aside', goal: '', ordered: false, ids: [], open: [] }] });
+const stc = o => B.buildCards(Object.assign({}, data, { works: [Object.assign({}, stw, o)] }), today)[0], st0 = stc({});
+check('path: the stages in order, each with its tasks as the plan lists them, and the tasks nobody listed', st0.route.plan && st0.route.ord.map(s => s.n + s.name + ':' + s.state + ':' + s.items.map(i => i.task.id).join('+')).join() === '1First:done:,2Second:now:2.1+1.2+1.1,3Third:later:1.3' && st0.route.out.map(s => s.name + ':' + s.items.map(i => i.task.id).join('+')).join() === 'Aside:,Without a stage:2.2', st0.route);
+check('path: every open task is there once', st0.inOrder.map(i => i.task.id).join() === '2.1,1.2,1.1,1.3,2.2');
+check('path: without stages, the objectives', (() => { const r = stc({ stages: [] }).route; return !r.plan && r.ord[0].n === '1' && r.ord[0].items.length > 0 && r.ord.concat(r.out).reduce((n, s) => n + s.items.length, 0) === 5; })());
+check('task state: yours, waiting, after another, started, nothing', st0.inOrder.map(i => B.taskState(i, 'en')).map(s => s.k + ':' + s.text).join() === 'doing:Started,wait:Waiting for bob,you:Your turn,next:After: Plain one,:', st0.inOrder.map(i => B.taskState(i, 'en')));
+check('card: whose turn it is and the action, in plain words', st0.state.k === 'you' && st0.state.line === 'Plain one', st0.state);
+check('card: the next step decides: a project whose next step waits for others waits, although there is something of yours', stc({ summary: { next: { id: '1.2', text: 'x' } } }).state.k === 'wait' && stc({ status: 'paused' }).state.k === 'off');
+check('card: with nobody in turn, moving or stopped by the days without changes', (() => { const f = d => B.buildCards(Object.assign({}, data, { works: [mkWork('q', [tk('1.1', null)], { days_idle: d })] }), today)[0].state.k; return f(1) === 'go' && f(4) === 'idle'; })());
+const ghp = (n, o) => Object.assign({ url: 'https://github.com/acme/web/pull/' + n, repo: 'acme/web', number: n, title: 'T' + n, date: '2030-01-25', draft: false, review: 'none', checks: 'none', failing: [], head: 'b', account: 'alice', personal: false, link: null }, o);
+const ghw = mkWork('gh', [tk('1.1', 'bob', { waiting: { who: 'bob', date: null, since: '2030-01-02' }, prs: [prl('acme/web', 1)] }), tk('1.2', null)]), own = mkWork('own', [], { personal: true, context: 'home' });
+const ghd = Object.assign({}, data, { works: [ghw, own], areas: true, github: { sources: [{ account: 'alice', host: null, at: '2030-02-01T08:00:00+00:00', ok: true, error: '' }],
+  prs: [ghp(1), ghp(2, { link: { path: ghw.path, task: null, open: false } }), ghp(3), ghp(4, { personal: true }), ghp(5, { url: 'javascript:alert(1)' })],
+  branches: [{ repo: 'acme/web', name: 'feat/x', date: '2030-01-20', subject: 's', account: 'alice', personal: false, places: ['github'], unpushed: false, pr: null, link: { path: ghw.path, task: '1.2', open: true } }, { repo: 'acme/web', name: 'old/y', date: '2030-01-01', subject: 's', account: 'alice', personal: false, places: ['github'], unpushed: false, pr: { number: 9, state: 'merged' }, link: null }, { repo: 'bad repo', name: 'z', places: [], link: null }], links: {} } });
+const gprs = B.openPrs(ghd, today);
+check('github: each open pull request once, the ones of the tasks first, a link that is not one never', gprs.map(x => x.pr.number).join() === '1,4,3,2' && gprs[0].tasks.length === 1 && gprs[3].work === ghw && gprs[3].tasks.length === 0 && gprs[1].work === null, gprs.map(x => x.pr.number));
+check('github: a pull request does not wait since before it was opened', gprs[0].age.days === 7, gprs[0].age);
+check('github: a branch finds its task, and one already merged is only there to delete', B.branchList(ghd, today).map(b => b.branch.name + ':' + (b.task ? b.task.id : '-') + ':' + b.left).join() === 'feat/x:1.2:false,old/y:-:true');
+const wa = B.partData(ghd, { area: 'work' }), pa = B.partData(ghd, { area: 'personal' }), wc = B.partData(ghd, { area: 'work', ctx: ['acme'] });
+check('areas: works, pull requests and branches of each side, with the colours of the whole', wa.works.length === 1 && wa.github.prs.filter(p => p.personal).length === 0 && pa.works[0] === own && pa.github.prs.length === 1 && pa.github.branches.length === 0 && B.ctxSlot(pa, 'home') === B.ctxSlot(ghd, 'home'));
+check('pull requests: (merged) in the plan wins over an older reading of GitHub', (() => { const u = ghd.github.prs[0].url, w = Object.assign({}, ghd.works[0], { roadmap: { tasks: [Object.assign({}, ghd.works[0].roadmap.tasks[0], { prs: [{ url: u, repo: 'acme/web', number: 1, merged: true }] })] } }); return !B.viewHoy(Object.assign({}, ghd, { works: [w] }), today).prs.some(x => x.pr.url === u); })());
+check('areas: with a context, only what belongs to its works', wc.github.prs.map(p => p.number).join() === '2' && wc.github.branches.map(b => b.name).join() === 'feat/x' && B.partData(ghd, {}) === ghd);
+const note = (o, h) => B.githubNote(Object.assign({}, ghd, { today, github: { sources: [Object.assign({}, ghd.github.sources[0], o)] } }), Date.parse('2030-02-01T' + (h || '09') + ':00:00Z'));
+check('github: the time of the reading, and a warning when it failed or is old', note({}).text === 'GitHub 08:00' && !note({}).bad && note({ ok: false, error: 'unreachable' }).bad && note({ ok: false, error: 'unreachable' }).why === 'alice: the other machine does not answer' && note({ at: '2030-01-30T08:00:00+00:00' }).bad && note({ at: null }).text === 'GitHub not read yet' && B.githubNote(data, 0) === null, note({}));
+check('alerts: a plan three days behind the project', B.viewHoy(Object.assign({}, data, { works: [mkWork('bh', [], { plan_behind: { days: 3, commits: 2 } }), mkWork('ok', [], { plan_behind: { days: 1, commits: 1 } })] }), today).avisos.filter(a => a.kind === 'plan').map(a => a.work.slug).join() === 'bh');
 process.exit(fail);
 JS
 
@@ -421,7 +444,7 @@ const colName = c => c.attrs['data-col'], colCards = (pg, k) => cls(cls(pg.main,
 const colOf = (pg, name) => ['backlog', 'sprint', 'development', 'done'].find(k => colCards(pg, k).some(c => c.textContent.includes(name)));
 const data = JSON.parse(fs.readFileSync(dir + '/fixture.json', 'utf8'));
 // the line under the date: tasks in progress, waiting for others, pull requests, upcoming dates, alerts
-const hbtn = pg => cls(pg.main, 'hbtn'), LISTS = { esperando: 1, prs: 2, fechas: 3, avisos: 4 };
+const hbtn = pg => cls(pg.main, 'hbtn'), LISTS = { curso: 0, esperando: 1, prs: 2, fechas: 3, avisos: 4 };
 const htext = (pg, i) => (hbtn(pg)[i] || new Node('none')).textContent;
 const openList = (pg, id) => { const b = hbtn(pg)[LISTS[id]]; if (b && b.getAttribute('aria-expanded') !== 'true') b.onclick(); return cls(pg.main, 'side-card')[0] || new Node('none'); };
 const task = (id, name, waiting, more) => Object.assign({ id, name, text: name, state: 'open', section: 'New', objective: '1', waiting }, more);
@@ -474,8 +497,8 @@ const prd = Object.assign({}, d, { works: [Object.assign({}, demo, { records: []
   task('1.3', 'No PR here', null, { prs: [] })] } })] });
 const isPr = a => /\/pull\/\d+$/.test(a.getAttribute('href') || '');
 const pp = page(prd, '#hoy'), prCard = openList(pp, 'prs');
-check('page: the pull request card lists them, linked, longest wait first', !!prCard && cls(prCard, 'count')[0].textContent === '2' && tag(prCard, 'a').filter(isPr).map(a => a.textContent + '>' + a.getAttribute('href')).join() === 'acme/web#12>https://github.com/acme/web/pull/12,acme/api#7>https://github.com/acme/api/pull/7', prCard && tag(prCard, 'a').map(a => a.textContent));
-check('page: the pull request links are safe and say who and how long', tag(prCard, 'a').filter(isPr).every(a => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank') && prCard.textContent.includes('⇢ bob') && prCard.textContent.includes('You') && prCard.textContent.includes('for 22 days') && prCard.textContent.includes('1.1 Fix acme thing'), prCard && prCard.textContent);
+check('page: the pull request card lists them, linked, longest wait first', !!prCard && cls(prCard, 'count')[0].textContent === '2' && tag(prCard, 'a').filter(isPr).map(a => a.textContent + '>' + a.getAttribute('href')).join() === 'web #12>https://github.com/acme/web/pull/12,api #7>https://github.com/acme/api/pull/7', prCard && tag(prCard, 'a').map(a => a.textContent));
+check('page: the pull request links are safe and say who and how long', tag(prCard, 'a').filter(isPr).every(a => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank') && prCard.textContent.includes('⇢ bob') && prCard.textContent.includes('You') && prCard.textContent.includes('for 22 days') && prCard.textContent.includes('Fix acme thing · 1.1'), prCard && prCard.textContent);
 openList(pp, 'avisos');
 const prHealth = cls(pp.main, 'health')[0];
 check('page: a pull request waiting 7 days or more shows in the health block, linked', !!prHealth && prHealth.textContent.includes('1 pull request waiting 7 days or more') && tag(prHealth, 'a').filter(isPr).map(a => a.getAttribute('href')).join() === 'https://github.com/acme/web/pull/12', prHealth && prHealth.textContent);
@@ -549,14 +572,15 @@ const wmine = mkw('mine', [
 const wwait = mkw('wait', [t1('1.1', 'bob')]), wrun = mkw('run', [t1('1.1', null, { explain: { why: '', steps: [], done: '' } })], { diagram: { file: 'README.md', src: 'javascript:alert(1)' }, summary: { what: 'Runs.', where: '', next: null } });
 const nd = Object.assign({}, data, { delegation: false, check: [], commits: [], works: [wrun, wwait, wmine] });
 const hp = page(nd, '#hoy', {}, { 'board.seen': { [wmine.path]: ['RECORD/2030-01-01.old.done.md'] } });
-check('hoy: four columns in order, each with its count', cls(hp.main, 'kcol').map(c => tag(c, 'h2')[0].children[0].textContent + '=' + tag(c, 'h2')[0].children[1].textContent).join() === 'Backlog=0,Sprint=3,Development=0,Done=0', cls(hp.main, 'kcol').map(c => tag(c, 'h2')[0].textContent));
+check('hoy: four columns in order, each with its count', cls(hp.main, 'kcol').map(c => tag(c, 'h2')[0].children[0].textContent + '=' + tag(c, 'h2')[0].children[1].textContent).join() === 'Backlog=0,Sprint=1,Development=2,Done=0', cls(hp.main, 'kcol').map(c => tag(c, 'h2')[0].textContent));
 check('hoy: no task on the board and no window until a card is pressed', cls(hp.main, 'kcard').length === 3 && cls(hp.main, 'prow').length === 0 && !hp.dlg.open);
 const cmb = cardBtn(hp, 'mine');
-check('hoy: a card with the name, the next step, the context, the last activity and the done tasks', cmb.tagName === 'button' && cmb.textContent === 'mineNext: Task 1.1acme2 days ago5/9' && cmb.getAttribute('draggable') === 'true' && cls(cmb, 'chip').length === 0, cmb.textContent);
+check('hoy: a card with the name, whose turn it is, the action, the context, the last activity and the done tasks', cmb.getAttribute('role') === 'button' && cmb.getAttribute('tabindex') === '0' && cmb.textContent === 'mineYour turnTask 1.1acme2 days ago5/9' && cmb.getAttribute('draggable') === 'true', cmb.textContent);
+check('hoy: a card opens with the keyboard too', (() => { const q = page(nd, '#hoy'), c = cardBtn(q, 'mine'); c.onkeydown({ target: c, currentTarget: c, key: 'Enter', preventDefault() {} }); return q.dlg.open === true; })());
 const cm = openCard(hp, 'mine');
 const metaOf = c => cls(c, 'pc-meta')[0] || new Node('none');
-check('hoy: the window is open and says its column', hp.dlg.open === true && cls(cm, 'tog').map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join() === 'Backlog,Sprint*,Development,Done');
-check('hoy: the window starts with yours, waits, news, stages, progress and the next step', metaOf(cm).textContent.includes('acme · 2 days ago') && metaOf(cm).textContent.includes('Yours: 1') && metaOf(cm).textContent.includes('1 new record') && metaOf(cm).textContent.includes('1 waits for others') && cls(metaOf(cm), 'ahora')[0].textContent === 'Now: One · 5 of 9 tasks' && cls(metaOf(cm), 'sb').length === 2 && cls(metaOf(cm), 'sb')[0].getAttribute('style') === 'width:118px' && cls(metaOf(cm), 'nbtn')[0].textContent === 'Task 1.1' && !metaOf(cm).textContent.includes('Halfway.'), metaOf(cm).textContent);
+check('hoy: the window is open and says its column', hp.dlg.open === true && cls(cls(cm, 'pcols')[0], 'tog').map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join() === 'Backlog,Sprint,Development*,Done');
+check('hoy: the window starts with yours, waits, news, how much is done and the next step', metaOf(cm).textContent.includes('acme · 2 days ago') && metaOf(cm).textContent.includes('Yours: 1') && metaOf(cm).textContent.includes('1 new record') && metaOf(cm).textContent.includes('1 waits for others') && cls(metaOf(cm), 'ahora')[0].textContent === '5 of 9 tasks' && cls(metaOf(cm), 'nbtn')[0].textContent === 'Task 1.1', metaOf(cm).textContent);
 check('hoy: news since the last visit, never a brief', cls(cm, 'news')[0] && cls(cm, 'news')[0].textContent === '1 new record');
 const first = {}, fp = page(nd, '#hoy', {}, first);
 check('hoy: first visit has no news and stores what exists', cls(openCard(fp, 'mine'), 'news').length === 0 && Array.isArray(first['board.seen'][wmine.path]) && first['board.seen'][wmine.path].length === 3, first);
@@ -565,7 +589,7 @@ check('hoy: storage that does not let write shows no news and nothing fails', cl
 const rowOf = id => cls(cm, 'prow').find(r => r.getAttribute('data-task') === id);
 const tgl = r => cls(r, 'tgl')[0], boxOf = r => cls(r, 'tdetail')[0];
 check('task: folded at first, with a button that says what it does', boxOf(rowOf('1.1')).classList.contains('hidden') && tgl(rowOf('1.1')).getAttribute('aria-expanded') === 'false');
-check('task: "After" and "Blocked" chips', rowOf('1.2').textContent.includes('After') && rowOf('1.3').textContent.includes('Blocked') && !rowOf('1.4').textContent.includes('After'));
+check('task: its state in words: after another, waiting, nothing', rowOf('1.2').textContent.includes('After: Task 1.1') && rowOf('1.3').textContent.includes('Waiting for bob') && !rowOf('1.4').textContent.includes('After'));
 cls(cm, 'nbtn')[0].onclick();
 const b11 = boxOf(rowOf('1.1')), txt = b11.textContent;
 check('next: pressing it unfolds that task', !b11.classList.contains('hidden') && tgl(rowOf('1.1')).getAttribute('aria-expanded') === 'true');
@@ -577,22 +601,21 @@ check('task without explanation keeps its text and says so (never inside the car
 const crun = openCard(page(nd, '#hoy'), 'run');
 check('diagram: a base64 image is a button with an img; other sources are never built', cls(cm, 'diagbtn').length === 1 && tag(cls(cm, 'diagbtn')[0], 'img')[0].getAttribute('src') === 'data:image/png;base64,AAAA' && crun.textContent.includes('Runs.') && cls(crun, 'diagbtn').length === 0);
 check('heading: the date and five entries in one line, no summary, tiles, title nor side column', cls(hp.main, 'hdate').length === 1 && hbtn(hp).length === 5 && ['lede', 'kline', 'kb', 'cols', 'side-card'].every(c => cls(hp.main, c).length === 0) && !hp.main.textContent.includes('Open projects'), hbtn(hp).map(b => b.textContent));
-check('heading: tasks in progress is a pressable filter, the other four open a list', hbtn(hp).map(b => (b.getAttribute('aria-pressed') !== null ? 'p' : '') + (b.getAttribute('aria-expanded') !== null ? 'e' : '')).join() === 'p,e,e,e,e');
+check('heading: the five of them open a list', hbtn(hp).every(b => b.getAttribute('aria-expanded') === 'false' && b.getAttribute('aria-pressed') === null));
 const fl = page(nd, '#w/' + encodeURIComponent(wmine.path), {}, {});
 check('ficha: back to Today and to the portfolio, summary, diagram and records folded at the end', cls(fl.main, 'backlink').map(a => a.getAttribute('href')).join() === '#hoy,#cartera' && fl.main.textContent.includes('It does X.') && cls(fl.main, 'diagbtn').length === 1 && cls(fl.main, 'recfold').length === 1 && cls(fl.main, 'recfold')[0].tagName === 'details' && fl.main.textContent.includes('5 of 9') , fl.main.textContent.slice(0, 200));
 check('ficha: tasks unfold there too', cls(fl.main, 'trow').length === 4 && cls(fl.main, 'tgl').length === 4);
 const es2 = page(Object.assign({}, nd, { language: 'es' }), '#hoy', {}, {});
-check('hoy: Spanish column names and labels', cls(es2.main, 'kcol').map(c => c.getAttribute('aria-label')).join() === 'Backlog,Sprint,Development,Done' && es2.main.textContent.includes('Siguiente:') && openCard(es2, 'mine').textContent.includes('Te toca 1') && cls(es2.win, 'pcols')[0].getAttribute('aria-label') === 'Columna' && cls(es2.win, 'tstate').some(n => n.getAttribute('aria-label') === 'Sin empezar'));
-check('hoy: where we are only in the window, with its date apart', cls(cm, 'pc-over')[0].textContent.includes('Where we are') && cls(cm, 'pc-over')[0].textContent.includes('Halfway.') && cls(cm, 'wdate').length === 1 && cls(cm, 'wdate')[0].textContent.length > 3);
-check('hoy: objectives of the window with their counts and the done tasks folded, finished ones too', cls(cm, 'donefold').length === 2 && cls(cm, 'donefold')[0].textContent.includes('See what is done (1)') && cls(cm, 'donefold')[0].textContent.includes('Old done') && cm.textContent.includes('3 done, 4 open') && cm.textContent.includes('Finished'), cm.textContent.slice(-300));
+check('hoy: Spanish column names and labels', cls(es2.main, 'kcol').map(c => c.getAttribute('aria-label')).join() === 'Backlog,Sprint,Development,Done' && es2.main.textContent.includes('Espera a bob') && openCard(es2, 'mine').textContent.includes('Te toca 1') && cls(es2.win, 'pcols')[0].getAttribute('aria-label') === 'Columna' && es2.win.textContent.includes('Tareas, en orden') && es2.win.textContent.includes('Después de: Task 1.1'));
+check('hoy: where we are, first in the window, with its date apart', cls(cm, 'pwhere')[0].textContent.includes('Halfway.') && cls(cm, 'wdate').length === 1 && cls(cm, 'wdate')[0].textContent.length > 3 && cls(cm, 'pc-over')[0].textContent.includes('It does X.'));
+check('hoy: without stages the objectives make the path, and what is done is folded at the end, by objective', cls(cm, 'stp').map(b => cls(b, 'sname')[0].textContent + ':' + cls(b, 'sc')[0].textContent).join() === 'One:4 tasks,Two:Finished' && cls(cm, 'donefold').length === 1 && cls(cm, 'donefold')[0].textContent.includes('Done (3)') && cls(cm, 'donefold')[0].textContent.includes('Old done') && cls(cm, 'donefold')[0].textContent.includes('Finished two'), cls(cm, 'stp').map(b => b.textContent));
 check('ficha: the finished objective is listed with what is done', cls(fl.main, 'objgroup').length === 2 && cls(fl.main, 'objgroup')[1].textContent.includes('2 done, 0 open') && cls(fl.main, 'objgroup')[1].textContent.includes('Finished') && cls(fl.main, 'objgroup')[1].textContent.includes('Finished two') && cls(cls(fl.main, 'objgroup')[1], 'trow').length === 0);
 const cur = Object.assign({}, wmine, { progress: Object.assign({}, wmine.progress, { source: 'current' }) });
 check('hoy: a plan that only has the current revision says so next to the number', cls(openCard(page(Object.assign({}, nd, { works: [cur] }), '#hoy', {}, {}), 'mine'), 'ahora')[0].textContent.endsWith('5 of 9 tasks of the current plan'));
 const wl = openList(hp, 'esperando');
 check('hoy: the waiting list rows are one list item each, with the age on the right and no second line', cls(wl, 'wli').length === 2 && cls(wl, 'wt').length === 2 && cls(wl, 'wt').every(d => cls(d, 'wwho').length === 1));
 const pz = mkw('pausedone', [t1('1.1', null, { state: 'doing' })], { status: 'paused' }), lv = mkw('liveone', [t1('1.1', null, { state: 'doing' })]);
-const kzp = page(Object.assign({}, nd, { works: [lv, pz] }), '#hoy', { 'board.kf': 'doing' }, {});
-check('counter filters: a paused project is not on the board, as the counter does not count it', cls(kzp.main, 'kcard').length === 1 && kzp.main.textContent.includes('liveone') && !kzp.main.textContent.includes('pausedone'));
+check('lists: tasks in progress, without the ones of a paused project', (() => { const c = openList(page(Object.assign({}, nd, { works: [lv, pz] }), '#hoy', {}, {}), 'curso'); return cls(c, 'tr').length === 1 && c.textContent.includes('liveone') && !c.textContent.includes('pausedone'); })());
 const wcl = mkw('cls', [t1('1.1', 'executor'), t1('1.2', 'alice'), t1('1.3', 'bob'), t1('1.4', 'executor')], { records: [
   { file: 'RECORD/2030-01-25.result.done.md', date: '2030-01-25', slug: 'result', state: 'done', title: 'R', task: '1.1' }, { file: 'RECORD/2030-01-20.brief.done.md', date: '2030-01-20', slug: 'brief', state: 'done', title: 'B', task: '1.4' }] });
 const clp = page(Object.assign({}, nd, { works: [wcl] }), '#hoy', {}, {});
@@ -604,8 +627,6 @@ const clw = openCard(clp, 'cls');
 const rrow = cls(clw, 'prow').filter(r => r.getAttribute('data-task') === '1.1')[0];
 check('page: a task with a result to review carries the chip, the one with the agent does not', rrow.textContent.includes('To review') && !cls(clw, 'prow').filter(r => r.getAttribute('data-task') === '1.4')[0].textContent.includes('To review'));
 check('page: Spanish texts of the new alerts', (() => { const e = openList(page(Object.assign({}, nd, { language: 'es', works: [wcl] }), '#hoy', {}, {}), 'avisos').textContent; return e.includes('Encargo sin respuesta desde hace 12 días: 1.4') && e.includes('Sin respuesta'); })());
-const kfp = page(nd, '#hoy', { 'board.kf': 'doing' }, {});
-check('hoy: a counter filter that matches nothing says so', cls(kfp.main, 'kcol').length === 0 && kfp.main.textContent.includes('No project has tasks for this counter.'));
 
 // ---- the line of lists
 const lnd = Object.assign({}, nd, { works: [
@@ -614,7 +635,7 @@ const lnd = Object.assign({}, nd, { works: [
 const sess = {}, lp = page(lnd, '#hoy', sess, {});
 const nums = pg => hbtn(pg).map(b => b.textContent);
 check('lists: five entries with their number', nums(lp).join() === 'Tasks in progress 1,Waiting for others 2,Open pull requests 1,Upcoming dates 1,Alerts 1', nums(lp));
-check('lists: every number is the one of its list', Object.keys(LISTS).every(id => { const c = openList(lp, id), n = cls(c, 'count')[0]; return c.getAttribute('id') === 'sec-' + id && !!n && htext(lp, LISTS[id]).endsWith(' ' + n.textContent) && tag(cls(c, 'list')[0] || c, 'li').length >= +n.textContent; }) && cls(openList(lp, 'esperando'), 'wli').length === 2);
+check('lists: every number is the one of its list', Object.keys(LISTS).every(id => { const c = openList(lp, id), n = cls(c, 'count')[0]; return c.getAttribute('id') === 'sec-' + id && !!n && htext(lp, LISTS[id]).endsWith(' ' + n.textContent) && tag(c, 'li').length + cls(c, 'tr').length + cls(c, 'pl').length >= +n.textContent; }) && cls(openList(lp, 'esperando'), 'wli').length === 2);
 const expanded = pg => hbtn(pg).map(b => b.getAttribute('aria-expanded')).slice(1).join();
 const shown = pg => cls(pg.main, 'side-card').map(c => c.getAttribute('id')).join();
 const lq = page(lnd, '#hoy', {}, {}), press = i => { if (hbtn(lq)[i]) hbtn(lq)[i].onclick(); };
@@ -627,13 +648,9 @@ const re = page(lnd, '#hoy', sess, {});
 check('lists: the open one is still open after the reload', shown(re) === 'sec-prs' && expanded(re) === 'false,true,false,false', shown(re));
 if (hbtn(re)[2]) hbtn(re)[2].onclick();
 check('lists: and a closed one stays closed', shown(page(lnd, '#hoy', sess, {})) === '' && hbtn(re).length === 5);
-const dg = hbtn(lq)[0] || new Node('none');
-if (dg.onclick) dg.onclick();
-check('lists: tasks in progress filters the cards and says it is pressed', dg.getAttribute('aria-pressed') === 'true' && cls(lq.main, 'kcard').length === 1);
-if (dg.onclick) dg.onclick();
-check('lists: and a second press shows them all', dg.getAttribute('aria-pressed') === 'false' && cls(lq.main, 'kcard').length === 2);
-const od = page(lnd, '#hoy', { 'board.kf': 'dated' }, {});
-check('hoy: a stored filter by dates is ignored, it has no button to turn it off', cls(od.main, 'kcard').length === 2 && !od.main.textContent.includes('1 task') && hbtn(od).length === 5 && hbtn(od)[0].getAttribute('aria-pressed') === 'false', cls(od.main, 'kcard').length);
+press(0); check('lists: tasks in progress opens the list by project and leaves the cards alone', shown(lq) === 'sec-curso' && cls(lq.main, 'lg').length === 1 && cls(lq.main, 'tr')[0].textContent.includes('Task 1.4') && cls(lq.main, 'kcard').length === 2);
+if (cls(lq.main, 'tr')[0]) cls(cls(lq.main, 'tr')[0], 'nbtn')[0].onclick();
+check('lists: the name of a task opens its project with the task unfolded', lq.dlg.open === true && !cls(cls(lq.win, 'prow').find(r => r.getAttribute('data-task') === '1.4'), 'tx')[0].classList.contains('hidden'));
 const les = page(Object.assign({}, lnd, { language: 'es' }), '#hoy', {}, {});
 check('lists: Spanish names', nums(les).join() === 'Tareas en curso 1,Esperando a otros 2,PR abiertas 1,Próximas fechas 1,Avisos 1', nums(les));
 
@@ -660,30 +677,45 @@ check('theme: without storage it is light and the button works', (() => { const 
 
 // ---- columns: moving, keeping the place, closed works
 const DAY = '2030-02-01';
-const mv = Object.assign({}, nd, { today: DAY, works: [mkw('fresh', [t1('1.1', null)], { last_change: DAY }), mkw('older', [t1('1.1', null)]), mkw('held', [t1('1.1', null)], { status: 'paused' }), mkw('over', [t1('1.1', null)], { status: 'closed' })] });
+const mv = Object.assign({}, nd, { today: DAY, works: [mkw('fresh', [t1('1.1', null)], { last_change: DAY }), mkw('older', [t1('1.1', null)], { last_change: '2030-01-20' }), mkw('held', [t1('1.1', null)], { status: 'paused' }), mkw('over', [t1('1.1', null)], { status: 'closed' })] });
 const kept = {}, m1 = page(mv, '#hoy', {}, kept);
 check('columns: today goes to Development, older to Sprint, paused to Backlog, closed to Done', ['fresh', 'older', 'held', 'over'].map(n => colOf(m1, n)).join() === 'development,sprint,backlog,done', ['fresh', 'older', 'held', 'over'].map(n => colOf(m1, n)));
-check('columns: the place is stored by the path of the work, never for a closed one', kept['board.cols'][mv.works[0].path] === 'development' && Object.keys(kept['board.cols']).length === 3, kept['board.cols']);
+check('columns: nothing is stored until somebody moves a card', !('board.moves' in kept) && !('board.order' in kept), kept);
 check('columns: a paused project says so on its card', cardBtn(m1, 'held').textContent.includes('Paused') && !cardBtn(m1, 'older').textContent.includes('Paused'));
 const later = page(Object.assign({}, mv, { today: '2030-03-01' }), '#hoy', {}, kept);
-check('columns: a place does not move by itself as the days pass', colOf(later, 'fresh') === 'development');
+check('columns: without changes a project goes back to Sprint by itself', colOf(later, 'fresh') === 'sprint');
+const askOf = pg => cls(pg.body, 'ask').concat(cls(pg.dlg, 'ask'))[0] || null;
 openCard(m1, 'older');
+cls(m1.win, 'tog').find(b => b.textContent === 'Development').onclick();
+check('columns: a button of the window moves the project, keeps the window and marks the column', m1.dlg.open === true && colOf(m1, 'older') === 'development' && kept['board.moves'][mv.works[1].path].from === 'sprint' && cls(cls(m1.win, 'pcols')[0], 'tog').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent).join() === 'Development');
 cls(m1.win, 'tog').find(b => b.textContent === 'Done').onclick();
-check('columns: a button of the window moves the project, keeps the window and marks the column', m1.dlg.open === true && colOf(m1, 'older') === 'done' && kept['board.cols'][mv.works[1].path] === 'done' && cls(m1.win, 'tog').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent).join() === 'Done' && cardBtn(m1, 'older').getAttribute('draggable') === 'true');
+check('columns: Done and Backlog are not moves: the page gives the phrase to ask for it', colOf(m1, 'older') === 'development' && !!askOf(m1) && askOf(m1).textContent.includes('close the work older'), askOf(m1) && askOf(m1).textContent);
 shutWin(m1);
+check('columns: closing the window takes the phrase away', askOf(m1) === null);
 const drag = (pg, name, to) => {
   const c = cardBtn(pg, name), col = cls(pg.main, 'kcol').find(x => colName(x) === to), e = { preventDefault() { e.taken = true; }, dataTransfer: { setData() {} }, currentTarget: c };
   if (c.ondragstart) c.ondragstart(e);
   e.currentTarget = col; col.ondragover(e); const taken = !!e.taken; col.ondrop(e); return taken;
 };
-check('columns: dragging a card to another column moves and stores it', drag(m1, 'older', 'backlog') && colOf(m1, 'older') === 'backlog' && kept['board.cols'][mv.works[1].path] === 'backlog');
-check('columns: the move is there after the page is built again', colOf(page(mv, '#hoy', {}, kept), 'older') === 'backlog');
+const hand = pg => cls(cardBtn(pg, 'older'), 'hand')[0];
+hand(m1).onclick({ stopPropagation() {} });
+check('columns: what was moved by hand says so and can be undone', colOf(m1, 'older') === 'sprint' && !hand(m1) && Object.keys(kept['board.moves']).length === 0, kept['board.moves']);
+check('columns: dragging a card to another column moves and stores it', drag(m1, 'older', 'development') && colOf(m1, 'older') === 'development' && !!hand(m1) && kept['board.moves'][mv.works[1].path].col === 'development');
+check('columns: the move is there after the page is built again', colOf(page(mv, '#hoy', {}, kept), 'older') === 'development');
+check('columns: and it is forgotten when the project changes state', colOf(page(Object.assign({}, mv, { works: mv.works.map(w => w.slug === 'older' ? Object.assign({}, w, { status: 'paused' }) : w) }), '#hoy', {}, kept), 'older') === 'backlog');
+drag(m1, 'older', 'backlog');
+check('columns: dropping it on Backlog moves nothing and gives the phrase', colOf(m1, 'older') === 'development' && askOf(m1).textContent.includes('pause the work older'), askOf(m1) && askOf(m1).textContent);
+m1.ticks.forEach(f => f());
+check('reload: not while a phrase is on the screen', m1.loc.reloads === 0);
+drag(m1, 'held', 'sprint');
+check('columns: taking a paused one out of Backlog gives the phrase to resume it', colOf(m1, 'held') === 'backlog' && cls(m1.body, 'ask').length === 1 && askOf(m1).textContent.includes("let's continue with held"), askOf(m1) && askOf(m1).textContent);
+check('columns: dropping a card in its own column keeps the order', (() => { const loc = {}, q = page(Object.assign({}, mv, { works: ['a1', 'a2', 'a3'].map(n => mkw(n, [t1('1.1', null)], { last_change: '2030-01-20' })) }), '#hoy', {}, loc); drag(q, 'a1', 'sprint'); return colCards(q, 'sprint').map(c => cls(c, 'ktitle')[0].textContent).join() === 'a2,a3,a1' && loc['board.order'].sprint.length === 3 && !cls(q.main, 'hand').length; })());
 drag(m1, 'over', 'sprint');
 check('columns: a closed work cannot be dragged', !cardBtn(m1, 'over').getAttribute('draggable') && !cardBtn(m1, 'over').ondragstart && colOf(m1, 'over') === 'done');
 cardBtn(m1, 'over').onclick();
 check('columns: a closed work opens its page, not the window', m1.loc.hash === '#w/' + encodeURIComponent(mv.works[3].path) && !m1.dlg.open);
 const nostore = page(mv, '#hoy', {}, { fail: true });
-check('columns: without storage the board works and a move lasts in the page', drag(nostore, 'older', 'done') && colOf(nostore, 'older') === 'done' && colOf(nostore, 'fresh') === 'development');
+check('columns: without storage the board works and a move lasts in the page', drag(nostore, 'older', 'development') && colOf(nostore, 'older') === 'development' && colOf(nostore, 'fresh') === 'development');
 const held = page(mv, '#hoy');
 const heldCard = cardBtn(held, 'older');
 heldCard.ondragstart({ dataTransfer: { setData() {} }, currentTarget: heldCard });
@@ -696,7 +728,7 @@ check('reload: not while a card is being dragged', during === 0 && held.loc.relo
 // ---- the window
 const wses = {}, w1 = page(nd, '#hoy', wses, {});
 openCard(w1, 'mine');
-check('window: every open task, one row each, with its state', cls(w1.win, 'prow').map(r => r.getAttribute('data-task')).join() === '1.1,1.2,1.3,1.4' && cls(w1.win, 'tstate').map(n => n.getAttribute('aria-label')).join() === 'Not started,Not started,Blocked,Not started');
+check('window: every open task, one row each, with its state in words', cls(w1.win, 'prow').map(r => r.getAttribute('data-task')).join() === '1.1,1.2,1.3,1.4' && cls(w1.win, 'prow').map(r => cls(cls(r, 'tsig')[0], 'chip').map(c => c.textContent).join('+')).join() === 'Your turn,After: Task 1.1,Waiting for bob,');
 check('window: it takes the toast with it, and gives it back', w1.dlg.children.includes(w1.toast) && (shutWin(w1), w1.body.children.includes(w1.toast)));
 openCard(w1, 'mine');
 cls(cls(w1.win, 'prow')[1], 'tl')[0].onclick({ target: new Node('span') });
@@ -709,16 +741,68 @@ check('window: a search narrows it to the matching tasks, with a button for all 
 const two = mkw('two', [t1('1.1', null, { prs: [prl('acme/web', 5)] }), t1('1.2', null, { prs: [prl('acme/web', 5), prl('acme/api', 6)] })]);
 const wpr = openCard(page(Object.assign({}, nd, { works: [two] }), '#hoy', {}, {}), 'two');
 const side2 = cls(wpr, 'pprs')[0] || new Node('none');
-check('window: each pull request of its tasks once, with the tasks that name it', tag(side2, 'h4')[0].textContent === 'Pull requests of its tasks (2)' && tag(side2, 'a').map(a => a.textContent).join() === 'web #5,api #6' && cls(side2, 'ppr')[0].textContent.includes('1.1 Task 1.1') && cls(side2, 'ppr')[0].textContent.includes('1.2 Task 1.2') && tag(side2, 'a').every(a => a.getAttribute('rel') === 'noopener noreferrer'), side2.textContent);
-check('window: and on the line of each task, linked', cls(wpr, 'prow').map(r => tag(r, 'a').map(a => a.textContent).join('+')).join() === 'PR #5,PR #5+PR #6');
+check('window: each pull request once, with the tasks that name it, linked', tag(side2, 'a').map(a => a.textContent).join() === 'web #5,api #6' && cls(side2, 'pl')[0].textContent.includes('Task 1.1 · 1.1, Task 1.2 · 1.2') && tag(side2, 'a').every(a => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank'), side2.textContent);
+check('window: and under each task', cls(wpr, 'prow').map(r => tag(r, 'a').map(a => a.textContent).join('+')).join() === 'web #5,web #5+api #6' && cls(wpr, 'npr').map(n => n.textContent).join() === 'PR 1,PR 2');
 const done5 = Object.assign(prl('acme/web', 5), { merged: true });
 const wmg = openCard(page(Object.assign({}, nd, { works: [mkw('two', [t1('1.1', null, { prs: [done5, prl('acme/api', 6)] })])] }), '#hoy', {}, {}), 'two');
-check('window: a merged pull request stays, after the open ones and marked', cls(wmg, 'ppr').map(x => tag(x, 'a')[0].textContent + ':' + x.textContent.includes('merged')).join() === 'api #6:false,web #5:true' && tag(cls(wmg, 'prow')[0], 'a').map(a => a.textContent).join('+') === 'PR #5 merged+PR #6', cls(wmg, 'pprs').map(x => x.textContent));
+check('window: a merged pull request stays, folded and marked, out of the count', cls(wmg, 'pprs')[0].children.length === 2 && tag(cls(wmg, 'pprs')[0].children[1], 'summary')[0].textContent === 'Already merged: 1' && cls(cls(wmg, 'pprs')[0], 'pl').map(x => tag(x, 'a')[0].textContent + ':' + x.textContent.includes('merged')).join() === 'api #6:false,web #5:true', cls(wmg, 'pprs').map(x => x.textContent));
+// ---- the path, areas and GitHub on the page
+const pr9 = Object.assign(prl('acme/web', 9), { title: 'Add the thing', date: '2030-01-25', draft: false, review: 'approved', checks: 'fail', failing: ['lint'], head: 'b', account: 'alice', personal: false });
+const plan = mkw('plan', [t1('1.1', 'alice', { short: 'Say yes' }), t1('1.2', 'bob', { prs: [prl('acme/web', 9)] }), t1('1.3', null), t1('1.4', null, { state: 'doing' })], { unsaved: 2, plan_behind: { days: 4, commits: 3 }, last_change: '2030-01-31',
+  stages: [{ name: 'Start', goal: 'What comes first', ordered: true, ids: ['1.2', '1.1'], open: ['1.2', '1.1'] }, { name: 'Then', goal: '', ordered: true, ids: ['1.3'], open: ['1.3'] }, { name: 'Aside', goal: '', ordered: false, ids: ['1.4'], open: ['1.4'] }] });
+const home = mkw('home', [t1('1.1', null)], { personal: true, context: 'home' });
+const gd = Object.assign({}, nd, { areas: true, works: [plan, home], github: { sources: [{ account: 'alice', host: 'laptop', at: '2030-02-01T08:15:00+00:00', ok: false, error: 'unreachable' }],
+  prs: [Object.assign({}, pr9, { link: { path: plan.path, task: '1.2', open: true } }), Object.assign({}, pr9, prl('acme/api', 3), { title: 'Forgotten', review: 'required', checks: 'none', link: null }), Object.assign({}, pr9, prl('acme/old', 4), { date: '2029-01-01', link: null }), Object.assign({}, pr9, prl('alice/own', 8), { personal: true, link: null })],
+  branches: [{ repo: 'acme/web', name: 'feat/left behind', date: '2030-01-10', subject: 'wip', account: 'alice', personal: false, places: ['laptop'], unpushed: true, pr: null, link: null }, { repo: 'acme/web', name: 'feat/third', date: '2030-01-12', subject: 'x', account: 'alice', personal: false, places: ['github'], unpushed: false, pr: null, link: { path: plan.path, task: '1.3', open: true } }, { repo: 'acme/web', name: 'done-one', date: '2030-01-01', subject: 'x', account: 'alice', personal: false, places: ['github'], unpushed: false, pr: { number: 1, state: 'merged' }, link: null }], links: {} } });
+gd.github.branches.forEach(b => { b.url = b.places.includes('github') ? 'https://github.com/' + b.repo + '/tree/' + b.name : null; });
+const gloc = {}, gses = {}, gp = page(gd, '#hoy', gses, gloc), gw = openCard(gp, 'plan');
+const rowsIn = w => cls(w, 'et').filter(e => !e.classList.contains('donefold')).map(e => cls(e, 'en')[0].children[0].textContent + ':' + e.open + ':' + cls(e, 'prow').filter(r => !r.classList.contains('hidden')).map(r => r.getAttribute('data-task')).join('+'));
+check('path: the boxes, the first unfinished one marked', cls(gw, 'stp').map(b => cls(b, 'sname')[0].textContent + ':' + b.classList.contains('now')).join() === 'Start:true,Then:false' && gw.textContent.includes('The path'));
+check('path: one list, the first stage open and in the order of the plan', rowsIn(gw).join() === 'Start:true:1.2+1.1,Then:false:1.3,Aside:false:1.4' && cls(gw, 'ph4')[0].textContent === 'Outside that order', rowsIn(gw));
+const late = page(Object.assign({}, nd, { works: [mkw('late', [t1('1.1', 'bob', { waiting: { who: 'bob', date: '2030-01-28' }, needs: { text: 'the answer', size: null } }), t1('1.2', 'alice', { waiting: { who: 'alice', date: '2030-01-28' } })], { summary: { what: '', where: '**half of it** is ready.', where_date: null, next: null } })] }), '#hoy'), lw = openCard(late, 'late');
+check('dates: a past date of others is a reminder to ask again, mine is overdue', lw.textContent.includes('ask again') && cls(lw, 'critt').length > 0 && !cls(lw, 'critt').some(n => n.textContent.includes('ask again')));
+check('text: starts with a capital, also inside a bold', cls(lw, 'pwhere')[0].textContent.startsWith('Half of it') && lw.textContent.includes('The answer'), cls(lw, 'pwhere')[0].textContent);
+{
+  const d = Object.assign({}, nd, { works: [mkw('back', [t1('1.1', null)], { last_change: '2030-01-01', days_idle: 31 }), mkw('kept', [t1('1.1', null)], { last_change: '2030-01-31', days_idle: 1 })] }), at = x => 'work/acme/2030-01-09.' + x;
+  const l = { 'board.moves': { [at('back')]: { col: 'sprint', from: 'development' }, [at('kept')]: { col: 'sprint', from: 'development' } } }; page(d, '#hoy', {}, l);
+  check('moves: one that no longer holds is deleted, so that it does not come back', Object.keys(l['board.moves']).join() === at('kept'), l['board.moves']);
+  const un = page(Object.assign({}, gd, { github: Object.assign({}, gd.github, { branches: [], sources: [{ account: 'alice', at: '2030-02-01T08:15:00Z', ok: true, branches_at: null }] }) }), '#hoy');
+  check('branches: nobody read them, so the board does not say there are none', hbtn(un)[3].textContent.includes('not read') && (hbtn(un)[3].onclick(), un.main.textContent.includes('The branches of alice have not been read yet')), hbtn(un)[3].textContent);
+  check('columns: each one says why a project is there', cls(un.main, 'why').length === 4);
+}
+const hollow = openCard(page(Object.assign({}, nd, { works: [mkw('hollow', [t1('1.1', null)], { stages: [{ name: 'Empty', goal: '', ordered: true, ids: [], open: [] }, { name: 'Full', goal: '', ordered: true, ids: ['1.1'], open: ['1.1'] }] })] }), '#hoy'), 'hollow');
+check('path: a stage without tasks yet is neither done nor the current one', cls(hollow, 'stp').map(b => b.classList.contains('now') + '/' + b.classList.contains('done')).join() === 'false/false,true/false', cls(hollow, 'stp').map(b => b.getAttribute('class')));
+check('path: the plain name in front, the one of the plan inside', cls(gw, 'tname').some(n => n.textContent === 'Say yes') && cls(gw, 'inplan')[0].textContent === 'In the plan: 1.1 Task 1.1');
+const fb = f => all(gw, n => n.getAttribute('data-f') === f)[0];
+check('path: the filters with their count', ['', 'you', 'wait', 'doing'].map(f => fb(f).textContent).join() === 'All 4,Your turn 1,Waiting for others 1,Started 1');
+fb('you').onclick();
+check('path: a filter keeps each task in its stage and hides the empty ones', cls(gw, 'et').filter(e => !e.classList.contains('hidden')).length === 1 && rowsIn(gw)[0] === 'Start:true:1.1' && cls(gw, 'ph4')[0].classList.contains('hidden'));
+check('path: the reload keeps the filter', (() => { const x = page(gd, '#hoy', gses, gloc).win; return rowsIn(x)[0] === 'Start:true:1.1'; })());
+cls(gw, 'stp')[1].onclick();
+check('path: a box goes to its stage and drops the filter', rowsIn(gw)[1] === 'Then:true:1.3' && fb('').getAttribute('aria-pressed') === 'true');
+const gpr = cls(gw, 'pprs')[0];
+check('window: the state of its pull requests in GitHub and its branches without one', gpr.textContent.includes('Add the thing') && gpr.textContent.includes('Approved') && gpr.textContent.includes('1 check failing') && gpr.textContent.includes('feat/third') && !gpr.textContent.includes('left behind') && gw.textContent.includes('The plan may be old: 3 changes') && gw.textContent.includes('Changes not committed'), gpr.textContent);
+shutWin(gp);
+const pcard = cardBtn(gp, 'plan');
+check('card: its pull requests, its branches and what is not saved', cls(pcard, 'kpr')[0].textContent === '1 open pull request · 1 branch without a pull request' && cls(pcard, 'kuns').length === 1);
+check('areas: only the works of the area, and its numbers', cls(gp.main, 'kcard').length === 1 && hbtn(gp)[2].textContent === 'Open pull requests 3' && hbtn(gp)[3].textContent === 'Branches without a pull request 2', hbtn(gp).map(b => b.textContent));
+const pick = (pg, i) => { const b = hbtn(pg)[i]; if (b.getAttribute('aria-expanded') !== 'true') b.onclick(); return cls(pg.main, 'side-card')[0]; };
+const gl = pick(gp, 2);
+check('pull requests: the ones of no project apart, the very old ones folded, and why GitHub was not read', gl.textContent.includes('Without a project: 2') && gl.textContent.includes('Forgotten') && tag(gl, 'details').length === 1 && gl.textContent.includes('More than six months old: 1') && gl.textContent.includes('GitHub not read since 08:15 (alice: the other machine does not answer)'), gl.textContent);
+const gb = pick(gp, 3);
+check('branches: with their task or without one, where they are, what is not pushed, and the merged ones folded', gb.textContent.includes('feat/third') && gb.textContent.includes('Task 1.3 · 1.3') && gb.textContent.includes('No task') && gb.textContent.includes('Changes not pushed') && gb.textContent.includes('Only on laptop') && gb.textContent.includes('Already merged, they can be deleted: 1'), gb.textContent);
+check('branches: a link only when it is in GitHub', tag(gb, 'a').map(a => a.getAttribute('href')).join() === 'https://github.com/acme/web/tree/feat/third,https://github.com/acme/web/tree/done-one');
+const areaBtns = pg => tag(cls(pg.top, 'areas')[0] || new Node('none'), 'button');
+areaBtns(gp)[1].onclick();
+check('areas: the other side, and it is remembered', gloc['board.area'] === 'personal' && cls(gp.main, 'kcard').length === 1 && !!cardBtn(gp, 'home').onclick && hbtn(gp)[2].textContent === 'Open pull requests 1' && cls(page(gd, '#hoy', {}, gloc).main, 'kcard').length === 1 && page(gd, '#cartera', {}, gloc).main.textContent.includes('home') && !page(gd, '#cartera', {}, gloc).main.textContent.includes('plan'));
+check('areas: without them there is no choice', areaBtns(page(nd, '#hoy')).length === 0 && cls(page(nd, '#hoy').main, 'hbtn').length === 5);
+const fnd = page(gd, '#hoy', { 'board.q': 'say yes' }, {});
+check('search: the tasks it finds, by their plain name, over the board', cls(fnd.main, 'side-card')[0].getAttribute('id') === 'sec-found' && cls(fnd.main, 'tr').length === 1 && cls(fnd.main, 'kcard').length === 1);
 }
 process.exit(fail);
 JS
 
 rc=0
-node "$TMP/run.js" "$TMP" || rc=1
-node "$TMP/dom.js" "$TMP" || rc=1
+TZ=UTC node "$TMP/run.js" "$TMP" || rc=1
+TZ=UTC node "$TMP/dom.js" "$TMP" || rc=1
 if [ "$rc" = 0 ]; then echo "board-js: all tests passed"; else echo "board-js: tests FAILED"; exit 1; fi

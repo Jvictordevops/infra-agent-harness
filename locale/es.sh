@@ -65,6 +65,7 @@ VOC_SIZE_DAYS="varios días"
 VOC_TASK_WHY="Para qué"
 VOC_TASK_STEPS="Pasos"
 VOC_TASK_DONE="Hecha cuando"
+VOC_TASK_SHORT="En corto"
 
 # README objectives table
 VOC_OBJECTIVE="Objetivo"
@@ -73,3 +74,7 @@ VOC_DONE_WHEN="Hecho cuando"
 # hooks/confidence-nudge: extra trigger words (ERE alternatives, lower case; English ones always apply)
 VOC_NUDGE_WORDS="no funciona|no arranca|no responde|investig|lento|cuelga|falla|caído|caida"
 VOC_NUDGE_MESSAGE="Toda conclusión termina con Confianza: alta|media|baja. Si es baja, declara la incertidumbre y propón la verificación más barata."
+
+VOC_STAGES="Etapas"
+
+VOC_PLAN_NOTICE="plan sin tocar en {work}: si cambió el estado de una tarea, actualiza su ROADMAP o README."

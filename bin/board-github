@@ -1,0 +1,453 @@
+#!/usr/bin/env bash
+# Read from GitHub the owner's open pull requests and the branches without one, for the board. It changes nothing.
+# It writes one cache file per source for bin/board, which never uses the network:
+#   ${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board/github/<account>.json (dir 700, file 600)
+# Sources, in <works repo>/.harness.conf: board_github=[<ssh host>:]<account>[!],...   ("!" = personal)
+# Optional: board_clones=<path>,<path>   where to look for git clones (default: $HOME, max depth 5)
+# An account that `gh` knows on this machine is read here. Else, with a host, this same file is sent over
+# ssh and runs there as the collector: so it must not source any other file.
+# Nothing is changed: no fetch, no write in a clone, no `gh auth switch`. The token only travels in the
+# environment (GH_TOKEN) of the gh processes.
+# Environment: IAH_REPO, IAH_BOARD_GITHUB_TIMEOUT (seconds per source, 45).
+# Usage: board-github [--branches] [--quiet] [-h]
+#   --branches  scan the branches now (else only when the last scan is older than 60 minutes)
+# Exit 0 always (a failed read keeps the last good data), 2 on bad usage.
+# "a && b || c" is used as a guard here: c is wanted when either fails.
+# shellcheck disable=SC2015
+
+usage() { printf 'Usage: board-github [--branches] [--quiet] [-h]\n'; }
+say() { [ "${QUIET:-0}" = 1 ] || printf 'board-github: %s\n' "$*" >&2; }
+
+# A host or an account: [A-Za-z0-9._-], not starting with "-".
+valid_name() {
+  case "$1" in ''|-*|*[!A-Za-z0-9._-]*) return 1 ;; esac
+  return 0
+}
+
+token_of() { (unset GH_TOKEN GITHUB_TOKEN; gh auth token -u "$1" -h github.com </dev/null 2>/dev/null); }
+
+# ------------------------------------------------------------------------------------------------
+# Collector: runs where the account is. Prints one JSON line for the pull requests and links, then,
+# with --branches, one for the branches. A failure prints {"error": "..."}.
+
+# gql <out file> <field that must exist in .data, or ""> <gh api arguments...>
+# gh exits 1 on a partial GraphQL error but still prints the data: the data decides.
+gql() {
+  local out="$1" need="$2"; shift 2
+  GH_TOKEN="$TOKEN" gh api graphql --hostname github.com "$@" </dev/null >"$out" 2>"$out.err"
+  jq -e --arg f "$need" '(.data | type) == "object" and ($f == "" or .data[$f] != null)' "$out" >/dev/null 2>&1 && return 0
+  if grep -qiE 'bad credentials|HTTP 401' "$out" "$out.err" 2>/dev/null; then GQL_ERR=auth; else GQL_ERR=gh; fi
+  return 1
+}
+
+# search <search string> <node fields> <out file>: every node of the search (up to 300), one JSON per line
+search() {
+  local q="$1" fields="$2" out="$3" cursor="" page=0
+  local query="query(\$q: String!, \$cursor: String) { search(query: \$q, type: ISSUE, first: 50, after: \$cursor) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { $fields } } } }"
+  : > "$out"
+  while [ "$page" -lt 6 ]; do
+    if [ -n "$cursor" ]; then gql "$W/page" search -f query="$query" -f q="$q" -f cursor="$cursor" || return 1
+    else gql "$W/page" search -f query="$query" -f q="$q" || return 1; fi
+    jq -c '.data.search.nodes[]? | select(. != null and . != {})' "$W/page" >> "$out" || return 1
+    cursor="$(jq -r '.data.search.pageInfo | if .hasNextPage then .endCursor // "" else "" end' "$W/page")"
+    [ -n "$cursor" ] || break
+    page=$((page + 1))
+  done
+  return 0
+}
+
+# states of the given pull request URLs, by batches of aliases -> $W/links (one object per batch)
+links_scan() {
+  : > "$W/links"
+  local q="" map="{}" n=0 u rest owner name num
+  for u in ${LINKS[@]+"${LINKS[@]}"}; do
+    rest="${u#https://github.com/}"; owner="${rest%%/*}"; rest="${rest#*/}"; name="${rest%%/*}"; num="${u##*/}"
+    q="$q p$n: repository(owner: \"$owner\", name: \"$name\") { pullRequest(number: $((10#$num))) { state } }"
+    map="$(printf '%s' "$map" | jq -c --arg k "p$n" --arg u "$u" '.[$k] = $u')"
+    n=$((n + 1))
+    if [ "$n" -ge 40 ]; then links_batch "$q" "$map" || return 1; q=""; map="{}"; n=0; fi
+  done
+  [ "$n" = 0 ] || links_batch "$q" "$map" || return 1
+  return 0
+}
+links_batch() {
+  gql "$W/page" "" -f query="query { $1 }" || return 1
+  jq -c --argjson m "$2" '.data | with_entries(select(.value.pullRequest.state != null)
+    | {key: $m[.key], value: (.value.pullRequest.state | ascii_downcase)})' "$W/page" >> "$W/links"
+}
+
+# org/name of a GitHub remote URL (https, ssh, or an ssh alias such as github-work:org/repo.git), or nothing
+repo_of_url() {
+  local u="$1" host path
+  case "$u" in
+    https://*|http://*|ssh://*|git://*) u="${u#*://}"; host="${u%%/*}"; path="${u#*/}"; host="${host##*@}"; host="${host%%:*}" ;;
+    *://*|/*|.*) return 0 ;;
+    *:*) host="${u%%:*}"; path="${u#*:}"; host="${host##*@}" ;;
+    *) return 0 ;;
+  esac
+  case "$host" in
+    github.com|ssh.github.com|github.com-*) ;;   # "github.com-work" is a usual ssh alias
+    *.*|?) return 0 ;;   # another server, or a drive letter. A dotless name is taken as an ssh alias
+  esac
+  path="${path#/}"; path="${path%/}"; path="${path%.git}"
+  case "$path" in */*/*) return 0 ;; */*) ;; *) return 0 ;; esac
+  valid_name "${path%/*}" && valid_name "${path#*/}" && printf '%s' "$path"
+}
+
+# branches of my own in the clones of this machine -> $W/local (one JSON per line)
+clone_scan() {
+  : > "$W/local"
+  local roots=() root dotgit d common seen="
+" repo email def ref
+  if [ "${#CLONES[@]}" -gt 0 ]; then roots=("${CLONES[@]}"); else roots=("$HOME"); fi
+  for root in "${roots[@]}"; do
+    # shellcheck disable=SC2088   # a literal "~" written in .harness.conf
+    case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#??}" ;; esac
+    root="${root%/}"
+    [ -d "$root" ] || continue
+    while IFS= read -r dotgit; do
+      d="${dotgit%/.git}"
+      common="$(cd "$d" 2>/dev/null && c="$(git rev-parse --git-common-dir 2>/dev/null)" && cd "$c" 2>/dev/null && pwd -P)"
+      [ -n "$common" ] || continue
+      case "$seen" in *"
+$common
+"*) continue ;; esac
+      seen="$seen$common
+"
+      repo="$(repo_of_url "$(git -C "$d" config --get remote.origin.url 2>/dev/null)")"
+      email="$(git -C "$d" config --get user.email 2>/dev/null)"
+      [ -n "$repo" ] && [ -n "$email" ] || continue
+      def="$(git -C "$d" symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null)"
+      if [ -z "$def" ] || ! git -C "$d" rev-parse -q --verify "$def" >/dev/null 2>&1; then
+        def=""
+        for ref in refs/remotes/origin/main refs/remotes/origin/master; do
+          git -C "$d" rev-parse -q --verify "$ref" >/dev/null 2>&1 && { def="$ref"; break; }
+        done
+      fi
+      # fields are split by the unit separator: a subject may hold anything else
+      git -C "$d" for-each-ref ${def:+"--no-merged=$def"} \
+        --format='%(refname:short)%1f%(authoremail)%1f%(upstream)%1f%(upstream:track)%1f%(committerdate:unix)%1f%(committerdate:short)%1f%(objectname)%1f%(contents:subject)' \
+        refs/heads 2>/dev/null |
+        jq -R -c --arg repo "$repo" --arg email "$email" --arg def "${def#refs/remotes/origin/}" '
+          split("\u001f") | select(length >= 8)
+          | . as $f | ($f[0] | sub("^heads/"; "")) as $n
+          | select((["main", "master", "default", $def] | index($n)) == null)
+          | select(($f[1] | ltrimstr("<") | rtrimstr(">") | ascii_downcase) == ($email | ascii_downcase))
+          | {repo: $repo, name: $n, date: $f[5], ts: ($f[4] | tonumber? // 0), sha: $f[6], subject: ($f[7:] | join(" ")),
+             unpushed: ($f[2] == "" or ($f[3] | test("gone|ahead")))}' >> "$W/local"
+    done < <(find "$root" -mindepth 1 -maxdepth 6 \( -name .git -print -prune \) -o \
+      \( -type d \( -name '.*' -o -name node_modules -o -name Library -o \( -name evidence -path "$root/*/*" \) \) -prune \) 2>/dev/null)
+  done
+  return 0
+}
+
+REF_FIELDS='pageInfo { hasNextPage endCursor } nodes { name target { oid ... on Commit { committedDate messageHeadline author { user { login } } } } associatedPullRequests(first: 5, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number state } } }'
+# refs/heads come in name order (orderBy does not sort branches by date): read them all (up to 1000 per
+# repository), sort here and keep my newest 100 of each
+REF_ARGS='refPrefix: "refs/heads/", first: 100'
+
+# one batch of repository aliases -> lines {repo, isPrivate, permission, default, refs[]} in $W/repos,
+# and the rest of the pages of the repositories with more than 100 branches
+repo_batch() {
+  gql "$W/page" "" -f query="query { $1 }" || return 1
+  jq -c '.data[] | select(. != null)' "$W/page" > "$W/batch" || return 1
+  cat "$W/batch" >> "$W/repos"
+  local repo cursor page
+  while read -r repo cursor; do
+    page=1
+    while [ -n "$cursor" ] && [ "$page" -lt 10 ]; do
+      gql "$W/page" repository -f query="query(\$c: String) { repository(owner: \"${repo%/*}\", name: \"${repo#*/}\") { nameWithOwner isPrivate viewerPermission defaultBranchRef { name } refs($REF_ARGS, after: \$c) { $REF_FIELDS } } }" -f c="$cursor" || return 1
+      jq -c '.data.repository' "$W/page" >> "$W/repos"
+      cursor="$(jq -r '.data.repository.refs.pageInfo | if .hasNextPage then .endCursor // "" else "" end' "$W/page")"
+      page=$((page + 1))
+    done
+  done < <(jq -r 'select(.refs.pageInfo.hasNextPage) | "\(.nameWithOwner) \(.refs.pageInfo.endCursor)"' "$W/batch")
+  return 0
+}
+
+branch_scan() {
+  local since r q n=0
+  since="$(jq -rn 'now - 90 * 86400 | strftime("%Y-%m-%d")')"
+  search "is:pr author:$ACCOUNT archived:false updated:>=$since" 'repository { nameWithOwner }' "$W/recent" || return 1
+  clone_scan
+  jq -r '.repository.nameWithOwner // empty' "$W/recent" "$W/open" > "$W/prrepos" || return 1
+  { cat "$W/prrepos"; jq -r .repo "$W/local"; for r in ${REPOS[@]+"${REPOS[@]}"}; do printf '%s\n' "$r"; done; } |
+    awk 'NF && !seen[tolower($0)]++' | head -n 300 > "$W/names"
+  : > "$W/repos"; q=""
+  while IFS= read -r r; do
+    valid_name "${r%%/*}" && valid_name "${r#*/}" || continue
+    q="$q r$n: repository(owner: \"${r%%/*}\", name: \"${r#*/}\") { nameWithOwner isPrivate viewerPermission defaultBranchRef { name } refs($REF_ARGS) { $REF_FIELDS } }"
+    n=$((n + 1))
+    if [ "$n" -ge 10 ]; then repo_batch "$q" || return 1; q=""; n=0; fi
+  done < "$W/names"
+  [ "$n" = 0 ] || repo_batch "$q" || return 1
+
+  # My branches on GitHub and, from the clones, only those of repositories this account really works with:
+  # seeing a public repository is not enough, or a personal clone would show under the work account.
+  jq -n --arg me "$ACCOUNT" --arg machine "$MACHINE" --slurpfile repos "$W/repos" --slurpfile local "$W/local" \
+    --slurpfile open "$W/open" --rawfile prrepos "$W/prrepos" '
+    def lc: ascii_downcase;
+    def key($r; $n): ($r | lc) + " " + $n;
+    ($prrepos | split("\n") | map(select(. != "") | {key: lc, value: true}) | from_entries) as $mine
+    | ($repos | map({key: (.nameWithOwner | lc), value: .}) | from_entries) as $info
+    | ($open | map({key: key(.headRepository.nameWithOwner // .repository.nameWithOwner; .headRefName), value: true}) | from_entries) as $heads
+    | [ $repos[] | .nameWithOwner as $repo | .defaultBranchRef.name as $def | .refs.nodes[]?
+        | select(. != null and .name != $def and ((.target.author.user.login // "") | lc) == ($me | lc))
+        | select([.associatedPullRequests.nodes[]? | select(.state == "OPEN")] | length == 0)
+        | {repo: $repo, name, date: (.target.committedDate // "" | .[0:10]),
+           ts: (.target.committedDate // "" | (fromdateiso8601? // 0)), subject: (.target.messageHeadline // ""),
+           sha: .target.oid, places: ["github"], unpushed: false,
+           pr: ([.associatedPullRequests.nodes[]?][0] | if . then {number, state: (.state | lc)} else null end)} ] as $remote
+    | [ $local[] | ($info[.repo | lc]) as $i | select($i != null)
+        | select($i.isPrivate or (["ADMIN", "MAINTAIN", "WRITE", "TRIAGE"] | index($i.viewerPermission)) != null or $mine[$i.nameWithOwner | lc])
+        | select(.name != $i.defaultBranchRef.name)
+        | .repo = $i.nameWithOwner | . + {places: [$machine], pr: null} ] as $here
+    | reduce ($remote + $here)[] as $b ({};
+        key($b.repo; $b.name) as $k
+        | .[$k] as $a
+        | .[$k] = if $a == null then $b else
+            (if $b.ts > $a.ts then $a + {date: $b.date, ts: $b.ts, subject: $b.subject} else $a end)
+            | .places = (.places + ($b.places - .places))
+            # the same commit as on GitHub is pushed, whatever the clone says about its upstream
+            | .unpushed = ($a.unpushed or ($b.unpushed and ($a.sha == null or $a.sha != $b.sha)))
+          end)
+    | [ to_entries[] | select($heads[.key] | not) | .value ] | group_by(.repo) | map(sort_by(-.ts) | .[0:100]) | add // [] | sort_by(-.ts, .repo, .name) | map(del(.ts))' > "$W/merged" || return 1
+
+  # A branch that is only in a clone may still have had a pull request (squash merge, branch deleted):
+  # ask by head name.
+  : > "$W/found"
+  local map="{}" i repo name owner
+  q=""; n=0
+  while IFS=$'\t' read -r i repo name; do
+    owner="${repo%/*}"
+    q="$q b$n: repository(owner: \"$owner\", name: \"${repo#*/}\") { pullRequests(headRefName: $name, first: 5, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number state headRefOid headRepositoryOwner { login } } } }"
+    map="$(printf '%s' "$map" | jq -c --arg k "b$n" --argjson i "$i" --arg o "$owner" '.[$k] = {i: $i, o: $o}')"
+    n=$((n + 1))
+    if [ "$n" -ge 20 ]; then head_batch "$q" "$map" || return 1; q=""; map="{}"; n=0; fi
+  done < <(jq -r 'to_entries | map(select(.value.places | index("github") | not)) | .[0:200][]
+    | "\(.key)\t\(.value.repo)\t\(.value.name | @json)"' "$W/merged")
+  [ "$n" = 0 ] || head_batch "$q" "$map" || return 1
+  jq -c --slurpfile f "$W/found" '
+    . as $all
+    | (reduce $f[] as $x ({}; . + {($x.i | tostring): $x})) as $m
+    | {branches: [ range(0; $all | length) as $i | $all[$i] | $m[$i | tostring] as $x
+        | if $x == null then . elif $x.open then empty
+          # merged with this very commit: nothing is left to push
+          else .pr = $x.pr | if $x.pr.state == "merged" and $x.sha != null and $x.sha == .sha then .unpushed = false else . end end
+        | del(.sha) ]}' "$W/merged"
+}
+head_batch() {
+  gql "$W/page" "" -f query="query { $1 }" || return 1
+  jq -c --argjson m "$2" '.data | to_entries[] | select(.value != null) | $m[.key] as $k
+    | [.value.pullRequests.nodes[]? | select((.headRepositoryOwner.login // "" | ascii_downcase) == ($k.o | ascii_downcase))] as $p
+    | select($p | length > 0)
+    | {i: $k.i, open: any($p[]; .state == "OPEN"), sha: $p[0].headRefOid, pr: ($p[0] | {number, state: (.state | ascii_downcase)})}' "$W/page" >> "$W/found"
+}
+
+collect() {
+  ACCOUNT=""; local branches=0
+  CLONES=(); REPOS=(); LINKS=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --account) ACCOUNT="$2"; shift ;;
+      --branches) branches=1 ;;
+      --clones) CLONES+=("$2"); shift ;;
+      --repo) REPOS+=("$2"); shift ;;
+      --link) LINKS+=("$2"); shift ;;
+    esac
+    shift
+  done
+  valid_name "$ACCOUNT" || { echo '{"error":"gh"}'; return 1; }
+  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; export PATH   # a macOS ssh session lacks them
+  export LC_ALL=C GIT_OPTIONAL_LOCKS=0 GH_PROMPT_DISABLED=1
+  unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+  command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1 || { echo '{"error":"gh"}'; return 1; }
+  TOKEN="$(token_of "$ACCOUNT")"
+  [ -n "$TOKEN" ] || { echo '{"error":"auth"}'; return 1; }
+  W="$(mktemp -d "${TMPDIR:-/tmp}/board-github.XXXXXX")" || { echo '{"error":"gh"}'; return 1; }
+  trap 'rm -rf "$W"' EXIT
+  trap 'exit 143' TERM INT HUP
+  MACHINE="$(hostname -s 2>/dev/null || uname -n)"; MACHINE="${MACHINE%%.*}"
+  GQL_ERR=gh
+  local fields='url number title createdAt isDraft reviewDecision headRefName repository { nameWithOwner } headRepository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } }'
+  search "is:pr is:open author:$ACCOUNT archived:false" "$fields" "$W/open" && links_scan || { printf '{"error":"%s"}\n' "$GQL_ERR"; return 1; }
+  jq -c -n --slurpfile prs "$W/open" --slurpfile links "$W/links" '
+    {prs: ([ $prs[] | (.commits.nodes[0].commit.statusCheckRollup // null) as $r
+        | ({SUCCESS: "ok", FAILURE: "fail", ERROR: "fail", PENDING: "pending", EXPECTED: "pending"}[$r.state // ""] // "none") as $c
+        | {url, repo: .repository.nameWithOwner, number, title, date: (.createdAt // "" | .[0:10]), draft: (.isDraft == true),
+           review: ({APPROVED: "approved", CHANGES_REQUESTED: "changes", REVIEW_REQUIRED: "required"}[.reviewDecision // ""] // "none"),
+           checks: $c,
+           failing: (if $c != "fail" then [] else
+             [ $r.contexts.nodes[]? | select(. != null)
+               | if .__typename == "CheckRun"
+                 then select(.conclusion as $x | ["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED"] | index($x)) | .name
+                 else select(.state == "FAILURE" or .state == "ERROR") | .context end ]
+             | reduce .[] as $n ([]; if index($n) then . else . + [$n] end) | .[0:3] end),
+           head: .headRefName} ] | unique_by(.url) | sort_by(.date, .number) | reverse),
+     links: ($links | add // {})}' || { echo '{"error":"gh"}'; return 1; }
+  # a failed branch scan keeps the pull requests: the old branches stay and the scan is tried again
+  [ "$branches" = 0 ] || branch_scan || return 0
+  return 0
+}
+
+# ------------------------------------------------------------------------------------------------
+# Parent: the sources, the ssh fallback, the time limit and the cache.
+
+# comma list of a key of <repo>/.harness.conf, one item per line (a path may hold spaces)
+conf_list() {
+  [ -f "$1/.harness.conf" ] || return 0
+  sed -n -E "s/^[[:space:]]*$2[[:space:]]*=([^#]*).*\$/\\1/p" "$1/.harness.conf" | tail -1 |
+    tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -v '^$' || true
+}
+
+# pull request URLs of the current ROADMAP of every work, at most 200
+roadmap_links() {
+  local d f latest files=()
+  for d in "$1"/work/*/*/; do
+    latest=""
+    for f in "${d}ROADMAP"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do [ -f "$f" ] && latest="$f"; done
+    [ -n "$latest" ] && files+=("$latest")
+  done
+  [ "${#files[@]}" -gt 0 ] || return 0
+  grep -ohE 'https://github\.com/[A-Za-z0-9_][A-Za-z0-9._-]*/[A-Za-z0-9._-]+/pull/[0-9]{1,9}' "${files[@]}" 2>/dev/null |
+    awk '!seen[$0]++' | head -n 200
+}
+
+# org/name items of the "repos:" line of the work READMEs
+readme_repos() {
+  local f
+  for f in "$1"/work/*/*/README.md; do
+    [ -f "$f" ] && sed -n -E '/^repos:/{s/^repos:[[:space:]]*\[?([^]#]*).*$/\1/p;q;}' "$f"
+  done | tr ',' '\n' | tr -d " \"'" | grep -E '^[A-Za-z0-9_][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$' | awk '!seen[$0]++' | head -n 200
+}
+
+kill_tree() {
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done
+  kill "$1" 2>/dev/null
+}
+
+# run_limited <seconds> <command...>: exit 124 when the time is over
+run_limited() {
+  local s="$1" t; shift
+  for t in ${IAH_BOARD_TIMEOUT_CMD:-timeout gtimeout}; do
+    command -v "$t" >/dev/null 2>&1 && { "$t" -k 5 "$s" "$@"; return; }
+  done
+  "$@" <&0 &
+  local pid=$! end=$((SECONDS + s))
+  while kill -0 "$pid" 2>/dev/null; do
+    [ "$SECONDS" -ge "$end" ] && { kill_tree "$pid"; wait "$pid" 2>/dev/null; return 124; }
+    sleep 0.2
+  done
+  wait "$pid"
+}
+
+shq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+# read_source <host or ""> <account> <personal true|false>
+read_source() {
+  local host="$1" account="$2" personal="$3" file="$CACHE/$2.json" branches="$FORCE" args=() x rc=0 err="" via=local
+  if [ "$branches" = 0 ]; then
+    jq -e '(.branches_at | fromdateiso8601) > now - 3600' "$file" >/dev/null 2>&1 || branches=1
+  fi
+  args=(--collect --account "$account")
+  [ "$branches" = 1 ] && args+=(--branches)
+  for x in ${CONF_CLONES[@]+"${CONF_CLONES[@]}"}; do args+=(--clones "$x"); done
+  for x in ${CONF_REPOS[@]+"${CONF_REPOS[@]}"}; do args+=(--repo "$x"); done
+  for x in ${CONF_LINKS[@]+"${CONF_LINKS[@]}"}; do args+=(--link "$x"); done
+
+  local out="$RUN/$account.out"
+  : > "$out"
+  if command -v gh >/dev/null 2>&1 && [ -n "$(token_of "$account")" ]; then
+    run_limited "$LIMIT" bash "$SELF" "${args[@]}" </dev/null >"$out" 2>/dev/null || rc=$?
+  elif [ -n "$host" ]; then
+    via=ssh
+    local remote="bash -s --"
+    for x in "${args[@]}"; do remote="$remote $(shq "$x")"; done
+    run_limited "$LIMIT" ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+      "$host" "$remote" < "$SELF" >"$out" 2>/dev/null || rc=$?
+  elif command -v gh >/dev/null 2>&1; then err=auth
+  else err=gh
+  fi
+
+  jq -R -c 'fromjson? | select(type == "object")' "$out" > "$out.json" 2>/dev/null
+  if [ -z "$err" ] && ! jq -s -e 'any(.[]; (.prs | type) == "array" and (.links | type) == "object")' "$out.json" >/dev/null 2>&1; then
+    err="$(jq -r 'select(.error != null) | .error' "$out.json" 2>/dev/null | head -n1)"
+    case "$err" in auth|gh) ;; *) err=gh ;; esac
+    case "$rc" in 124|137) err=timeout ;; 255) [ "$via" = ssh ] && err=unreachable ;; esac
+  fi
+
+  local old="$RUN/$account.old"
+  jq -c 'select(type == "object" and .schema == 1)' "$file" > "$old" 2>/dev/null || : > "$old"
+  local tmp="$CACHE/.$account.$$.tmp"
+  if jq -n --arg account "$account" --arg host "$host" --argjson personal "$personal" --arg err "$err" \
+       --slurpfile old "$old" --slurpfile new "$out.json" '
+       (now | strftime("%Y-%m-%dT%H:%M:%SZ")) as $now
+       | ($old[0] // {at: null, branches_at: null, prs: [], branches: [], links: {}}) as $o
+       | {schema: 1, account: $account, host: (if $host == "" then null else $host end), personal: $personal} as $id
+       | if $err != "" then $o + $id + {schema: 1, ok: false, tried_at: $now, error: $err}
+         else ([$new[] | select(.prs)][0]) as $m | ([$new[] | select(.branches)][0]) as $b
+           | $id + {at: $now, ok: true, tried_at: $now, error: "",
+               branches_at: (if $b then $now else $o.branches_at end), prs: $m.prs,
+               branches: (if $b then $b.branches
+                          else [$o.branches[]? | . as $x | select(any($m.prs[]; .repo == $x.repo and .head == $x.name) | not)] end),
+               links: $m.links}
+         end' > "$tmp" 2>/dev/null && chmod 600 "$tmp" && mv -f "$tmp" "$file"; then
+    if [ -n "$err" ]; then say "$account: not read ($err), the last data is kept"
+    else say "$account: $(jq -r '"\(.prs | length) open pull requests, \(.branches | length) branches without one"' "$file")"; fi
+  else
+    rm -f "$tmp"; say "$account: the cache could not be written"
+  fi
+}
+
+main() {
+  if [ "${1:-}" = --collect ]; then shift; collect "$@"; return; fi
+  FORCE=0; QUIET=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --branches) FORCE=1 ;;
+      --quiet) QUIET=1 ;;
+      -h|--help) usage; return 0 ;;
+      *) usage >&2; return 2 ;;
+    esac
+    shift
+  done
+  local root="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null)}"
+  [ -n "$root" ] && [ -d "$root" ] || { say "no works repository"; return 0; }
+  local sources=() line
+  while IFS= read -r line; do sources+=("$line"); done < <(conf_list "$root" board_github)
+  [ "${#sources[@]}" -gt 0 ] || return 0
+  command -v jq >/dev/null 2>&1 || { say "jq is not installed"; return 0; }
+
+  SELF="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
+  LIMIT="${IAH_BOARD_GITHUB_TIMEOUT:-45}"
+  case "$LIMIT" in ''|*[!0-9]*) LIMIT=45 ;; esac
+  local base="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board"
+  CACHE="$base/github"
+  umask 077
+  mkdir -p "$CACHE" 2>/dev/null && chmod 700 "$base" "$CACHE" 2>/dev/null || { say "cannot write $CACHE"; return 0; }
+  RUN="$(mktemp -d "${TMPDIR:-/tmp}/board-github.XXXXXX")" || return 0
+  trap 'rm -rf "$RUN"' EXIT
+
+  CONF_CLONES=(); CONF_REPOS=(); CONF_LINKS=()
+  while IFS= read -r line; do CONF_CLONES+=("$line"); done < <(conf_list "$root" board_clones)
+  while IFS= read -r line; do CONF_REPOS+=("$line"); done < <(readme_repos "$root")
+  while IFS= read -r line; do CONF_LINKS+=("$line"); done < <(roadmap_links "$root")
+
+  local s host account personal seen=" "
+  for s in "${sources[@]}"; do
+    personal=false
+    case "$s" in *!) personal=true; s="${s%!}" ;; esac
+    host=""; account="$s"
+    case "$s" in *:*) host="${s%%:*}"; account="${s#*:}"; valid_name "$host" || { say "invalid source ignored: $s"; continue; } ;; esac
+    valid_name "$account" || { say "invalid source ignored: $s"; continue; }
+    case "$seen" in *" $account "*) continue ;; esac
+    seen="$seen$account "
+    read_source "$host" "$account" "$personal" &
+  done
+  wait
+  return 0
+}
+
+# one line: as `bash -s` over ssh, the whole file is parsed before anything can read stdin
+main "$@" </dev/null; exit $?

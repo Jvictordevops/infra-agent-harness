@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Remind that the plan of a work was not touched by the commit just made.
+# Called by the post-commit git hook (bin/hooks/post-commit). It prints one line on stderr for each work whose files
+# the commit touched without touching its README.md or its current ROADMAP revision, and never fails the commit.
+# Silent for closed or dropped works, for merge commits, during a rebase or a cherry-pick, and when only evidence/ or
+# .tmp/ changed. Active when the repository's .harness.conf has "board=auto" or "plan_notice=on"; "plan_notice=off"
+# disables it. The text follows the repository language (VOC_PLAN_NOTICE, locale/*.sh).
+# Usage: plan-notice           (from the hook, or by hand inside the works repository)
+set -u
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
+# shellcheck source-path=SCRIPTDIR source=lib/vocab.sh
+. "$HERE/lib/vocab.sh"   # also loads lib/conf.sh
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -n "$ROOT" ] || exit 0
+case "$(conf_get "$ROOT" plan_notice)" in
+  off) exit 0 ;;
+  on) ;;
+  *) [ "$(conf_get "$ROOT" board)" = auto ] || exit 0 ;;
+esac
+# a merge commit, or a commit replayed by rebase or cherry-pick, is not a moment to update a plan
+git -C "$ROOT" rev-parse -q --verify HEAD^2 >/dev/null 2>&1 && exit 0
+GITDIR="$(cd "$ROOT" && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd)" || exit 0
+for f in rebase-merge rebase-apply CHERRY_PICK_HEAD; do [ -e "$GITDIR/$f" ] && exit 0; done
+# a clean cherry-pick leaves no state file: the reflog says what made the commit
+case "$(git -C "$ROOT" reflog -1 --format=%gs HEAD 2>/dev/null)" in cherry-pick*|rebase*|pull\ --rebase*) exit 0 ;; esac
+
+works="$(git -C "$ROOT" -c core.quotepath=off diff-tree --no-commit-id --name-only -r --root HEAD -- work 2>/dev/null \
+  | awk -F/ 'NF >= 4 && $1 == "work" && $4 != "evidence" && $4 != ".tmp" { print $1 "/" $2 "/" $3 }' | sort -u)"
+[ -n "$works" ] || exit 0
+changed="$(git -C "$ROOT" -c core.quotepath=off diff-tree --no-commit-id --name-only -r --root HEAD -- work 2>/dev/null)"
+vocab_load "$ROOT" 2>/dev/null
+
+while IFS= read -r w; do
+  [ -f "$ROOT/$w/README.md" ] || continue
+  status="$(awk 'NR == 1 && $0 !~ /^---\r?$/ { exit } NR > 1 && /^---\r?$/ { exit }
+    /^status:/ { sub(/^status:[ \t]*/, ""); sub(/[ \t\r].*$/, ""); print; exit }' "$ROOT/$w/README.md")"
+  case "$status" in closed|dropped) continue ;; esac
+  latest=""
+  for f in "$ROOT/$w"/ROADMAP/*.md; do
+    b="${f##*/}"
+    case "$b" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md) latest="$b" ;; esac   # glob is sorted: the last wins
+  done
+  grep -qxF -e "$w/README.md" -e "$w/ROADMAP/${latest:-none}" <<<"$changed" && continue
+  msg="${VOC_PLAN_NOTICE:-}"
+  printf '%s\n' "${msg//\{work\}/$w}" >&2
+done <<<"$works"
+exit 0

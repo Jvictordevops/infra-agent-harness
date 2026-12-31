@@ -46,6 +46,17 @@ rm -f "$ST/auto.log"; EVIDENCE_CLIENT_CONF="$TMP/no-client" auto
 check "posture: evidence module without a client: logged as pending, page still built (exit 0)" 'wait_log && grep -q "posture pending" "$ST/auto.log" && grep -q "exit 0$" "$ST/auto.log"'
 printf 'owner=alice\nboard=auto\n' > "$R/.harness.conf"
 
+# --light (the timer): the page again with the stored review; no check-work, no posture
+had="$(cat "$ST/check.json")"; rm -f "$ST/auto.log" "$ST/index.html" "$XDG_STATE_HOME/infra-agent-harness/posture/$PM.json"
+auto --light
+check "light: page built" 'wait_log && grep -q "exit 0$" "$ST/auto.log" && grep -q " light$" "$ST/auto.log" && [ -s "$ST/index.html" ]'
+check "light: the review is kept as it was, no posture" '[ "$(cat "$ST/check.json")" = "$had" ] && [ ! -e "$XDG_STATE_HOME/infra-agent-harness/posture/$PM.json" ]'
+rm -f "$ST/auto.log" "$ST/check.json"; auto --light
+check "light: without a review yet, a full run" 'wait_log && ! grep -q " light$" "$ST/auto.log" && [ -s "$ST/check.json" ]'
+# a commit that finds a light run going gets its full run
+rm -f "$ST/auto.log"; printf 'light\nfull\nlight\n' > "$ST/auto.again"; auto --light
+check "light: a full run asked meanwhile wins" 'wait_log && ! grep -q " light$" "$ST/auto.log" && [ ! -e "$ST/auto.again" ]'
+
 # git's per-hook environment does not leak into the run
 rm -f "$ST/auto.log" "$ST/check.json"
 (cd "$R" && GIT_DIR=/nonexistent GIT_INDEX_FILE=/nonexistent/index "$ROOT/bin/board-auto")
@@ -54,7 +65,8 @@ check "git env: run still finishes with exit 0" 'wait_log && grep -q "exit 0$" "
 # busy: a live runner holds the lock -> no second run, one more run asked
 rm -f "$ST/auto.log"; mkdir "$ST/auto.lock"; printf '%s\n' "$$" > "$ST/auto.lock/pid"
 auto
-check "busy: asks for one more run" '[ -e "$ST/auto.again" ]'
+check "busy: asks for one more run, a full one" '[ "$(cat "$ST/auto.again")" = full ]'
+auto --light; check "busy: a light one is added to it, never in its place" '[ "$(tr "\n" " " < "$ST/auto.again")" = "full light " ]'
 sleep 1
 check "busy: starts no second run" '[ ! -e "$ST/auto.log" ]'
 rm -rf "$ST/auto.lock" "$ST/auto.again"

@@ -23,7 +23,7 @@ export IAH_TODAY=2030-02-01 XDG_STATE_HOME="$DIR/state"
 
 git init -q "$R"
 mkdir -p "$R/contexts/acme"
-printf 'owner=alice\nmethod=full\nmodules=architect-executor\n' > "$R/.harness.conf"
+printf 'owner=alice\nmethod=full\nmodules=architect-executor\nboard_github=alice\n' > "$R/.harness.conf"
 export IAH_REPO="$R"
 nw() { (cd "$R" && "$HARNESS/bin/new-work" acme "$@" >/dev/null); }
 # commit <date> <message>: everything pending, on a fixed date
@@ -90,13 +90,21 @@ roadmap1() {   # roadmap1 <marker of 1.2> <marker of 1.3>
   cat > "$W1/ROADMAP/2030-01-06.md" <<EOF
 # Roadmap — revision 2030-01-06
 
+## Stages
+
+1. **Review** — the two changes that are open: 1.2, 1.3
+2. **Sign-off** — the pages in three browsers: 1.4
+3. **Launch** — the new site, live: 2.1, 2.2, 2.3
+
 ## New
 
 ### 1 · Header and footer
 
 - ~~**1.1** Pick the colours~~ → [record](../RECORD/2030-01-08.colours.done.md)
 - **1.2** [~] Fix the header. Colours and spacing → https://github.com/acme/web/pull/12$1 · needs: review and merge (minutes)
+  - Short: Get the header merged
 - **1.3** Review the footer change. Links and spacing → https://github.com/acme/web/pull/14$2 · needs: read the diff (minutes)
+  - Short: Read the footer change
 - **1.4** Sign-off. The new pages, in the browsers we support · needs: check them on three browsers (one session)
 
 ### 2 · Launch
@@ -275,6 +283,19 @@ commit 2030-01-15 "docs-cleanup: paused"
 # ---- one leftover folder, for the alerts ---------------------------------------------------------------------------
 mkdir -p "$W1/prompts"; printf 'old prompt\n' > "$W1/prompts/old.md"
 commit 2030-01-31 "web-refresh: a leftover folder"
+
+# ---- what GitHub says (the file bin/board-github would write; nothing is read from the network) ----------------------
+mkdir -p "$DIR/state/infra-agent-harness/board/github"
+cat > "$DIR/state/infra-agent-harness/board/github/alice.json" <<'EOF'
+{"schema": 1, "account": "alice", "host": null, "personal": false, "at": "2030-02-01T08:00:00Z", "ok": true,
+ "tried_at": "2030-02-01T08:00:00Z", "error": "", "branches_at": "2030-02-01T08:00:00Z",
+ "prs": [
+  {"url": "https://github.com/acme/web/pull/12", "repo": "acme/web", "number": 12, "title": "New header", "date": "2030-01-20", "draft": false, "review": "required", "checks": "ok", "failing": [], "head": "feat/header"},
+  {"url": "https://github.com/acme/web/pull/14", "repo": "acme/web", "number": 14, "title": "New footer", "date": "2030-01-31", "draft": false, "review": "required", "checks": "fail", "failing": ["links"], "head": "feat/footer"}],
+ "branches": [
+  {"repo": "acme/api", "name": "feat/quota-alerts", "date": "2030-01-18", "subject": "first try at the quota alerts", "places": ["github"], "unpushed": false, "pr": null}],
+ "links": {"https://github.com/acme/web/pull/12": "open", "https://github.com/acme/web/pull/14": "open"}}
+EOF
 
 # ---- the page, with a fresh check-work review ----------------------------------------------------------------------
 "$HARNESS/bin/board" --check --out "$DIR/board.html" >/dev/null

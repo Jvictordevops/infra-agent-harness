@@ -61,12 +61,15 @@ In `bin/`. The options are in the header of each file.
 | [`aws-scoped`](../bin/aws-scoped) | credential_process helper: a read-only AWS session for the agent, cut from your own session. |
 | [`board`](../bin/board) | Read-only dashboard of the works repository: one static HTML page (default) or its JSON data (--json). |
 | [`board-auto`](../bin/board-auto) | Rebuild the dashboard in the background after the works repo changes. |
+| [`board-github`](../bin/board-github) | Read from GitHub the owner's open pull requests and the branches without one, for the board. |
+| [`board-timer`](../bin/board-timer) | Refresh the dashboard every few minutes, also when nobody commits. |
 | [`check-work`](../bin/check-work) | Validate work folders (work/&lt;context>/&lt;YYYY-MM-DD.slug>/) against the standard. |
 | [`claude-fenced`](../bin/claude-fenced) | Open Claude Code inside a fence (Anthropic's Sandbox Runtime, 'srt'), for a session that nobody watches: it writes only in the project, your home is hidden and only the listed domains answer. |
 | [`denylist-scan`](../bin/denylist-scan) | Fail if tracked files contain anything that identifies a real company or person. |
 | [`doctor`](../bin/doctor) | Check the setup of this machine for the harness. |
 | [`link-harness`](../bin/link-harness) | Install the harness for the agent tools of this machine. |
 | [`new-work`](../bin/new-work) | Create a new work folder: work/&lt;context>/&lt;YYYY-MM-DD.slug>/ with README, ROADMAP, RECORD/, evidence/. |
+| [`plan-notice`](../bin/plan-notice) | Remind that the plan of a work was not touched by the commit just made. |
 | [`posture`](../bin/posture) | The security summary of this machine, one small JSON file the board shows next to the other machines'. |
 | [`render-template`](../bin/render-template) | Print a template from templates/ in the record language of a repository. |
 | [`ro`](../bin/ro) | Read-only executor (docs/tools.md): runs ONE allow-listed read-only command, here or on another machine over SSH, for executors and their sub-agents. |

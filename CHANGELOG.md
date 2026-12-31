@@ -6,6 +6,26 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ## [Unreleased]
 
+### Added
+
+- Board: a project opens by **stages**, in the order they are done. Write a `## Stages` section in its ROADMAP (`1. **Name** — goal: 2.1, 2.3`) and, if the name of a task is technical, a line `  - Short: <name in plain words>` under it. Without stages, the objectives make the path. `check-work` warns when a stage names an unknown task or leaves an open one out.
+- Board: **open pull requests and branches without one, as GitHub has them**. `board-github` reads them (read-only, with the `gh` session you already have, here or on another machine by ssh) for the accounts in `board_github=` of `.harness.conf`, and stores them for the page, which still uses no network. Each one is tied to the task whose plan or record names it; the rest are shown apart, so that nothing is forgotten. If GitHub does not answer, the board keeps the last answer and says from when it is.
+- `board-timer on|off|status`: refreshes the board and what GitHub says every few minutes (systemd on Linux, launchd on macOS). Off until you turn it on. It does not run `check-work` nor share the posture: the commits do that.
+- Board: **Work and Personal** apart, with a switch. `board_personal=` lists the works or contexts that are personal.
+- `plan-notice`: after a commit that touches a work and not its README or ROADMAP, one line says so. It never blocks. On with `board=auto`; `plan_notice=off` turns it off. The board also says when a plan is three days behind its project.
+
+### Changed
+
+- Board, Today: the column of a project comes from its state (paused, waiting, moving, closed) instead of only from where you left it. You can still drag it between Sprint and Development; the move is marked and is forgotten when the state changes. Dragging into or out of Backlog and Done gives the phrase to ask for it, because the board writes nothing.
+- Board, Today: each card says whose turn it is. The counters and "What takes minutes" open their list instead of hiding cards.
+- Board: a past date on a task that waits for others is a reminder to ask again, not a delay.
+- Board: each column says why a project is there. The portfolio shows the same tasks in progress and next step as the window of the project.
+- `(merged)` after a pull request link still counts, but the board no longer needs it for the accounts it reads.
+
+### Fixed
+
+- Board, Week: a task named by a commit counted as done even if it was still open. Now it is done only when the plan strikes it; the others are under "Moved, not finished".
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# board-timer: refresh the dashboard every few minutes, also when nobody commits.
+# Each run is `board-github --quiet` and then `board-auto --light` (which builds the page when the works repository
+# has board=auto; no check-work and no posture: the commits do that). Linux with a systemd user session: two units in ~/.config/systemd/user (XDG_CONFIG_HOME).
+# macOS: a LaunchAgent. It writes and removes only its own files.
+# Usage: board-timer on [minutes]   (1-60, default 5; works repository: $IAH_REPO or the current git repository)
+#        board-timer off | status | -h
+# Exit 0 ok, 1 not possible on this system, 2 bad usage.
+# "a && b || c" is used as a guard here: c is wanted when either fails.
+# shellcheck disable=SC2015
+set -u
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
+# shellcheck source-path=SCRIPTDIR source=lib/conf.sh
+. "$HERE/lib/conf.sh"
+
+NAME=infra-agent-harness-board
+LABEL=dev.infra-agent-harness.board
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/infra-agent-harness/board"
+
+usage() { printf 'Usage: board-timer on [minutes] | off | status\n'; }
+die() { printf 'board-timer: %s\n' "$*" >&2; exit 1; }
+
+system() {
+  case "$(uname -s)" in
+    Darwin) command -v launchctl >/dev/null 2>&1 && { echo mac; return; } ;;
+    Linux) command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 && { echo systemd; return; } ;;
+  esac
+  echo none
+}
+
+# bin/ of the harness: through the stable link when it has these commands, so an update keeps the timer alive
+bin_dir() {
+  local l; l="$(stable_link)"
+  if [ -x "$l/bin/board-github" ] && [ -x "$l/bin/board-auto" ]; then printf '%s' "$l/bin"; else printf '%s' "$HERE"; fi
+}
+
+# PATH of the job: services start with a short one, and gh or jq may live elsewhere
+job_path() {
+  local out="" d IFS=:
+  set -f
+  for d in $PATH "$HOME/.local/share/mise/shims" /opt/homebrew/bin /usr/local/bin /usr/bin /bin; do
+    case "$d" in /mnt/*) continue ;; /*) ;; *) continue ;; esac
+    case ":$out:" in *":$d:"*) continue ;; esac
+    out="${out:+$out:}$d"
+  done
+  set +f
+  printf '%s' "$out"
+}
+
+# VAR=value lines of the job
+job_env() {
+  printf 'IAH_REPO=%s\n' "$ROOT"
+  printf 'PATH=%s\n' "$(job_path)"
+  [ -z "${XDG_STATE_HOME:-}" ] || printf 'XDG_STATE_HOME=%s\n' "$XDG_STATE_HOME"
+  [ -z "${GH_CONFIG_DIR:-}" ] || printf 'GH_CONFIG_DIR=%s\n' "$GH_CONFIG_DIR"
+  # the agent of ssh, for the accounts read on another machine; one under a temporary folder changes with each session
+  case "${SSH_AUTH_SOCK:-}" in ''|/tmp/*|/private/*|/var/folders/*) ;; *) [ ! -S "$SSH_AUTH_SOCK" ] || printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK" ;; esac
+}
+
+# a quoted word of a unit file: \ and " escaped, % doubled (and $ in a command line)
+unit_quote() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/%/%%/g')"; }
+exec_quote() { unit_quote "$(printf '%s' "$1" | sed 's/\$/$$/g')"; }
+xml() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+
+on_systemd() {
+  local bin line
+  bin="$(bin_dir)"
+  mkdir -p "$UNITS" || die "cannot write $UNITS"
+  {
+    printf '# Written by board-timer. "board-timer off" removes it.\n'
+    printf '[Unit]\nDescription=Refresh the infra-agent-harness dashboard\n\n[Service]\nType=oneshot\nNice=10\n'
+    # board-auto goes on in the background: do not kill it when the service ends
+    printf 'KillMode=process\n'
+    while IFS= read -r line; do printf 'Environment=%s\n' "$(unit_quote "$line")"; done < <(job_env)
+    printf 'ExecStart=-%s --quiet\n' "$(exec_quote "$bin/board-github")"
+    printf 'ExecStart=%s --light\n' "$(exec_quote "$bin/board-auto")"
+  } > "$UNITS/$NAME.service" || die "cannot write $UNITS/$NAME.service"
+  {
+    printf '# Written by board-timer. "board-timer off" removes it.\n'
+    printf '[Unit]\nDescription=Refresh the infra-agent-harness dashboard every %s min\n\n' "$MIN"
+    printf '[Timer]\nOnActiveSec=10s\nOnUnitActiveSec=%smin\nAccuracySec=15s\n\n[Install]\nWantedBy=timers.target\n' "$MIN"
+  } > "$UNITS/$NAME.timer" || die "cannot write $UNITS/$NAME.timer"
+  systemctl --user daemon-reload && systemctl --user enable "$NAME.timer" >/dev/null 2>&1 &&
+    systemctl --user restart "$NAME.timer" || die "systemctl could not enable $NAME.timer"
+}
+
+on_mac() {
+  local bin line domain
+  bin="$(bin_dir)"; domain="gui/$(id -u)"
+  mkdir -p "${PLIST%/*}" || die "cannot write ${PLIST%/*}"
+  {
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+    printf '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    printf '<plist version="1.0">\n<dict>\n'
+    printf '  <key>Label</key><string>%s</string>\n' "$LABEL"
+    printf '  <key>ProgramArguments</key>\n  <array>\n'
+    # the two paths are arguments of the shell, never part of its script
+    # shellcheck disable=SC2016
+    for line in /bin/bash -c '"$1" --quiet; exec "$2" --light' board-timer "$bin/board-github" "$bin/board-auto"; do
+      printf '    <string>%s</string>\n' "$(xml "$line")"
+    done
+    printf '  </array>\n  <key>EnvironmentVariables</key>\n  <dict>\n'
+    while IFS= read -r line; do
+      printf '    <key>%s</key><string>%s</string>\n' "${line%%=*}" "$(xml "${line#*=}")"
+    done < <(job_env)
+    printf '  </dict>\n  <key>StartInterval</key><integer>%s</integer>\n' "$((MIN * 60))"
+    printf '  <key>RunAtLoad</key><true/>\n  <key>Nice</key><integer>10</integer>\n'
+    printf '  <key>AbandonProcessGroup</key><true/>\n</dict>\n</plist>\n'
+  } > "$PLIST" || die "cannot write $PLIST"
+  launchctl bootout "$domain/$LABEL" >/dev/null 2>&1
+  launchctl bootstrap "$domain" "$PLIST" || die "launchctl could not load $PLIST"
+}
+
+# date of the newest good read of GitHub, from the cache
+last_read() {
+  local f at last=""
+  command -v jq >/dev/null 2>&1 || { echo unknown; return; }
+  for f in "$STATE"/github/*.json; do
+    [ -f "$f" ] || continue
+    at="$(jq -r '.at // empty' "$f" 2>/dev/null)"
+    [[ "$at" > "$last" ]] && last="$at"
+  done
+  echo "${last:-never}"
+}
+
+status() {
+  local on=off every=""
+  case "$SYS" in
+    systemd)
+      if [ -f "$UNITS/$NAME.timer" ]; then
+        every="$(sed -n 's/^OnUnitActiveSec=\([0-9]*\)min$/\1/p' "$UNITS/$NAME.timer")"
+        systemctl --user is-active "$NAME.timer" >/dev/null 2>&1 && on=on
+      fi ;;
+    mac)
+      if [ -f "$PLIST" ]; then
+        every="$(sed -n 's/.*<key>StartInterval<\/key><integer>\([0-9]*\)<\/integer>.*/\1/p' "$PLIST")"
+        [ -z "$every" ] || every=$((every / 60))
+        launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && on=on
+      fi ;;
+  esac
+  if [ "$on" = on ]; then printf 'board-timer: on, every %s min\n' "$every"; else printf 'board-timer: off\n'; fi
+  printf 'last GitHub read: %s\n' "$(last_read)"
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  -h|--help) usage; exit 0 ;;
+  on) [ $# -le 2 ] || { usage >&2; exit 2; } ;;
+  off|status) [ $# = 1 ] || { usage >&2; exit 2; } ;;
+  *) usage >&2; exit 2 ;;
+esac
+MIN="${2:-5}"
+case "$MIN" in ''|*[!0-9]*|???*) usage >&2; exit 2 ;; esac
+MIN=$((10#$MIN))
+[ "$MIN" -ge 1 ] && [ "$MIN" -le 60 ] || { usage >&2; exit 2; }
+
+SYS="$(system)"
+[ "$SYS" != none ] || die "not supported here (needs a systemd user session on Linux, or launchd on macOS)"
+
+case "$cmd" in
+  on)
+    ROOT="${IAH_REPO:-$(git rev-parse --show-toplevel 2>/dev/null)}"
+    [ -n "$ROOT" ] && [ -d "$ROOT" ] || die "no works repository: run it there or set IAH_REPO"
+    ROOT="$(cd "$ROOT" && pwd)"
+    case "$ROOT$HOME$(bin_dir)" in *$'\n'*) die "a path holds a line break" ;; esac
+    umask 077
+    if [ "$SYS" = mac ]; then on_mac; else on_systemd; fi
+    printf 'board-timer: on, every %s min (%s)\n' "$MIN" "$ROOT"
+    [ "$(conf_get "$ROOT" board)" = auto ] || printf 'board-timer: note: the page is only rebuilt with "board=auto" in .harness.conf\n' ;;
+  off)
+    if [ "$SYS" = mac ]; then
+      launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1
+      rm -f "$PLIST"
+    else
+      systemctl --user disable --now "$NAME.timer" >/dev/null 2>&1
+      rm -f "$UNITS/$NAME.timer" "$UNITS/$NAME.service"
+      systemctl --user daemon-reload >/dev/null 2>&1
+    fi
+    printf 'board-timer: off\n' ;;
+  status) status ;;
+esac
+exit 0
