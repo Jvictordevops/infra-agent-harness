@@ -744,12 +744,13 @@ if (all4) all4.onclick();
 check('window: a search narrows it to the matching tasks, with a button for all of them', before === 1 && cls(narrow.win, 'prow').length === 4 && narrow.dlg.open === true, [before, cls(narrow.win, 'prow').length]);
 const two = mkw('two', [t1('1.1', null, { prs: [prl('acme/web', 5)] }), t1('1.2', null, { prs: [prl('acme/web', 5), prl('acme/api', 6)] })]);
 const wpr = openCard(page(Object.assign({}, nd, { works: [two] }), '#hoy', {}, {}), 'two');
-const side2 = cls(wpr, 'pprs')[0] || new Node('none');
+const gfold = (n, k) => cls(n, 'gfold').find(x => x.getAttribute('data-fold') === k) || new Node('none');
+const side2 = gfold(wpr, 'prs') || new Node('none');
 check('window: each pull request once, with the tasks that name it, linked', tag(side2, 'a').map(a => a.textContent).join() === 'web #5,api #6' && cls(side2, 'pl')[0].textContent.includes('Task 1.1 · 1.1, Task 1.2 · 1.2') && tag(side2, 'a').every(a => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank'), side2.textContent);
 check('window: and under each task', cls(wpr, 'prow').map(r => tag(r, 'a').map(a => a.textContent).join('+')).join() === 'web #5,web #5+api #6' && cls(wpr, 'npr').map(n => n.textContent).join() === 'PR 1,PR 2');
 const done5 = Object.assign(prl('acme/web', 5), { merged: true });
 const wmg = openCard(page(Object.assign({}, nd, { works: [mkw('two', [t1('1.1', null, { prs: [done5, prl('acme/api', 6)] })])] }), '#hoy', {}, {}), 'two');
-check('window: a merged pull request stays, folded and marked, out of the count', cls(wmg, 'pprs')[0].children.length === 2 && tag(cls(wmg, 'pprs')[0].children[1], 'summary')[0].textContent === 'Already merged: 1' && cls(cls(wmg, 'pprs')[0], 'pl').map(x => tag(x, 'a')[0].textContent + ':' + x.textContent.includes('merged')).join() === 'api #6:false,web #5:true', cls(wmg, 'pprs').map(x => x.textContent));
+check('window: a merged pull request stays, folded and marked, out of the count', gfold(wmg, 'prs').children.length === 3 && tag(gfold(wmg, 'prs').children[2], 'summary')[0].textContent === 'Already merged: 1' && cls(gfold(wmg, 'prs'), 'pl').map(x => tag(x, 'a')[0].textContent + ':' + x.textContent.includes('merged')).join() === 'api #6:false,web #5:true', gfold(wmg, 'prs').textContent);
 // ---- the path, areas and GitHub on the page
 const pr9 = Object.assign(prl('acme/web', 9), { title: 'Add the thing', date: '2030-01-25', draft: false, review: 'approved', checks: 'fail', failing: ['lint'], head: 'b', account: 'alice', personal: false });
 const plan = mkw('plan', [t1('1.1', 'alice', { short: 'Say yes' }), t1('1.2', 'bob', { prs: [prl('acme/web', 9)] }), t1('1.3', null), t1('1.4', null, { state: 'doing' })], { unsaved: 2, plan_behind: { days: 4, commits: 3 }, last_change: '2030-01-31',
@@ -760,7 +761,7 @@ const gd = Object.assign({}, nd, { areas: true, works: [plan, home], github: { s
   branches: [{ repo: 'acme/web', name: 'feat/left behind', date: '2030-01-10', subject: 'wip', account: 'alice', personal: false, places: ['laptop'], unpushed: true, pr: null, link: null }, { repo: 'acme/web', name: 'feat/third', date: '2030-01-12', subject: 'x', account: 'alice', personal: false, places: ['github'], unpushed: false, pr: null, link: { path: plan.path, task: '1.3', open: true } }, { repo: 'acme/web', name: 'done-one', date: '2030-01-10', subject: 'x', account: 'alice', personal: false, places: ['github'], unpushed: false, pr: { number: 1, state: 'merged' }, link: { path: plan.path, task: null, open: false } }], links: {} } });
 gd.github.branches.forEach(b => { b.url = b.places.includes('github') ? 'https://github.com/' + b.repo + '/tree/' + b.name : null; });
 const gloc = {}, gses = {}, gp = page(gd, '#hoy', gses, gloc), gw = openCard(gp, 'plan');
-const rowsIn = w => cls(w, 'et').filter(e => !e.classList.contains('donefold')).map(e => cls(e, 'en')[0].children[0].textContent + ':' + e.open + ':' + cls(e, 'prow').filter(r => !r.classList.contains('hidden')).map(r => r.getAttribute('data-task')).join('+'));
+const rowsIn = w => cls(w, 'et').filter(e => !e.classList.contains('donefold') && !e.classList.contains('gfold')).map(e => cls(e, 'en')[0].children[0].textContent + ':' + e.open + ':' + cls(e, 'prow').filter(r => !r.classList.contains('hidden')).map(r => r.getAttribute('data-task')).join('+'));
 check('path: the boxes, the first unfinished one marked', cls(gw, 'stp').map(b => cls(b, 'sname')[0].textContent + ':' + b.classList.contains('now')).join() === 'Start:true,Then:false' && gw.textContent.includes('The path'));
 check('path: one list, the first stage open and in the order of the plan', rowsIn(gw).join() === 'Start:true:1.2+1.1,Then:false:1.3,Aside:false:1.4' && cls(gw, 'ph4')[0].textContent === 'Outside that order', rowsIn(gw));
 const late = page(Object.assign({}, nd, { works: [mkw('late', [t1('1.1', 'bob', { waiting: { who: 'bob', date: '2030-01-28' }, needs: { text: 'the answer', size: null } }), t1('1.2', 'alice', { waiting: { who: 'alice', date: '2030-01-28' } })], { summary: { what: '', where: '**half of it** is ready.', where_date: null, next: null } })] }), '#hoy'), lw = openCard(late, 'late');
@@ -782,12 +783,23 @@ check('path: the plain name in front, the one of the plan inside', cls(gw, 'tnam
 const fb = f => all(gw, n => n.getAttribute('data-f') === f)[0];
 check('path: the filters with their count', ['', 'you', 'wait', 'doing'].map(f => fb(f).textContent).join() === 'All 4,Your turn 1,Waiting for others 1,Started 1');
 fb('you').onclick();
-check('path: a filter keeps each task in its stage and hides the empty ones', cls(gw, 'et').filter(e => !e.classList.contains('hidden')).length === 1 && rowsIn(gw)[0] === 'Start:true:1.1' && cls(gw, 'ph4')[0].classList.contains('hidden'));
+check('path: a filter keeps each task in its stage and hides the empty ones', cls(gw, 'et').filter(e => !e.classList.contains('hidden') && !e.classList.contains('gfold')).length === 1 && rowsIn(gw)[0] === 'Start:true:1.1' && cls(gw, 'ph4')[0].classList.contains('hidden'));
 check('path: the reload keeps the filter', (() => { const x = page(gd, '#hoy', gses, gloc).win; return rowsIn(x)[0] === 'Start:true:1.1'; })());
 cls(gw, 'stp')[1].onclick();
 check('path: a box goes to its stage and drops the filter', rowsIn(gw)[1] === 'Then:true:1.3' && fb('').getAttribute('aria-pressed') === 'true');
-const gpr = cls(gw, 'pprs')[0];
-check('window: the state of its pull requests in GitHub and its branches without one', gpr.textContent.includes('Add the thing') && gpr.textContent.includes('Approved') && gpr.textContent.includes('1 check failing') && gpr.textContent.includes('feat/third') && !gpr.textContent.includes('left behind') && gw.textContent.includes('The plan may be old: 3 changes') && gw.textContent.includes('Changes not committed'), gpr.textContent);
+const gpr = gfold(gw, 'prs'), gbr = gfold(gw, 'branches');
+check('window: the state of its pull requests in GitHub and its branches without one', gpr.textContent.includes('Add the thing') && gpr.textContent.includes('Approved') && gpr.textContent.includes('1 check failing') && gbr.textContent.includes('feat/third') && !gbr.textContent.includes('left behind') && gw.textContent.includes('The plan may be old: 3 changes') && gw.textContent.includes('Changes not committed'), gpr.textContent);
+check('window: pull requests and branches are folded, with their number in sight', !gpr.open && !gbr.open && tag(gpr, 'summary')[0].textContent === 'Open pull requests1' && tag(gbr, 'summary')[0].textContent === 'Branches without a pull request1', [gpr, gbr].map(x => tag(x, 'summary').map(y => y.textContent)));
+gpr.open = true; gpr.listeners.toggle();
+{
+  const x = page(gd, '#hoy', gses, gloc).win;
+  check('window: the reload keeps open what was open', gfold(x, 'prs').open === true && gfold(x, 'branches').open === false);
+  gfold(x, 'prs').open = false; gfold(x, 'prs').listeners.toggle();
+  check('window: and closed what was closed', gfold(page(gd, '#hoy', gses, gloc).win, 'prs').open === false);
+  const ab = openCard(page(Object.assign({}, gd, { works: [Object.assign({}, plan, { summary: { what: 'It moves the site.', where: '', next: null } }), home] }), '#hoy'), 'plan').textContent;
+  const at = ['The path', 'About the project', 'Open pull requests', 'Branches without a pull request', 'Tasks, in order'].map(t => ab.indexOf(t));
+  check('window: the path, what the project is, its pull requests and then its tasks', at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), at);
+}
 shutWin(gp);
 const pcard = cardBtn(gp, 'plan');
 check('card: its pull requests, its branches and what is not saved', cls(pcard, 'kpr')[0].textContent === '1 open pull request · 1 branch without a pull request' && cls(pcard, 'kuns').length === 1);

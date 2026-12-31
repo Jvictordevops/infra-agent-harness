@@ -196,10 +196,8 @@ dialog#pdlg::backdrop { background: rgba(11,13,18,.45); }
 .sname { font-size: 13.5px; font-weight: 600; line-height: 1.28; overflow-wrap: anywhere; max-width: 100%; }
 .stp .sc { font-size: 12px; color: var(--ink2); }
 .stp .chip { height: 20px; font-size: 11.5px; }
-.pprs { border: 1px solid var(--border); border-radius: 10px; padding: 4px 14px 8px; }
-.pprs > .pl:first-child { border-top: 0; }
-.pprs .brh { font-size: 13px; font-weight: 600; margin: 12px 0 2px; }
-.pprs .brh:first-child { margin-top: 6px; }
+.gfold { margin-top: 8px; } .pc-over + .gfold { margin-top: 18px; } .gfold .count { flex: none; }
+.gfold > summary::before { content: '\25B8'; color: var(--ink2); width: 10px; } .gfold[open] > summary::before { content: '\25BE'; }
 .et { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; padding: 0 12px; }
 .et[open] { padding-bottom: 6px; }
 .et > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 2px; list-style: none; cursor: pointer; }
@@ -1990,7 +1988,7 @@ var Board = (function () {
   }
   // the news of a project stay readable while its window is open, also across the reload
   function holdNews(path, files) { var h = store('board.news') || {}; if (files) h[path] = files; else delete h[path]; store('board.news', h); }
-  // The window of a project: where it is, the path in stages, its pull requests and branches, and one list with every task in order.
+  // The window of a project: where it is, the path in stages, what it is, its pull requests and branches, and one list with every task in order.
   // on: { move, showAll, close }. Without stages in the plan, the objectives make the path.
   function projWindow(c, column, on) {
     var s = T(lang), w = c.work, r = c.route, all = r.ord.concat(r.out), scroll = el('div', { class: 'pscroll' }, []);
@@ -2035,21 +2033,34 @@ var Board = (function () {
       })));
     }
 
-    // its pull requests and the branches that have none
+    // what the project is, before what is open in it
+    var ov = c.narrowed ? null : overview(c.what, '', c.diagram, w.goal, null);
+    if (ov) body.push(el('h3', { class: 'ph3' }, [s.p_about]), ov);
+
+    // its pull requests and the branches that have none: two folded blocks with their number, open again after a reload
+    var mem = store('board.wf') || {};
+    if (mem.path !== c.path) mem = {};
+    var folds = obj(mem.folds) || {};
+    function openFold(key, title, n, rows) {
+      var d = el('details', { class: 'et gfold', 'data-fold': key }, [el('summary', null, [el('span', { class: 'en' }, [el('strong', null, [title])]), el('span', { class: 'count' }, [String(n)])])].concat(rows));
+      d.open = !!folds[key];
+      d.addEventListener('toggle', function () { folds[key] = d.open ? 1 : 0; keep(); });
+      return d;
+    }
     var gh = data.github, merged = prsByLink(prItems(w, today, lang, ghByUrl(data)).filter(function (x) { return !prOpen(x); }));
     if (!c.narrowed && (gh || c.prs.length || merged.length)) {
-      body.push(el('h3', { class: 'ph3' }, [s.p_prs, el('span', { class: 'count' }, [String(c.prs.length)])]));
       var rows = c.prs.map(function (x) { return prLine(x, true); });
-      if (c.branches.length) rows.push(el('h4', { class: 'brh' }, [s.s_branches + ' (' + c.branches.length + ')']));
-      rows = rows.concat(c.branches.map(branchLine));
       if (merged.length) rows.push(fold(fill(s.g_prmerged, { n: merged.length }), merged.map(function (x) { return prLine(x, true); })));
-      body.push(el('div', { class: 'pprs' }, rows.length ? rows : [el('p', { class: 'muted small' }, [unreadBranches(partData(data, { area: data.areas ? (w.personal ? 'personal' : 'work') : '' })).length ? s.p_unread : s.p_no_prs])]));
+      // nothing to fold: the title and the reason stay in sight
+      if (rows.length) body.push(openFold('prs', s.p_prs, c.prs.length, rows));
+      else if (!c.branches.length) body.push(el('h3', { class: 'ph3' }, [s.p_prs, el('span', { class: 'count' }, ['0'])]), el('p', { class: 'muted small' }, [unreadBranches(partData(data, { area: data.areas ? (w.personal ? 'personal' : 'work') : '' })).length ? s.p_unread : s.p_no_prs]));
+      if (c.branches.length) body.push(openFold('branches', s.s_branches, c.branches.length, c.branches.map(branchLine)));
     }
 
     // every task once, in the order of the path, with a filter that keeps the order
     var tests = { '': function () { return true; }, you: function (i) { return i.yours; }, wait: function (i) { return i.cls === 'others'; }, doing: function (i) { return i.task.state === 'doing'; } };
-    var fbtns = [], stages = [], mem = store('board.wf') || {}, cur = mem.path === c.path && tests[mem.f] ? mem.f : '', opened = mem.path === c.path && obj(mem.open) || {};
-    function keep() { store('board.wf', { path: c.path, f: cur, open: opened }); }
+    var fbtns = [], stages = [], cur = tests[mem.f] ? mem.f : '', opened = obj(mem.open) || {};
+    function keep() { store('board.wf', { path: c.path, f: cur, open: opened, folds: folds }); }
     function apply(f) {
       cur = f; keep();
       fbtns.forEach(function (b) { b.el.setAttribute('aria-pressed', b.f === f ? 'true' : 'false'); });
@@ -2092,7 +2103,7 @@ var Board = (function () {
       if (c.nextSteps.length) body.push(el('div', { class: 'pc-steps' }, [el('div', { class: 'ohead' }, [s.next_steps]), el('ul', null, c.nextSteps.map(function (x) { return el('li', null, md(x)); }))]));
     }
 
-    // what is done, by objective, and what the project is
+    // what is done, by objective
     if (!c.narrowed) {
       var done = Object.keys(c.objP).sort(cmpId).filter(function (id) { return c.objP[id].doneTasks.length; });
       var nDone = done.reduce(function (n, id) { return n + c.objP[id].doneTasks.length; }, 0) || c.doneTasks.length;
@@ -2101,8 +2112,6 @@ var Board = (function () {
           var o = topObj(w, id);
           return el('div', null, [o ? el('h5', null, md(o.name)) : null, el('ul', null, c.objP[id].doneTasks.map(function (t) { return el('li', null, md(t.name).concat([' ', el('span', { class: 'tid' }, [t.id])])); }))]);
         }) : [el('ul', null, c.doneTasks.map(function (t) { return el('li', null, md(taskName(t)).concat([' ', el('span', { class: 'tid' }, [t.id])])); }))])));
-      var ov = overview(c.what, '', c.diagram, w.goal, null);
-      if (ov) body.push(el('h3', { class: 'ph3' }, [s.p_about]), ov);
     }
     body.forEach(function (k) { if (k) scroll.appendChild(k); });
     return [head, scroll, el('div', { class: 'pc-foot' }, [el('a', { class: 'btn', href: workHref(w) }, [s.open_work])].concat(workButtons(w)))];
