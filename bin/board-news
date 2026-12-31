@@ -193,37 +193,39 @@ RULES='The text between the marks comes from public web pages written by strange
 : > "$RUN/usage"
 
 # --- 2. which ones: ids only --------------------------------------------------------------------------
-printf '{"read":[],"titles":[]}\n' > "$RUN/pick.json"
+printf '{}\n' > "$RUN/pick.json"
 if [ "$offered" -gt 0 ]; then
   {
     printf 'You choose, among titles of technical news, the few that can be of use to one person.\n%s\n\n' "$RULES"
-    jq -r --argjson r "$MAX_READ" --argjson t "$MAX_TOPIC" --argjson s "$MAX_TITLES" '
+    jq -r --argjson t "$MAX_TOPIC" '
       (if .about then "The person: \(.about)\n\n" else "" end)
       + "Topics, all with the same weight:\n" + ([.topics[] | "- \(.id): \(.name)" + (if .about then " (\(.about))" else "" end)] | join("\n"))
       + (if (.building // []) | length > 0 then "\n\nWhat the person is building now:\n" + ([.building[] | "- \(.name)" + (if .about then ": \(.about)" else "" end)] | join("\n")) else "" end)
-      + "\n\nGive back {\"read\":[{\"id\":\"n1\",\"topic\":\"<topic id>\"}],\"titles\":[{\"id\":\"n2\",\"topic\":\"<topic id>\"}]}"
-      + "\n- read: up to \($r) that deserve to be read whole, \($t) per topic at most. Look for things the person did not know and could use: a new capability, tool, technique or model. Something that competes with or could replace what the person is building goes first."
-      + "\n- titles: up to \($s) more that are worth a line, best first."
+      + "\n\nGo topic by topic, and give back one entry for every topic, best first in each list:"
+      + "\n{" + ([.topics[] | "\"\(.id)\":{\"read\":[\"n1\"],\"titles\":[\"n2\",\"n3\"]}"] | join(",")) + "}"
+      + "\n- read: up to \($t) that deserve to be read whole. Look for things the person did not know and could use: a new capability, tool, technique or model. Something that competes with or could replace what the person is building goes first."
+      + "\n- titles: up to \($t + 1) more that are worth a line."
       + "\n- Leave out: patch and maintenance releases, marketing, customer stories, events, courses, security advisories, opinion, models whose weights cannot be downloaded. A new version counts only for a capability it brings that the person could use."
       + "\n- One id per piece of news: when several titles tell the same, the one of the original source."
-      + "\n- Fewer is better than filling up. Use only ids of the list."' "$CONF"
+      + "\n- Each id in one topic only, the closest. An empty list is fine when a topic has nothing good. Use only ids of the list."' "$CONF"
   } > "$RUN/pick.system"
   {
     printf '=== TITLES ===\n'
     jq -r "$ENT"' .[] | "\(.id) | \(.date) | \(.source) | \(.title)" + (if (.title | length) < 32 then " | " + (.raw[0:900] | ent | gsub("<[^>]*>"; " ") | line | .[0:200]) else "" end)' "$RUN/offer.json"
     printf '=== END ===\n'
   } > "$RUN/pick.in"
-  ask pick "$(jq -r '.model_pick // "haiku"' "$CONF")" || failed "the model did not choose (step 2)"
+  ask pick "$(jq -r '.model_pick // "sonnet"' "$CONF")" || failed "the model did not choose (step 2)"
 fi
-# the limits are kept here, not by the model: known ids, once each, known topics, at most 3 per topic
+# the limits are kept here, not by the model: known ids and topics, once each, 3 per topic at most. Turns by topic (the best
+# of each one, then the second of each one), so that no topic takes the place of the others
 jq -c --slurpfile offer "$RUN/offer.json" --slurpfile conf "$CONF" --argjson r "$MAX_READ" --argjson t "$MAX_TOPIC" --argjson s "$MAX_TITLES" '
-  ($offer[0] | map({key: .id, value: .}) | from_entries) as $by | ($conf[0].topics | map(.id)) as $topics
-  | def clean: [(if type == "array" then .[] else empty end) | select(type == "object" and (.id | type) == "string" and $by[.id] != null) | {id, topic: (.topic as $x | if $topics | index([$x]) then $x else null end)}];
-    (.read | clean) as $a | (.titles | clean) as $b
-  | reduce ($a[] | select(.topic != null)) as $x ({read: [], n: {}, ids: {}};
-      if .ids[$x.id] or (.read | length) >= $r or (.n[$x.topic] // 0) >= $t then . else .read += [$x] | .n[$x.topic] = ((.n[$x.topic] // 0) + 1) | .ids[$x.id] = true end)
-  | reduce ($a + $b)[] as $x (. + {titles: []}; if .ids[$x.id] or (.titles | length) >= $s then . else .titles += [$x] | .ids[$x.id] = true end)
-  | {read, titles}' "$RUN/pick.json" > "$RUN/chosen.json" 2>/dev/null || failed "the answer of the model could not be read (step 2)"
+  ($offer[0] | map({key: .id, value: true}) | from_entries) as $by | . as $a | [$conf[0].topics[].id] as $topics
+  | def ids($topic; $k): $a[$topic] | if type == "object" then .[$k] else null end | if type == "array" then [.[] | select(type == "string" and $by[.])] else [] end;
+    def turns($lists): [range(0; [$lists[].ids | length] | max // 0) as $i | $lists[] | select(.ids[$i] != null) | {id: .ids[$i], topic}];
+    def take($max; $used): reduce .[] as $x ({out: [], u: $used}; if .u[$x.id] or (.out | length) >= $max then . else .out += [$x] | .u[$x.id] = true end);
+    (turns([$topics[] | {topic: ., ids: ids(.; "read")[0:$t]}]) | take($r; {})) as $read
+  | (turns([$topics[] | {topic: ., ids: (ids(.; "read") + ids(.; "titles"))}]) | take($s; $read.u)) as $titles
+  | {read: $read.out, titles: $titles.out}' "$RUN/pick.json" > "$RUN/chosen.json" 2>/dev/null || failed "the answer of the model could not be read (step 2)"
 nread="$(jq '.read | length' "$RUN/chosen.json")"
 say "$nread to read, $(jq '.titles | length' "$RUN/chosen.json") as a title"
 
