@@ -43,7 +43,7 @@ check('waiting for others, with the longest first, the executor is not there', h
 check('sleeping work', h.dormidos.length === 1 && h.dormidos[0].work.slug === 'old-inventory' && h.dormidos[0].days === 22);
 check('one inconsistency, alerts, no health in the number', h.avisos.length === 5 && h.avisos.some(a => a.kind === 'plan') && h.incoherencias.length === 1, h.avisos.map(a => a.kind));
 check('open pull requests, longest wait first', h.prs.map(x => x.label + ':' + x.age.days).join() === 'acme/web#12:12,acme/web#14:1', h.prs.map(x => x.label));
-check('GitHub: a branch without a pull request and without a task', h.branches.length === 1 && !h.branches[0].task && h.branches[0].branch.name === 'feat/quota-alerts', h.branches.length);
+check('GitHub: the forgotten branch of a project, with its task; the one of no project is not there', h.branches.length === 1 && h.branches[0].task && h.branches[0].branch.name === 'feat/quota-alerts', h.branches.length);
 check('stages: the path of the plan and the plain names', data.works.some(w => w.slug === 'web-refresh' && w.stages.map(s => s.name).join() === 'Review,Sign-off,Launch') && h.projects.active.find(c => c.work.slug === 'web-refresh').items.some(i => i.task.short === 'Get the header merged'));
 check('method health: every kind', h.health.map(x => x.kind).sort().join() === 'lessons,pr,readme,readme,wip' && h.health.length === 5, h.health.map(x => x.kind));
 check('the review is fresh', h.review.state === 'ok');

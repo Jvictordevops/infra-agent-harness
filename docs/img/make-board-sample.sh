@@ -181,7 +181,7 @@ roadmap2() {   # roadmap2 <how many tasks are delegated: 0, 1 or 2>
       printf -- '- **1.1** [~] Move the auth endpoints. Tokens and refresh · needs: review the result (minutes)\n'
     fi
     [ "$1" -lt 2 ] || printf -- '- **1.2** [~] Load test the new gateway. Ten times the usual traffic ⇢ executor → [brief](../RECORD/2030-01-27.brief-load-test.WIP.md) · needs: run the test and bring the numbers (one session)\n'
-    printf -- '- **1.3** Ask for the new quota. A written answer from the gateway team ⇢ ops-team · needs: an answer with the new limits (several days)\n'; } > "$W2/ROADMAP/2030-01-10.md"
+    printf -- '- **1.3** Ask for the new quota. A written answer from the gateway team; the alerts wait in feat/quota-alerts ⇢ ops-team · needs: an answer with the new limits (several days)\n'; } > "$W2/ROADMAP/2030-01-10.md"
 }
 roadmap2 0
 cat > "$W2/RECORD/2030-01-12.rollout-notes.WIP.md" <<'EOF'
