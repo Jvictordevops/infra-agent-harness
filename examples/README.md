@@ -13,4 +13,6 @@ Read the example work in this order:
 
 In a real work repository `evidence/` is never committed to git. It is here only because this is an example.
 
+`board-news.json` is a small configuration for the News tab of the board; see `board_news` in the [guide](../docs/guide.md).
+
 `packs/acmectl/` is a made-up rule pack to copy into `packs/`; see [Add a pack](../docs/add-a-pack.md). It is not active here.

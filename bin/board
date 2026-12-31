@@ -90,6 +90,9 @@
 #     name as a whole word), 2) the newest record with a Task line, 3) the work (README, other record or ROADMAP).
 #     personal is true when the source or the linked work is.
 #   works[].roadmap.tasks[].prs[].state: null or open|merged|closed from github.links; merged is also true when merged
+#   news: null, or {at, ok, error, failed[source names], topics[{id,name}], items[{key(link),topic,date,source,added,title,what,you,
+#     catch,first,maturity(stable|preview|experimental|unknown),kind(poc|inv),overlaps}], titles[{key,topic,title,date,source}]}
+#     from the file bin/board-news writes in .../board/news.json, when .harness.conf has board_news=
 # prs: the pull request links of the task line, https://github.com/<org>/<repo>/pull/<N> (repo is "<org>/<repo>"),
 # in order, without repeats; a link inside a `code span` is text, and so is "PR #12" with no URL. No network, no gh.
 # prs[].merged is true when a task of the same work has `(<merged word>)` right after that link (the word of the
@@ -659,6 +662,15 @@ github_state() {
   done | jq -s -c -f "$HERE/lib/github-merge.jq" 2>/dev/null
 }
 
+# --- the news: the file of bin/board-news, only when board_news= is set (read-only, no network). One JSON line, or null ------
+news_state() {
+  local f="$STATE_DIR/news.json" out=""
+  if [ -n "$(conf_get "$ROOT" board_news)" ] && [ -f "$f" ] && [ -r "$f" ] && [ "$(wc -c < "$f")" -le 5242880 ]; then
+    out="$(jq -c -f "$HERE/lib/news.jq" "$f" 2>/dev/null)"
+  fi
+  printf '%s' "${out:-null}"
+}
+
 # --- the decision log of the hooks: what the guards blocked in the last 30 days (read-only) ----------------------
 # One JSON object for the page (null when the log does not exist or cannot be read). The log is the one the hooks write
 # ($IAH_HOOK_LOG, else ~/.local/state/infra-agent-harness/hook-decisions.jsonl); lines that are not JSON are skipped.
@@ -821,6 +833,7 @@ while IFS= read -r f; do [ -n "$f" ] && [ -f "$ROOT/$f" ] && sel+=("$f"); done <
   for d in "${DIRS[@]+"${DIRS[@]}"}"; do printf 'DIR\twork/%s\n' "${d#"$ROOT"/work/}"; done
   [ -z "$rows" ] || printf '%s\n' "$rows"
   [ "${#sel[@]}" = 0 ] || (cd "$ROOT" && awk -v limit="$DOC_LIMIT" "$BODY_AWK" "${sel[@]}" 2>/dev/null)
+  printf 'NEWS\t%s\n' "$(news_state)"   # a row and not an argument: it may be larger than an argument can be
   if [ -n "$gh" ]; then
     printf 'GH\t%s\n' "$gh"
     links_scan "$gh"
@@ -889,7 +902,8 @@ $SINCE_AWK"
   | ($rows | map(select(.[0] == "P") | {key: .[1], value: {commits: (.[2] | tonumber), days: (days(.[3]; $today) | clamp)}}) | from_entries) as $behind
   | ($rows | map(select(.[0] == "LK") | {key: .[1], path: .[2], file: .[3], kind: .[4], task: (.[5] // ""), repos: ((.[6] // "") | split("\u001f"))})
       | group_by(.key) | map({key: .[0].key, value: .}) | from_entries) as $lk
-  | ($rows | map(select(.[0] as $k | ["DIR", "C", "L", "K", "S", "B", "GH", "U", "P", "LK"] | index([$k]) | not))
+  | (($rows | map(select(.[0] == "NEWS") | .[1] | fromjson) | first) // null) as $news
+  | ($rows | map(select(.[0] as $k | ["DIR", "C", "L", "K", "S", "B", "GH", "NEWS", "U", "P", "LK"] | index([$k]) | not))
       | group_by(.[1]) | map({key: .[0][1], value: .}) | from_entries) as $by
   | ($rows | map(select(.[0] == "L") | {key: .[1], value: .[2]}) | from_entries) as $last
   | ($rows | map(select(.[0] == "B") | {key: .[1], value: {bytes: (.[2] | tonumber), truncated: (.[3] == "1"), text: ((.[4] // "") | split("\u001e") | join("\n"))}}) | from_entries) as $B
@@ -1049,7 +1063,8 @@ $SINCE_AWK"
       check: $check,
       check_info: $check_info,
       blocks: $blocks,
-      posture: $posture
+      posture: $posture,
+      news: $news
     }'
 }
 
