@@ -855,6 +855,11 @@ check('search: the tasks it finds, by their plain name, over the board', cls(fnd
   seg(w1, 2).onclick(); seg(w2, 2).onclick();
   check('news: the ones before are in Earlier, by week, marked or not', cards(w1) === cards(w2) && cards(w2) === 'Title 1,Title 3,Title 2,Title 5,Title 6' && cls(w2.main, 'nvweek').length === 3 && cls(w2.main, 'nvweek')[2].textContent === 'No date', cards(w2));
   check('news: in Earlier nothing to mark, still to copy, and no titles', !cls(w2.main, 'nvmark').length && tag(cls(w2.main, 'nvcard')[0], 'button').length === 1 && !cls(w2.main, 'nvmore').length);
+  const st = page(Object.assign({}, nwd, { news: Object.assign({}, news, { sites: [{ name: 'A site', url: 'https://example.com/site', about: 'Why <b>it</b>.' }] }) }), '#news', {}, {});
+  const sec = () => cls(st.main, 'nvsites')[0];
+  check('news: the sites to read, with their link and why', sec() && sec().textContent.includes('Why <b>it</b>.') && tag(sec(), 'a')[0].getAttribute('href') === 'https://example.com/site' && tag(sec(), 'a')[0].getAttribute('rel') === 'noopener noreferrer');
+  seg(st, 2).onclick();
+  check('news: the sites stay in every view, and there is no section without them', !!sec() && !cls(p.main, 'nvsites').length);
   const f = page(nwd, '#news', {}, { fail: true }); press(f, 0, 'Reviewed');
   check('news: without storage it works while the page is open', cards(f) === 'Title 3,Title 2');
   const old = { 'board.newsmarks': { 'https://example.com/gone': { done: 1 } } }, o = page(nwd, '#news', {}, old); press(o, 0, 'Reviewed');

@@ -77,7 +77,8 @@ cat > "$R/news.json" <<'J'
   "topics": [{"id": "k8s", "name": "Kubernetes"}, {"id": "ia", "name": "IA", "about": "models"}],
   "building": [{"name": "The door", "about": "a gateway"}],
   "sources": [{"name": "Feed", "url": "https://example.com/feed"}, {"name": "Gone", "url": "https://example.com/gone"},
-    {"name": "Repos", "url": "https://api.github.com/search?q=created:%3E{since}"}, {"name": "Models", "url": "https://hf.example.com/models"}] }
+    {"name": "Repos", "url": "https://api.github.com/search?q=created:%3E{since}"}, {"name": "Models", "url": "https://hf.example.com/models"}],
+  "sites": [{"name": "Good site", "url": "https://site.example.com/", "about": "To read."}, {"name": "Plain", "url": "http://site.example.com/"}, "x"] }
 J
 item() { printf '<item><title>%s</title><link>%s</link><pubDate>%s</pubDate><description>%s</description></item>' "$1" "$2" "$(ago "$3" '%a, %d %b %Y %H:%M:%S +0000')" "$4"; }
 long="$(printf 'A long text of the feed. %.0s' $(seq 1 40))"
@@ -136,6 +137,7 @@ B() { IAH_REPO="$R" "$ROOT/bin/board" --json --no-check 2>/dev/null; }
 check "board: the news, without what the page does not need" 'B | jq -e ".news | (.items | length) == 2 and .failed == [\"Gone\"] and (has(\"seen\") | not) and (.topics | length) == 2" >/dev/null'
 cp "$S" "$TMP/keep.json"
 jq '.items[0].key = "javascript:alert(1)" | .items[1].title = 7 | .titles = "no"' "$TMP/keep.json" > "$S"
+check "board: the sites come from the topics file, only https, and the model never saw them" 'B | jq -e ".news.sites == [{name: \"Good site\", url: \"https://site.example.com/\", about: \"To read.\"}]" >/dev/null && ! grep -rq "site.example.com\|Good site" "$FAKE"'
 check "board: links that are not https and wrong types are left out" 'B | jq -e ".news.items == [] and .news.titles == []" >/dev/null'
 echo 'not json' > "$S"; check "board: a broken file is as no news" 'B | jq -e ".news == null and .schema == 1" >/dev/null'
 cp "$TMP/keep.json" "$S"; printf 'language=es\n' > "$R/.harness.conf"

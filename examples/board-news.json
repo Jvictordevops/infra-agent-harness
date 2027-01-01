@@ -12,5 +12,8 @@
     { "name": "Kubernetes", "url": "https://kubernetes.io/feed.xml" },
     { "name": "PostgreSQL", "url": "https://www.postgresql.org/news.rss" },
     { "name": "New repositories", "url": "https://api.github.com/search/repositories?q=topic:ai-agents+created:%3E{since}+stars:%3E300&sort=stars&per_page=20" }
+  ],
+  "sites": [
+    { "name": "Kubernetes blog", "url": "https://kubernetes.io/blog/", "about": "what changes in each version, by the people who write it" }
   ]
 }

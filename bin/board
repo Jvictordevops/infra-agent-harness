@@ -662,11 +662,15 @@ github_state() {
   done | jq -s -c -f "$HERE/lib/github-merge.jq" 2>/dev/null
 }
 
-# --- the news: the file of bin/board-news, only when board_news= is set (read-only, no network). One JSON line, or null ------
+# --- the news: the file of bin/board-news and the "sites" of the topics file, only when board_news= is set (read-only, no
+# network). One JSON line, or null ------
 news_state() {
-  local f="$STATE_DIR/news.json" out=""
-  if [ -n "$(conf_get "$ROOT" board_news)" ] && [ -f "$f" ] && [ -r "$f" ] && [ "$(wc -c < "$f")" -le 5242880 ]; then
-    out="$(jq -c -f "$HERE/lib/news.jq" "$f" 2>/dev/null)"
+  local f="$STATE_DIR/news.json" out="" conf sites=""
+  conf="$(conf_get "$ROOT" board_news)"
+  case "$conf" in ""|/*) ;; *) conf="$ROOT/$conf" ;; esac
+  if [ -n "$conf" ] && [ -f "$f" ] && [ -r "$f" ] && [ "$(wc -c < "$f")" -le 5242880 ]; then
+    [ -f "$conf" ] && sites="$(jq -c '.sites // []' "$conf" 2>/dev/null)"
+    out="$(jq -c --argjson sites "${sites:-[]}" -f "$HERE/lib/news.jq" "$f" 2>/dev/null)"
   fi
   printf '%s' "${out:-null}"
 }
