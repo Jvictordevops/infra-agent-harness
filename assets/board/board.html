@@ -425,6 +425,9 @@ tr.detail ul { padding-left: 16px; }
 .nvtools .seg button { white-space: nowrap; }
 .nvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
 .nvcard { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; min-width: 0; overflow-wrap: anywhere; }
+.nvsites { margin-top: 14px; padding: 14px 20px; } .nvsites h2 { font-size: 14px; font-weight: 600; }
+.nvsites ul { list-style: none; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px 24px; }
+.nvsites li { font-size: 14px; min-width: 0; overflow-wrap: anywhere; } .nvsites small { display: block; font-size: 12.5px; color: var(--ink2); }
 .nvweek { margin: 22px 0 10px; font-size: 14px; font-weight: 600; color: var(--ink2); }
 .nvmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .nvmeta .chip { white-space: normal; height: auto; min-height: 22px; }
@@ -507,7 +510,7 @@ var Board = (function () {
       title: 'Board', nav_hoy: 'Today', nav_news: 'News', nav_cartera: 'Portfolio', nav_semana: 'Week', nav_harness: 'Harness',
       nv_left: '{n} to review. Next week it moves to Earlier.|{n} to review. Next week they move to Earlier.', nv_none_left: 'Everything reviewed. The next search brings more.', nv_last: 'Last search: {t}.',
       nv_bad: 'The last search failed ({e}). These are the ones there were.', nv_miss: 'Did not answer: {n} source|Did not answer: {n} sources',
-      nv_new: 'New', nv_done: 'Reviewed', nv_old: 'Earlier', nv_week: 'Week of {d}', nv_noweek: 'No date', nv_empty_old: 'The ones of the weeks before come here.', nv_state: 'State', nv_topic: 'Topic', nv_all: 'All', nv_you: 'For you', nv_catch: 'Drawback', nv_source: 'Source', nv_see: 'See the text for the AI',
+      nv_new: 'New', nv_done: 'Reviewed', nv_old: 'Earlier', nv_sites: 'Sites to read', nv_week: 'Week of {d}', nv_noweek: 'No date', nv_empty_old: 'The ones of the weeks before come here.', nv_state: 'State', nv_topic: 'Topic', nv_all: 'All', nv_you: 'For you', nv_catch: 'Drawback', nv_source: 'Source', nv_see: 'See the text for the AI',
       nv_copy: 'Copy for the AI', nv_copied: 'Text copied', nv_mark: 'Reviewed', nv_unmark: 'Back to new', nv_marked: 'Moved to reviewed', nv_unmarked: 'Back in new', nv_undo: 'Undo', nv_paste: 'Copied: paste it in your agent',
       nv_overlaps: 'Overlaps with {p}', nv_stable: 'Stable', nv_preview: 'Preview', nv_experimental: 'Experimental', nv_unknown: 'Not confirmed',
       nv_empty_new: 'Nothing left to review.', nv_empty_done: 'The ones you mark as reviewed come here.', nv_empty_find: 'Nothing matches.',
@@ -617,7 +620,7 @@ var Board = (function () {
       title: 'Tablero', nav_hoy: 'Hoy', nav_news: 'Novedades', nav_cartera: 'Cartera', nav_semana: 'Semana', nav_harness: 'Harness',
       nv_left: '{n} por revisar. La semana que viene pasa a «Anteriores».|{n} por revisar. La semana que viene pasan a «Anteriores».', nv_none_left: 'Todo revisado. La próxima búsqueda traerá más.', nv_last: 'Última búsqueda: {t}.',
       nv_bad: 'La última búsqueda falló ({e}). Estas son las que había.', nv_miss: 'No contestó {n} fuente|No contestaron {n} fuentes',
-      nv_new: 'Nuevas', nv_done: 'Revisadas', nv_old: 'Anteriores', nv_week: 'Semana del {d}', nv_noweek: 'Sin fecha', nv_empty_old: 'Aquí irán las de las semanas anteriores.', nv_state: 'Estado', nv_topic: 'Tema', nv_all: 'Todos', nv_you: 'Para ti', nv_catch: 'Pega', nv_source: 'Fuente', nv_see: 'Ver el texto para la IA',
+      nv_new: 'Nuevas', nv_done: 'Revisadas', nv_old: 'Anteriores', nv_sites: 'Sitios de referencia', nv_week: 'Semana del {d}', nv_noweek: 'Sin fecha', nv_empty_old: 'Aquí irán las de las semanas anteriores.', nv_state: 'Estado', nv_topic: 'Tema', nv_all: 'Todos', nv_you: 'Para ti', nv_catch: 'Pega', nv_source: 'Fuente', nv_see: 'Ver el texto para la IA',
       nv_copy: 'Copiar para la IA', nv_copied: 'Texto copiado', nv_mark: 'Revisada', nv_unmark: 'Volver a nuevas', nv_marked: 'Pasada a revisadas', nv_unmarked: 'De vuelta en nuevas', nv_undo: 'Deshacer', nv_paste: 'Copiado: pégalo en Claude o en Copilot',
       nv_overlaps: 'Se solapa con {p}', nv_stable: 'Estable', nv_preview: 'Preview', nv_experimental: 'Experimental', nv_unknown: 'Sin confirmar',
       nv_empty_new: 'No queda ninguna por revisar.', nv_empty_done: 'Aquí irán las que marques como revisadas.', nv_empty_find: 'Ninguna coincide.',
@@ -2715,6 +2718,9 @@ var Board = (function () {
       box.appendChild(el('p', { class: 'lede', 'aria-live': 'polite' }, [(vm.left ? cnt(lang, 'nv_left', vm.left) : s.nv_none_left) + ' ' + when]));
       if (vm.bad) box.appendChild(el('p', { class: 'pwarn' }, [fill(s.nv_bad, { e: vm.bad })]));
       else if (vm.failed.length) box.appendChild(el('p', { class: 'muted small', title: vm.failed.join(', ') }, [cnt(lang, 'nv_miss', vm.failed.length) + ' (' + vm.failed.join(', ') + ').']));
+      var sites = data.news.sites || [];   // written by hand in the topics file: always there, whatever the search found
+      if (sites.length) box.appendChild(el('section', { class: 'card nvsites' }, [el('h2', null, [s.nv_sites]),
+        el('ul', null, sites.map(function (x) { return el('li', null, [link({ key: x.url }, [x.name]), x.about ? el('small', null, [x.about]) : null]); }))]));
       function seg(id, label, n) { return el('button', { type: 'button', 'aria-pressed': vm.view === id ? 'true' : 'false', onclick: function () { st.topic = ''; set('view', id); draw(); } }, [label + ' ' + n]); }
       function tog(t) { return el('button', { type: 'button', class: 'tog ctx-' + t.slot, 'aria-pressed': vm.topic === t.id ? 'true' : 'false', onclick: function () { set('topic', t.id); draw(); } }, [t.id ? el('span', { class: 'dot' }) : null, t.name + ' ', el('b', null, [String(t.n)])]); }
       box.appendChild(el('div', { class: 'nvtools' }, [
