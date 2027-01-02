@@ -95,7 +95,8 @@ else
   echo "denylist-scan: no personal denylist at $DENYLIST — only generic patterns are checked" >&2
 fi
 
-# Values that look sensitive but are documentation placeholders
+# Values that look sensitive but are documentation placeholders (for the built-in patterns only: a placeholder in the
+# same line does not excuse a name of your denylist)
 ALLOW='(^|[^0-9])(000000000000|123456789012|111122223333|444455556666)([^0-9]|$)|@(example\.(com|org|net)|acme\.(com|example)|users\.noreply\.github\.com)|noreply@|(^|[^0-9])(10\.0\.0\.0|192\.168\.0\.0|172\.16\.0\.0)/'
 
 # Portable to bash 3.2 (macOS): no mapfile, and empty arrays expanded as ${a[@]+"${a[@]}"} under set -u.
@@ -116,7 +117,8 @@ for f in ${files[@]+"${files[@]}"}; do
   printf '%s' "$content" | grep -qI . || continue        # skip binary files
   for rule in ${rules[@]+"${rules[@]}"}; do
     name="${rule%%|*}" pattern="${rule#*|}"
-    hits="$(printf '%s\n' "$content" | grep -nE -- "$pattern" | grep -vE -- "$ALLOW" || true)"
+    hits="$(printf '%s\n' "$content" | grep -nE -- "$pattern" || true)"
+    case "$name" in denylist:*) ;; *) [ -z "$hits" ] || hits="$(printf '%s\n' "$hits" | grep -vE -- "$ALLOW" || true)" ;; esac
     if [ -n "$hits" ]; then
       found=1
       if [ "$QUIET" = 1 ]; then

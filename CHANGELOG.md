@@ -26,6 +26,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 
 ### Fixed
 
+- `denylist-scan`: a name of your denylist was let through when its line also had a documentation value, such as an address of `example.com`.
 - Board, Week: a task named by a commit counted as done even if it was still open. Now it is done only when the plan strikes it; the others are under "Moved, not finished".
 
 ## [0.8.0] - 2026-12-26
