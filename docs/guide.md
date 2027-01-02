@@ -308,6 +308,7 @@ git config core.hooksPath ~/infra-agent-harness/bin/hooks
 | `modules` | `.harness.conf` | comma list: `evidence`, `architect-executor` | none |
 | `ai_attribution` | `.harness.conf` | `allow`, `block`: with `block` the `commit-msg` hook refuses commits with AI attribution (tool `Co-authored-by` trailers, "Generated with", model names, an agent as author) | `allow` |
 | `denylist` | `.harness.conf` | path, relative to the work repo, of your private denylist; `link-harness` links `~/.config/infra-agent-harness/denylist.txt` to it (read by `denylist-scan`) | none |
+| `commit_denylist` | `.harness.conf` | path (absolute, `~/…` or relative to the work repo) of a list of names, in the format of `denylist-scan`: the `pre-commit` hook refuses a commit that has one in the staged text or in a path. For a repo that must not name a company; keep the list outside it. It does not read commit messages or binary files | none |
 | `owner` | `.harness.conf` | the name you use in ROADMAP waiting markers (`⇢ <who>`), one token (letters, digits, `-`, `_`); lets tools tell "waiting on me" from "waiting on others" | none |
 | `board` | `.harness.conf` | `auto`: the git hooks rebuild the dashboard in the background (`bin/board-auto`) | none |
 | `board_personal` | `.harness.conf` | comma list of work slugs or context names the board shows as personal | none |

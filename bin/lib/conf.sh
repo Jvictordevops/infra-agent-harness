@@ -9,6 +9,7 @@
 #   conf_modules "$repo_root"          # active optional modules, one per line (IAH_MODULES > .harness.conf)
 #   conf_modules_raw "$repo_root"      # the same, names as written (no alias mapping)
 #   conf_denylist "$repo_root"         # path of the private denylist, or empty (IAH_DENYLIST > denylist= in .harness.conf)
+#   conf_commit_denylist "$repo_root"  # path of the names the pre-commit hook refuses, or empty (commit_denylist= in .harness.conf)
 #   conf_owner "$repo_root"           # name the repo owner uses in waiting markers (IAH_OWNER > owner= in .harness.conf)
 
 # conf_get <repo root> <key> -> value (empty when the file or the key is missing)
@@ -59,6 +60,14 @@ conf_denylist() {
   [ -n "$d" ] || d="$(conf_get "${1:-}" denylist)"
   [ -n "$d" ] || return 0
   case "$d" in /*) printf '%s' "$d" ;; *) printf '%s/%s' "${1:-.}" "$d" ;; esac
+}
+
+# conf_commit_denylist [repo root] -> path of the list of names that bin/hooks/pre-commit refuses, or empty.
+# "commit_denylist=<path>" in .harness.conf: absolute, "~/..." or relative to the repo root. No variable overrides it.
+conf_commit_denylist() {
+  local d; d="$(conf_get "${1:-}" commit_denylist)"
+  # shellcheck disable=SC2088   # a literal "~" written in .harness.conf
+  case "$d" in '') ;; /*) printf '%s' "$d" ;; '~/'*) printf '%s/%s' "$HOME" "${d#'~/'}" ;; *) printf '%s/%s' "${1:-.}" "$d" ;; esac
 }
 
 # conf_owner [repo root] -> the name the repository owner uses in ROADMAP waiting markers (`⇢ <who>`), or empty.

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Block secrets (gitleaks) and validate the staged works (bin/check-work --staged).
+# With commit_denylist=<path> in .harness.conf it also refuses a commit with a name of that list (format of
+# bin/denylist-scan) in the staged text or in a path. Keep the list outside the repository it protects.
 # Enable in the repository that holds your works: git config core.hooksPath <harness>/bin/hooks
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)"
@@ -11,4 +13,19 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 fi
 gitleaks git --staged --redact --no-banner --exit-code 1 "$ROOT" \
   || { echo "pre-commit: gitleaks found secrets in staged changes — commit blocked" >&2; exit 1; }
+# shellcheck source-path=SCRIPTDIR source=../lib/conf.sh
+. "$HERE/../lib/conf.sh"
+NAMES="$(conf_commit_denylist "$ROOT")"
+if [ -n "$NAMES" ]; then
+  # a list that is missing or holds no name would let everything through: refuse instead
+  rules="$(grep -vE '^(#|$)' "$NAMES" 2>/dev/null)" \
+    || { echo "pre-commit: commit_denylist: no names to check in $NAMES — commit blocked" >&2; exit 1; }
+  rc=0; grep -qE -- "$rules" </dev/null 2>/dev/null || rc=$?
+  [ "$rc" -le 1 ] || { echo "pre-commit: commit_denylist: a pattern of $NAMES is not valid — commit blocked" >&2; exit 1; }
+  bad=0
+  paths="$(git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR)"
+  if grep -E -- "$rules" <<<"$paths" | sed 's/$/   [path]/' >&2; then bad=1; fi
+  found="$(IAH_DENYLIST="$NAMES" "$HERE/../denylist-scan" --staged --no-builtin 2>&1)" || { printf '%s\n' "$found" >&2; bad=1; }
+  [ "$bad" = 0 ] || { echo "pre-commit: a name of commit_denylist ($NAMES) is in the staged changes — commit blocked" >&2; exit 1; }
+fi
 IAH_REPO="$ROOT" exec "$HERE/../check-work" --staged
