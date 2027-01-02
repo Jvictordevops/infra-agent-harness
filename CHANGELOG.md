@@ -14,6 +14,7 @@ A release is a tag `vX.Y.Z` on `main`. The tag, `version` in `.claude-plugin/plu
 - `board-timer on|off|status`: refreshes the board and what GitHub says every few minutes (systemd on Linux, launchd on macOS). Off until you turn it on. It does not run `check-work` nor share the posture: the commits do that.
 - Board: **Work and Personal** apart, with a switch. `board_personal=` lists the works or contexts that are personal.
 - `plan-notice`: after a commit that touches a work and not its README or ROADMAP, one line says so. It never blocks. On with `board=auto`; `plan_notice=off` turns it off. The board also says when a plan is three days behind its project.
+- `commit_denylist=<path>` in `.harness.conf`: the `pre-commit` hook refuses a commit that has a name of that list in the text or in a path. For a repository that must not name a company, such as your personal one. A missing or empty list blocks the commit. Off until you set it.
 
 ### Changed
 
